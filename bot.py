@@ -987,7 +987,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     # bottom time axis, New York UTC-5
     import datetime as _dt
     ist = _dt.timezone(_dt.timedelta(hours=-5))
-    fmt = "%d %b" if tf in ("1d", "1w") else "%H:%M"
+    fmt = "%d %b" if tf in ("1d", "1w") else "%d %b %H:%M"  # date+time: bare times jumped 09->21->10 across days, no sense
     ticks = 8
     for k in range(ticks):
         i = int(k * (len(candles) - 1) / (ticks - 1))
