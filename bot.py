@@ -391,6 +391,15 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (250, 252, 250))
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
+        try:
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", size)
+            try:
+                f.set_variation_by_axes([14, 750 if bold else 500])
+            except Exception:
+                pass
+            return f
+        except Exception:
+            pass
         for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
                      else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",):
             try:
