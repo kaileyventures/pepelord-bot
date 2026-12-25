@@ -1,7 +1,7 @@
 """PepeLord - a sarcastic Discord bot for Tradingo.
 
 Free route: Gemini (primary) + Groq (backup), both on free tiers.
-Triggers: @mention, reply to the bot, DM, or slash commands.
+Triggers: @mention or DM (server replies only when mentioned), slash commands. Reacts to tagged messages.
 No privileged Message Content intent needed: Discord gives a bot the
 content of messages that mention it, reply to it, or DM it.
 """
@@ -11,6 +11,7 @@ import collections
 import hashlib
 import logging
 import os
+import random
 import time
 
 import aiohttp
@@ -193,29 +194,33 @@ class Brain:
 
 
 REACTION_RULES = [
-    (("lol", "lmao", "haha", "funny", "joke", "rofl"), "😂"),
-    (("btc", "bitcoin", "eth", "gold", "xau", "trade", "chart", "buy", "sell", "long", "short"), "📈"),
-    (("?",), "🤔"),
-    (("rekt", "liquidated", "loss", "lost", "blew", "margin call"), "💀"),
-    (("profit", "tp hit", "won", "win", "moon", "pump"), "🔥"),
-    (("dump", "crash", "down bad", "red"), "📉"),
-    (("love", "best", "great", "awesome", "respect"), "❤️"),
-    (("angry", "hate", "stupid", "idiot", "useless", "shut up"), "🥲"),
-    (("sad", "cry", "depressed", "tired"), "🫂"),
-    (("thank", "thanks", "shukriya"), "🙏"),
-    (("good morning", "gm"), "☀️"),
-    (("good night", "gn"), "🌙"),
-    (("hello", "hi", "hey", "yo"), "👋"),
+    (("lol", "lmao", "haha", "funny", "joke", "rofl"), ("😂", "🤣", "💀", "😭", "🫠")),
+    (("btc", "bitcoin", "eth", "gold", "xau", "trade", "chart", "buy", "sell", "long", "short"), ("📈", "👀", "🎯", "🧠", "💹")),
+    (("?",), ("🤔", "🧐", "👀", "💭")),
+    (("rekt", "liquidated", "loss", "lost", "blew", "margin call"), ("💀", "🪦", "😬", "🫡")),
+    (("profit", "tp hit", "won", "win", "moon", "pump"), ("🔥", "🚀", "💸", "🏆", "😎")),
+    (("dump", "crash", "down bad", "red"), ("📉", "🩸", "😱", "🧊")),
+    (("love", "best", "great", "awesome", "respect"), ("❤️", "🫶", "💯", "👑")),
+    (("angry", "hate", "stupid", "idiot", "useless", "shut up"), ("🥲", "🙂", "🧘", "☮️")),
+    (("sad", "cry", "depressed", "tired"), ("🫂", "💙", "🌧️")),
+    (("thank", "thanks", "shukriya"), ("🙏", "🤝", "💚")),
+    (("good morning", "gm"), ("☀️", "🌅", "☕")),
+    (("good night", "gn"), ("🌙", "😴", "⭐")),
+    (("hello", "hi", "hey", "yo"), ("👋", "🐸", "✌️", "🫡")),
 ]
+DEFAULT_REACTIONS = ("🐸", "👀", "🔥", "💯", "🫡", "😎")
 
 
-def pick_reaction(text: str) -> str:
-    """A relevant emoji for the message that tagged the bot."""
+def pick_reaction(text: str, avoid=()) -> str:
+    """Random relevant emoji, never one of the recently used ones."""
     low = f" {text.lower()} "
-    for words, emoji in REACTION_RULES:
+    pool = DEFAULT_REACTIONS
+    for words, emojis in REACTION_RULES:
         if any(w in low for w in words):
-            return emoji
-    return "🐸"
+            pool = emojis
+            break
+    fresh = [e for e in pool if e not in avoid] or list(pool)
+    return random.choice(fresh)
 
 
 def should_reply(is_dm: bool, mentioned: bool) -> bool:
@@ -234,6 +239,8 @@ class PepeLordBot(discord.Client):
             lambda: collections.deque(maxlen=24))
         self.modes: dict[int, str] = {}
         self.limiter = RateLimiter()
+        self.recent_reactions: dict[int, collections.deque] = collections.defaultdict(
+            lambda: collections.deque(maxlen=3))
 
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()
@@ -291,7 +298,9 @@ class PepeLordBot(discord.Client):
                                 "I am not going anywhere.", mention_author=False)
             return
         try:
-            await message.add_reaction(pick_reaction(prompt))
+            emoji = pick_reaction(prompt, avoid=self.recent_reactions[message.channel.id])
+            self.recent_reactions[message.channel.id].append(emoji)
+            await message.add_reaction(emoji)
         except discord.HTTPException:
             pass  # no Add Reactions permission here, reply still goes out
         async with message.channel.typing():

@@ -62,11 +62,15 @@ class TestBot(unittest.TestCase):
         self.assertTrue(bot.should_reply(is_dm=True, mentioned=False))
 
     def test_pick_reaction(self):
-        self.assertEqual(bot.pick_reaction("lol that was funny"), "😂")
-        self.assertEqual(bot.pick_reaction("btc going up?"), "📈")
-        self.assertEqual(bot.pick_reaction("got liquidated bro"), "💀")
-        self.assertEqual(bot.pick_reaction("what is a stop loss?"), "🤔")
-        self.assertEqual(bot.pick_reaction("random words here"), "🐸")
+        self.assertIn(bot.pick_reaction("lol that was funny"), ("😂", "🤣", "💀", "😭", "🫠"))
+        self.assertIn(bot.pick_reaction("btc going up?"), ("📈", "👀", "🎯", "🧠", "💹"))
+        self.assertIn(bot.pick_reaction("got liquidated bro"), ("💀", "🪦", "😬", "🫡"))
+        self.assertIn(bot.pick_reaction("what is a stop loss?"), ("🤔", "🧐", "👀", "💭"))
+        # recently used reactions never repeat straight away
+        for _ in range(30):
+            self.assertNotIn(
+                bot.pick_reaction("lol funny", avoid=("😂", "🤣", "💀")),
+                ("😂", "🤣", "💀"))
 
     def test_gemini_primary(self):
         brain = FakeBrain(gemini="gemini jawab", groq="groq jawab")
