@@ -457,23 +457,23 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     change = (last - first) / first * 100 if first else 0.0
     up = change >= 0
     accent = (38, 198, 218) if up else (233, 30, 99)
-    d.text((24, 18), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    d.text((24, 16), f"{display}  {tf}", font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
     src_txt = f"{source}   " if source else ""
-    d.text((24, 86), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
-           f"C {last:,.5g}  {change:+.2f}%", font=font(20, True), fill=accent)
+    d.text((24, 56), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
+           f"C {last:,.5g}  {change:+.2f}%", font=font(14, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
         from PIL import Image as _Img
         wm = _Img.open("assets/wordmark-dark.png" if dark
                        else "assets/wordmark-light.png").convert("RGBA")
-        wm_h = 38
+        wm_h = 26
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
-        img.paste(wm, (W - 24 - wm.width, 20), wm)
+        img.paste(wm, (W - 24 - wm.width, 18), wm)
     except Exception:
         pass
-    left, right, top = 24, W - 132, 140
+    left, right, top = 24, W - 132, 104
     panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
     bottom = H - 58 - 96 * len(panels)
     hi = max(c[2] for c in candles)
