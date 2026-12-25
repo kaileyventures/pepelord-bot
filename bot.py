@@ -796,6 +796,7 @@ class PepeLordBot(discord.Client):
             lambda: collections.deque(maxlen=3))
         self.recent_gifs: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=3))
+        self.stats = {"replies": 0, "charts": 0, "reactions": 0, "gifs": 0}
 
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()
@@ -837,6 +838,9 @@ class PepeLordBot(discord.Client):
     @property
     def learn_users(self):
         return LEARN["users"]
+
+    def learn_server_topics(self):
+        return LEARN["server"].get("topics", {})
 
     @property
     def learn_seen(self):
@@ -901,6 +905,7 @@ class PepeLordBot(discord.Client):
             emoji = pick_reaction(prompt, avoid=self.recent_reactions[message.channel.id])
             self.recent_reactions[message.channel.id].append(emoji)
             await message.add_reaction(emoji)
+            self.stats["reactions"] += 1
         except discord.HTTPException:
             pass  # no Add Reactions permission here, reply still goes out
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
@@ -921,6 +926,7 @@ class PepeLordBot(discord.Client):
                     f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
                     file=discord.File(_io.BytesIO(png), filename="chart.png"),
                     mention_author=False)
+                self.stats["charts"] += 1
                 return
             await message.reply("no chart for that symbol bro, try /chart gold 1h.",
                                 mention_author=False)
@@ -938,7 +944,9 @@ class PepeLordBot(discord.Client):
                            avoid=self.recent_gifs[message.channel.id])
             self.recent_gifs[message.channel.id].append(gif)
             reply = reply + "\n" + gif
+            self.stats["gifs"] += 1
         await message.reply(reply, mention_author=False)
+        self.stats["replies"] += 1
 
 
 bot = PepeLordBot()
@@ -1055,6 +1063,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     await interaction.followup.send(
         f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
         file=discord.File(_io.BytesIO(png), filename="chart.png"))
+    bot.stats["charts"] += 1
 
 
 @bot.tree.command(name="ping", description="Check if the bot is alive")
