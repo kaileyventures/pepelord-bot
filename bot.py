@@ -1269,11 +1269,29 @@ class PepeLordBot(discord.Client):
             await message.reply("no chart for that symbol bro, try /chart gold 1h.",
                                 mention_author=False)
             return
+        # If they tagged us ON someone else's message (reply-quote), that
+        # quoted message IS the topic. Without it we answered blind and
+        # AJ caught it: "I just tagged another persons message not my own".
+        brain_prompt = prompt
+        ref = message.reference.resolved if message.reference else None
+        if ref is None and message.reference and message.reference.message_id:
+            try:
+                ref = await message.channel.fetch_message(message.reference.message_id)
+            except Exception:
+                ref = None
+        if ref is not None and getattr(ref, "author", None) is not None:
+            quoted = (getattr(ref, "content", "") or "").strip()[:400]
+            if quoted:
+                brain_prompt = (
+                    f"[context: {message.author.display_name} tagged you on "
+                    f"{ref.author.display_name}'s message saying: \"{quoted}\". "
+                    f"That quoted message is what they want you to comment on, "
+                    f"not their own words.] " + prompt)
         async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
             reply = await self.reply_to(
                 message.channel.id,
                 message.guild.id if message.guild else None,
-                message.author.id, message.author.display_name, prompt)
+                message.author.id, message.author.display_name, brain_prompt)
         if (self.settings.get("gifs", True)
                 and not any(w in (prompt + reply).lower() for w in
                             ("sad", "cry", "help me", "serious", "sorry", "died", "sick"))
