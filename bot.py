@@ -411,7 +411,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
         from PIL import Image as _Img
         wm = _Img.open("assets/wordmark-dark.png" if dark
                        else "assets/wordmark-light.png").convert("RGBA")
-        wm_h = 42
+        wm_h = 30
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
         img.paste(wm, (W - 30 - wm.width, 24), wm)
