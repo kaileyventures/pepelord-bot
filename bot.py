@@ -139,6 +139,31 @@ def system_prompt(mode: str) -> str:
     )
 
 
+GIF_POOLS = {
+    "funny": ["https://tenor.com/view/pepe-pepe-laugh-happy-gif-14413336",
+              "https://tenor.com/view/pepe-laugh-tea-time-pepe-the-frog-crying-laughing-gif-15795660",
+              "https://tenor.com/view/pepe-the-frog-laugh-funny-lol-lmao-gif-16186803",
+              "https://tenor.com/view/pepe-laugh-pepe-lol-funny-pepe-share-pepe-the-frog-gif-22470876"],
+    "rekt": ["https://tenor.com/view/pepe-cry-feels-bad-tears-pepe-the-frog-gif-10719680",
+             "https://tenor.com/view/pepe-sad-cry-gif-26388159",
+             "https://tenor.com/view/pepe-the-frog-sad-cry-tears-frown-gif-16572476",
+             "https://tenor.com/view/why-my-life-sad-cry-pepe-the-frog-gif-17578652"],
+    "profit": ["https://tenor.com/view/pepe-raining-money-rich-gif-16572463",
+               "https://tenor.com/view/pepe-money-raining-money-meme-pepe-money-gif-20679525",
+               "https://tenor.com/view/pepe-money-gif-27306140"],
+}
+def pick_gif(text, avoid=()):
+    t = text.lower()
+    if any(w in t for w in ("rekt","liquidat","loss","lost","dump","crash","red","sad","cry")):
+        pool = GIF_POOLS["rekt"]
+    elif any(w in t for w in ("profit","win","won","green","moon","pump","rich","gain")):
+        pool = GIF_POOLS["profit"]
+    else:
+        pool = GIF_POOLS["funny"]
+    choices = [g for g in pool if g not in avoid] or pool
+    return random.choice(choices)
+
+
 def clean_reply(text: str) -> str:
     text = (text or "").strip()
     text = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
@@ -680,6 +705,8 @@ class PepeLordBot(discord.Client):
         self.dashboard_runner = None
         self.recent_reactions: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=3))
+        self.recent_gifs: dict[int, collections.deque] = collections.defaultdict(
+            lambda: collections.deque(maxlen=3))
 
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()
@@ -794,6 +821,12 @@ class PepeLordBot(discord.Client):
                 message.channel.id,
                 message.guild.id if message.guild else None,
                 message.author.id, message.author.display_name, prompt)
+        if (self.settings.get("gifs", True)
+                and random.random() < int(self.settings.get("gif_chance", 20)) / 100):
+            gif = pick_gif(prompt + " " + reply,
+                           avoid=self.recent_gifs[message.channel.id])
+            self.recent_gifs[message.channel.id].append(gif)
+            reply = reply + "\n" + gif
         await message.reply(reply, mention_author=False)
 
 
