@@ -35,9 +35,9 @@ the bot itself stays online.
    model name on your rate limit page, set GEMINI_MODEL if it differs.
 3. Groq key: GroqCloud console, API Keys. Check your limits page for
    the free model name, set GROQ_MODEL if it differs.
-4. Host: create the free server on SillyDev (Python), upload bot.py and
+4. Host: create the free server on SillyDev (Python), upload bot.py, run.py and
    requirements.txt, set the environment variables from .env.example in
-   the panel, start command: `python bot.py`.
+   the panel, start file: `run.py` (loads the host .env file, then starts bot.py).
 5. Test in your server: mention the bot, reply to it, try /ask,
    /roast, /ping. /ping shows whether both brains are set.
 
