@@ -305,14 +305,16 @@ class Brain:
         self.session = session
         self.gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.groq_key = os.getenv("GROQ_API_KEY", "").strip()
+        self.openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
 
     async def ask(self, mode: str, history: list[tuple[str, str]], user: str, prompt: str) -> str:
         transcript = "\n".join(f"{name}: {text}" for name, text in history[-12:])
         full = (f"Your ongoing chat with {user} so far:\n{transcript}\n\n" if transcript else "") \
             + f"{user} says: {prompt}\nReply as {BOT_NAME}:"
-        order = (("gemini", self._gemini), ("groq", self._groq))
+        order = (("gemini", self._gemini), ("groq", self._groq),
+                 ("openrouter", self._openrouter))
         if SETTINGS.get("brain") == "groq":
-            order = order[::-1]
+            order = (order[1], order[0], order[2])
         for name, fn in order:
             try:
                 reply = await fn(mode, full)
@@ -361,6 +363,29 @@ class Brain:
         ) as resp:
             if resp.status != 200:
                 log.warning("groq HTTP %s", resp.status)
+                return ""
+            return parse_groq(await resp.json())
+
+    async def _openrouter(self, mode: str, full: str) -> str:
+        """Third brain: OpenRouter free models router, no card."""
+        if not self.openrouter_key:
+            return ""
+        payload = {
+            "model": os.getenv("OPENROUTER_MODEL", "openrouter/free"),
+            "messages": [
+                {"role": "system", "content": system_prompt(mode)},
+                {"role": "user", "content": full},
+            ],
+            "temperature": 0.9,
+            "max_tokens": 120,
+        }
+        async with self.session.post(
+            "https://openrouter.ai/api/v1/chat/completions", json=payload,
+            headers={"Authorization": f"Bearer {self.openrouter_key}"},
+            timeout=aiohttp.ClientTimeout(total=25),
+        ) as resp:
+            if resp.status != 200:
+                log.warning("openrouter HTTP %s", resp.status)
                 return ""
             return parse_groq(await resp.json())
 
