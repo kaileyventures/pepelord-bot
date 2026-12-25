@@ -58,6 +58,8 @@ class TestBot(unittest.TestCase):
         self.assertIn("second person", p)
         self.assertIn("Diaper Master", p)
         self.assertIn("Sound human", p)
+        self.assertIn("SMC and ICT", p)
+        self.assertIn("no live prices", p)
         self.assertIn("never promise profit", p)
 
     def test_reply_only_when_mentioned(self):
