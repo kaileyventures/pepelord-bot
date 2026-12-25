@@ -384,7 +384,7 @@ def _rsi(values, period=14):
 
 
 def render_chart_png(display: str, tf: str, candles, indicators="none",
-                     style="dark", kind="candles", grid=True) -> bytes:
+                     style="dark", kind="candles", grid=True, source="") -> bytes:
     from PIL import Image, ImageDraw, ImageFont
     W, H = 1600, 900
     dark = style != "light"
@@ -413,8 +413,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     up = change >= 0
     accent = (38, 198, 218) if up else (233, 30, 99)
     d.text((48, 36), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
-    price_txt = f"{last:,.5g}   {change:+.2f}%"
-    d.text((36, 82), price_txt, font=font(30, True), fill=accent)
+    o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
+    src_txt = f"{source}   " if source else ""
+    d.text((48, 104), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
+           f"C {last:,.5g}  {change:+.2f}%", font=font(20, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
         from PIL import Image as _Img
@@ -426,9 +428,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         img.paste(wm, (W - 40 - wm.width, 32), wm)
     except Exception:
         pass
-    left, right, top = 48, W - 170, 190
+    left, right, top = 48, W - 210, 190
     panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
-    bottom = H - 40 - 96 * len(panels)
+    bottom = H - 84 - 96 * len(panels)
     hi = max(c[2] for c in candles)
     lo = min(c[3] for c in candles)
     pad = (hi - lo) * 0.06 or hi * 0.01 or 1
@@ -440,7 +442,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         yy = y(p)
         if grid:
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
-        d.text((right + 10, yy), f"{p:,.5g}", font=font(20),
+        d.text((right + 16, yy), f"{p:,.5g}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / len(candles)
     body_w = max(2, int(step * 0.62))
@@ -523,7 +525,29 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line(pts, fill=col, width=2)
         d.text((left, mtop - 2), "MACD", font=font(16, True),
                fill=(66, 165, 245))
-    d.line([(left, y(last)), (right, y(last))], fill=accent, width=1)
+    # dotted last-price line + tag, inset from right edge
+    for x in range(left, right, 10):
+        d.line([(x, y(last)), (x + 5, y(last))], fill=accent, width=1)
+    tag = f"{last:,.5g}"
+    tw = d.textlength(tag, font=font(19, True)) + 18
+    d.rounded_rectangle([right + 8, y(last) - 17, right + 8 + tw, y(last) + 17],
+                        radius=5, fill=accent)
+    d.text((right + 8 + tw / 2, y(last)), tag, font=font(19, True),
+           fill=(10, 14, 20), anchor="mm")
+    # bottom time axis, IST
+    import datetime as _dt
+    ist = _dt.timezone(_dt.timedelta(hours=5, minutes=30))
+    fmt = "%d %b" if tf in ("1d", "1w") else "%H:%M"
+    ticks = 8
+    for k in range(ticks):
+        i = int(k * (len(candles) - 1) / (ticks - 1))
+        x = left + step * (i + 0.5)
+        if grid:
+            d.line([(x, top), (x, bottom)],
+                   fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
+        label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
+        d.text((x, H - 34), label, font=font(17),
+               fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
@@ -539,7 +563,8 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     candles = await fetch_candles(source, symbol, tf, count)
     if len(candles) < 5:
         return None
-    png = render_chart_png(display, tf, candles, indicators, style, kind, grid)
+    src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
+    png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name)
     last, first = candles[-1][4], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
     return display, tf, png, last, change
