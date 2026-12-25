@@ -64,6 +64,8 @@ def system_prompt(mode: str) -> str:
         extra += " Slang override: use NO slang at all, clean mature English."
     elif SETTINGS.get("slang") == "normal":
         extra += " Slang override: slang is welcome, up to two per reply."
+    if SETTINGS.get("_learned"):
+        extra += SETTINGS["_learned"]
     if SETTINGS.get("extra_instructions"):
         extra += " Admin instruction: " + SETTINGS["extra_instructions"]
     if SETTINGS.get("banned_words"):
@@ -207,6 +209,73 @@ class RateLimiter:
             return False
         q.append(now)
         return True
+
+
+# --- Self-learning: watches server chat, learns people + server vibe ---
+import json as _json
+import re as _re
+LEARN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "learn.json")
+TOPIC_WORDS = ("gold xauusd btc eth nas100 us30 spx eurusd gbpusd oil silver "
+               "smc ict liquidity orderblock fvg bos choch support resistance "
+               "supply demand scalp swing long short buy sell tp sl").split()
+SLANG_WORDS = ("lol lmao bro dude nah gg rekt cooked cope salty moon lambo "
+               "hodl fomo yolo smh tbh ngl fr bussin rizz sigma aura").split()
+def _load_learn():
+    try:
+        with open(LEARN_FILE, encoding="utf-8") as fh:
+            return _json.load(fh)
+    except Exception:
+        return {"users": {}, "server": {"topics": {}, "slang": {}}, "seen": 0}
+LEARN = _load_learn()
+_learn_dirty = [0]
+def learn_observe(user_id, user_name, text):
+    if not SETTINGS.get("learning", True) or not text:
+        return
+    t = " " + _re.sub(r"[^a-z0-9 ]", " ", text.lower()) + " "
+    u = LEARN["users"].setdefault(str(user_id),
+        {"name": user_name, "msgs": 0, "topics": {}, "slang": {}, "len": 0})
+    u["name"] = user_name; u["msgs"] += 1; u["len"] += len(text.split())
+    for w in TOPIC_WORDS:
+        if f" {w} " in t:
+            u["topics"][w] = u["topics"].get(w, 0) + 1
+            sv = LEARN["server"]["topics"]; sv[w] = sv.get(w, 0) + 1
+    for w in SLANG_WORDS:
+        if f" {w} " in t:
+            u["slang"][w] = u["slang"].get(w, 0) + 1
+            sv = LEARN["server"]["slang"]; sv[w] = sv.get(w, 0) + 1
+    LEARN["seen"] += 1; _learn_dirty[0] += 1
+    if _learn_dirty[0] >= 20:
+        _learn_dirty[0] = 0
+        try:
+            with open(LEARN_FILE, "w", encoding="utf-8") as fh:
+                _json.dump(LEARN, fh)
+        except Exception:
+            pass
+def learned_context(user_id, user_name):
+    if not SETTINGS.get("learning", True):
+        return ""
+    bits = []
+    u = LEARN["users"].get(str(user_id))
+    if u and u["msgs"] >= 3:
+        top = sorted(u["topics"], key=u["topics"].get, reverse=True)[:3]
+        if top:
+            bits.append(f"{user_name} mostly talks about {', '.join(top)}")
+        sl = sorted(u["slang"], key=u["slang"].get, reverse=True)[:3]
+        if sl:
+            bits.append(f"their slang: {', '.join(sl)}")
+        avg = u["len"] / max(u["msgs"], 1)
+        bits.append("they type short" if avg < 8 else "they type detailed")
+    sv = LEARN["server"]
+    top = sorted(sv["topics"], key=sv["topics"].get, reverse=True)[:4]
+    if top:
+        bits.append(f"server hot topics lately: {', '.join(top)}")
+    sl = sorted(sv["slang"], key=sv["slang"].get, reverse=True)[:4]
+    if sl:
+        bits.append(f"server slang in fashion: {', '.join(sl)}")
+    if not bits:
+        return ""
+    return (" Learned from watching this server (use naturally, never "
+            "mention learning): " + "; ".join(bits) + ".")
 
 
 class Brain:
@@ -688,7 +757,8 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
 
 class PepeLordBot(discord.Client):
     def __init__(self):
-        intents = discord.Intents.default()  # no privileged intents
+        intents = discord.Intents.default()
+        intents.message_content = True  # learn from server chat
         super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)
         self.session: aiohttp.ClientSession | None = None
@@ -745,6 +815,22 @@ class PepeLordBot(discord.Client):
                 type=discord.ActivityType.listening,
                 name=self.settings.get("presence", "your bad takes"))))
 
+    @property
+    def learn_users(self):
+        return LEARN["users"]
+
+    @property
+    def learn_seen(self):
+        return LEARN["seen"]
+
+    def clear_learning(self):
+        LEARN.clear(); LEARN.update({"users": {}, "server": {"topics": {}, "slang": {}}, "seen": 0})
+        try:
+            with open(LEARN_FILE, "w", encoding="utf-8") as fh:
+                _json.dump(LEARN, fh)
+        except Exception:
+            pass
+
     def mode_for(self, guild_id: int | None) -> str:
         return self.modes.get(guild_id or 0, self.settings["mode"])
 
@@ -754,6 +840,7 @@ class PepeLordBot(discord.Client):
         # with the bot in this channel, nobody else's words mixed in.
         key = (channel_id, user_id)
         history = list(self.memory[key])[-self.settings["memory_size"]:] if self.settings["memory_size"] else []
+        SETTINGS["_learned"] = learned_context(user_id, user_name)
         reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, prompt)
         self.memory[key].append((user_name, prompt[:500]))
         self.memory[key].append((BOT_NAME, reply[:500]))
@@ -762,6 +849,9 @@ class PepeLordBot(discord.Client):
     async def on_message(self, message: discord.Message):
         if message.author.bot or self.user is None:
             return
+        if message.guild is not None:
+            learn_observe(message.author.id, message.author.display_name,
+                          message.content)
         is_dm = message.guild is None
         mentioned = self.user in message.mentions
         # Server rule: reply ONLY when the bot itself is mentioned.
