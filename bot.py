@@ -165,7 +165,10 @@ GIF_POOLS = {
               "https://tenor.com/view/monkey-facepalm-side-eye-just-gif-13631514",
               "https://tenor.com/view/side-eye-suspicious-puppet-gif-2729624127692369191",
               "https://tenor.com/view/ponke-ponkesol-monke-monkey-popcorn-gif-3497497061571755019",
-              "https://tenor.com/view/monkey-popcorn-snacks-gif-25830221",],
+              "https://tenor.com/view/monkey-popcorn-snacks-gif-25830221",
+              "https://tenor.com/view/dog-side-eye-elijahpetty-dog-confused-gif-3855324217613421148",
+              "https://tenor.com/view/confused-travolta-john-travolta-r6-rainbow-six-gif-15064845",
+              "https://tenor.com/view/gigachad-meme-ratio-mald-cope-gif-27600841",],
     "rekt": ["https://tenor.com/view/pepe-cry-feels-bad-tears-pepe-the-frog-gif-10719680",
              "https://tenor.com/view/pepe-sad-cry-gif-26388159",
              "https://tenor.com/view/pepe-the-frog-sad-cry-tears-frown-gif-16572476",
@@ -177,13 +180,19 @@ GIF_POOLS = {
              "https://tenor.com/view/pepe-pepe-the-frog-sad-pepe-crying-tears-gif-15568083",
              "https://tenor.com/view/wojak-crying-soyjak-cry-rage-gif-3028567351447369866",
              "https://tenor.com/view/wojak-crying-gif-24375960",
-             "https://tenor.com/view/wojak-wojak-crying-gif-24045762",],
+             "https://tenor.com/view/wojak-wojak-crying-gif-24045762",
+              "https://tenor.com/view/sad-hamster-sadhamster-hammy-hampter-popcat-gif-17519492933366274349",
+              "https://tenor.com/view/sad-cat-crying-cat-sad-kitty-wet-cat-cat-sad-face-gif-10977692778001210447",
+              "https://tenor.com/view/reaction-meme-stan-twitter-buckspendragon-funny-sad-gif-16319026873153263427",],
     "profit": ["https://tenor.com/view/pepe-raining-money-rich-gif-16572463",
                "https://tenor.com/view/pepe-money-raining-money-meme-pepe-money-gif-20679525",
                "https://tenor.com/view/pepe-money-gif-27306140",
              "https://tenor.com/view/money-make-it-rain-wolf-of-wall-street-fun-coupons-gif-1026133042972626770",
              "https://tenor.com/view/wolf-of-wall-street-leonardo-dicaprio-money-money-money-saad-gif-17183309495383112459",
-             "https://tenor.com/view/wsdoge-wolf-of-wall-street-doge-coin-to-the-moon-money-rain-gif-21571014",],
+             "https://tenor.com/view/wsdoge-wolf-of-wall-street-doge-coin-to-the-moon-money-rain-gif-21571014",
+              "https://tenor.com/view/to-the-moon-minty-crypto-cryptocurrency-pump-it-up-gif-25648726",
+              "https://tenor.com/view/doge-meme-doge-coin-doge-to-the-moon-wow-gif-20155791",
+              "https://tenor.com/view/to-the-moon-venom-stonks-stocks-get-money-gif-21859231",],
 }
 def pick_gif(text, avoid=()):
     t = text.lower()
@@ -1116,7 +1125,7 @@ class PepeLordBot(discord.Client):
         self.recent_reactions: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=3))
         self.recent_gifs: dict[int, collections.deque] = collections.defaultdict(
-            lambda: collections.deque(maxlen=12))
+            lambda: collections.deque(maxlen=20))
         self.stats = {"replies": 0, "charts": 0, "reactions": 0, "gifs": 0}
 
     async def setup_hook(self):
