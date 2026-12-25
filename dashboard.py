@@ -61,7 +61,8 @@ def _authed(request) -> bool:
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PepeLord Admin · Tradingo</title><style>
+<title>PepeLord Admin · Tradingo</title>
+<meta name="robots" content="noindex,nofollow,noarchive"><style>
 :root{--bg:#111521;--panel:#161c2c;--line:#232b40;--ink:#e9eef2;
 --dim:#8b96a5;--green:#0fa35c;--cyan:#26c6da;--pink:#e91e63}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
@@ -234,7 +235,15 @@ def make_app(bot) -> web.Application:
             "settings": bot.settings,
         })
 
+    attempts: dict[str, list[float]] = {}
+
     async def login(request):
+        ip = request.remote or "?"
+        now = time.time()
+        tries = [t for t in attempts.get(ip, []) if now - t < 600]
+        if len(tries) >= 8:
+            return web.json_response({"ok": False}, status=429)
+        attempts[ip] = tries + [now]
         data = await request.json()
         if _password() and hmac.compare_digest(
                 str(data.get("password", "")), _password()):
@@ -285,11 +294,21 @@ def make_app(bot) -> web.Application:
             resp.del_cookie("pepelord_admin")
         return resp
 
-    app = web.Application()
+    @web.middleware
+    async def private_headers(request, handler):
+        resp = await handler(request)
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Frame-Options"] = "DENY"
+        return resp
+
+    app = web.Application(middlewares=[private_headers])
     app.router.add_get("/", index)
     app.router.add_get("/avatar.jpg", lambda r: web.FileResponse(
         os.path.join(os.path.dirname(os.path.abspath(__file__)),
                      "assets", "avatar.jpg")))
+    app.router.add_get("/robots.txt", lambda r: web.Response(
+        text="User-agent: *\nDisallow: /\n"))
     app.router.add_get("/api/status", status)
     app.router.add_post("/api/login", login)
     app.router.add_post("/api/settings", update)
