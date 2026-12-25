@@ -52,6 +52,7 @@ class TestBot(unittest.TestCase):
         self.assertIn("Millennial slang only", p)
         self.assertIn("No Gen Z slang", p)
         self.assertIn("No abuse", p)
+        self.assertIn("stay humble", p)
         self.assertIn("never promise profit", p)
 
     def test_reply_only_when_mentioned(self):
