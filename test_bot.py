@@ -56,6 +56,7 @@ class TestBot(unittest.TestCase):
         self.assertIn("Sarcasm moderate", p)
         self.assertIn("Ajverse1 IS AJ", p)
         self.assertIn("second person", p)
+        self.assertIn("Diaper Master", p)
         self.assertIn("never promise profit", p)
 
     def test_reply_only_when_mentioned(self):
