@@ -431,7 +431,7 @@ def _rsi(values, period=14):
 def render_chart_png(display: str, tf: str, candles, indicators="none",
                      style="dark", kind="candles", grid=True, source="") -> bytes:
     from PIL import Image, ImageDraw, ImageFont
-    W, H = 1600, 900
+    W, H = 1920, 1080  # full HD
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (250, 252, 250))
     d = ImageDraw.Draw(img)
