@@ -42,12 +42,14 @@ Sarcasm first, useful point second. He roasts the plan, never the person, and he
 | 💬 **Per-person memory** | Remembers his ongoing chat with each person separately, so conversations continue where they left off |
 | 🚦 **Rate limit** | 6 requests per minute per user, spam gets roasted, not answered |
 | 🔒 **No privileged intents** | No Message Content intent, he only sees mentions, replies and DMs |
+| 📈 **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked |
 | 💸 **Totally free** | Free host, free LLM tiers, no credit card, not a single paisa |
 
 ## Commands
 
 | Command | What happens |
 |---|---|
+| `/chart symbol [options]` | Live full HD chart, see Charts below |
 | `/ask question` | Ask PepeLord anything, get a sarcastic answer |
 | `/roast member [topic]` | Roast someone, sarcastically |
 | `/mode level` | Set sarcasm level: `mild`, `full` or `savage` (admin only) |
@@ -55,6 +57,42 @@ Sarcasm first, useful point second. He roasts the plan, never the person, and he
 | `/ping` | Check if he is alive and which brains are set |
 
 Or skip commands entirely and just mention him like a normal person. He prefers that, honestly.
+
+## Charts
+
+Ask by slash command or just tag him:
+
+```text
+/chart gold 1h
+@PepeLord chart gold 1h nv w
+@PepeLord chart BTC 15m v r
+```
+
+Default chart is clean candles, no indicator. Short flags in a tagged request:
+
+| Flag | Meaning | Flag | Meaning |
+|---|---|---|---|
+| `nv` | no volume | `v` | volume on |
+| `w` | wide chart, more history | `r` | RSI on |
+| `e` | EMA on | `nr` | no RSI |
+| `l` | light mode | `ng` | no grid |
+
+<details>
+<summary>Full chart options</summary>
+
+| Option | Choices |
+|---|---|
+| Symbol | `gold`, `silver`, `oil`, `BTC`, `ETH`, `SOL`, any USDT coin, forex pairs like `EURUSD`, `NAS100`, `US30`, `SPX`, `DXY` |
+| Timeframe | `1m` `5m` `15m` `30m` `1h` `4h` `1d` `1w` |
+| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, and combos |
+| Style | dark (default) or light |
+| Kind | candles (default) or line |
+| Candles | 50, 90 (default), 150, 200 |
+| Grid | on (default) or off |
+
+Charts are 1920x1080 PNG, wide flag makes 2560x1080. Forex and metals use live spot data from TwelveData with Yahoo as fallback, indices use spot index data, crypto uses KuCoin. No futures prices.
+
+</details>
 
 ## How it stays free and online
 
@@ -93,6 +131,7 @@ No free setup can promise literally zero downtime, anyone saying that is selling
    | `DISCORD_TOKEN` | ✅ | Your bot token |
    | `GEMINI_API_KEY` | ✅ | Primary brain |
    | `GROQ_API_KEY` | Recommended | Backup brain |
+| `TWELVEDATA_API_KEY` | Recommended | Live spot forex/metals chart data, Yahoo fallback without it |
    | `BOT_NAME` | Optional | Defaults to `PepeLord` |
    | `SARCASM_MODE` | Optional | `mild`, `full` (default) or `savage` |
    | `GUILD_ID` | Optional | Slash commands appear instantly in that server |
@@ -121,7 +160,10 @@ python -m unittest test_bot
 ```text
 pepelord-bot/
 ├── assets/
-│   └── banner.jpg      # the frog himself
+│   ├── banner.jpg      # the frog himself
+│   ├── avatar.jpg      # bot display picture
+│   ├── wordmark-*.png  # Tradingo x PepeLord chart logo
+│   └── fonts/Inter.ttf # chart font
 ├── bot.py              # the whole bot, one file, no drama
 ├── run.py              # loads host .env, then starts bot.py
 ├── test_bot.py         # unit tests
