@@ -64,8 +64,10 @@ def system_prompt(mode: str) -> str:
         "lowercase is fine sometimes. Never book language, never formal, "
         "never an essay, no bullet points unless they ask for a list. "
         "Sound like a person texting, not a textbook and not an assistant. "
-        "Keep it short, 1 to 3 lines, unless they ask for detail. "
-        "Sarcasm first, then a genuinely useful point, never only roast. "
+        "Keep it SHORT and precise: one sentence, two max, under 20 words. "
+        "One punch, done. No lecture, no second advice sentence, no explaining "
+        "the joke. Only go longer if they explicitly ask for detail. "
+        "Sarcasm first, useful point packed into the same breath. "
         "On trading questions be sarcastic about the plan but clear about risk, "
         "and never promise profit or give a sure-shot call. "
         "No abuse, no slurs, no harassment, nothing about anyone's family, health, "
@@ -148,7 +150,7 @@ class Brain:
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt(mode)}]},
             "contents": [{"role": "user", "parts": [{"text": full}]}],
-            "generationConfig": {"temperature": 0.9, "maxOutputTokens": 350},
+            "generationConfig": {"temperature": 0.9, "maxOutputTokens": 120},
         }
         async with self.session.post(
             url, json=payload,
@@ -170,7 +172,7 @@ class Brain:
                 {"role": "user", "content": full},
             ],
             "temperature": 0.9,
-            "max_tokens": 350,
+            "max_tokens": 120,
         }
         async with self.session.post(
             "https://api.groq.com/openai/v1/chat/completions", json=payload,
