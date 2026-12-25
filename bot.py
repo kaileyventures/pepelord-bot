@@ -398,29 +398,22 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     d.text((36, 28), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     price_txt = f"{last:,.5g}   {change:+.2f}%"
     d.text((36, 82), price_txt, font=font(30, True), fill=accent)
-    # Branding: small TV-channel style logo, top right corner
-    brand_font = font(21, True)
-    parts = [("TRADINGO", (240, 248, 243) if dark else (20, 35, 28)),
-             (" \u00d7 ", (255, 193, 7)),
-             ("PepeLord", (38, 201, 120))]
-    widths = [d.textlength(t, font=brand_font) for t, _ in parts]
-    bx = W - 30 - sum(widths)
-    d.rounded_rectangle([bx - 52, 24, W - 20, 72], radius=12,
-                        fill=(24, 30, 46) if dark else (232, 245, 238),
-                        outline=(38, 201, 120), width=1)
-    try:
-        from PIL import Image as _Img, ImageDraw as _Draw
-        av = _Img.open("assets/avatar.jpg").convert("RGB").resize((36, 36))
-        mask = _Img.new("L", (36, 36), 0)
-        _Draw.Draw(mask).ellipse([0, 0, 36, 36], fill=255)
-        img.paste(av, (int(bx - 44), 30), mask)
-        d.ellipse([bx - 44, 30, bx - 8, 66], outline=(255, 193, 7), width=2)
-    except Exception:
-        pass
-    cx = bx
-    for (txt, col), w in zip(parts, widths):
-        d.text((cx, 36), txt, font=brand_font, fill=col)
-        cx += w
+    # Branding: Tradingo x PepeLord wordmark, small TV-logo style, no bg
+    wf = font(30, True)
+    ink = (255, 255, 255) if dark else (10, 14, 20)
+    green = (15, 163, 92)
+    grey = (154, 166, 178)
+    w1 = d.textlength("Tradingo", font=wf)
+    w2 = d.textlength(" \u00d7 ", font=wf)
+    w3 = d.textlength("PepeLord", font=wf)
+    bx = W - 30 - (w1 + w2 + w3)
+    by = 26
+    d.text((bx, by), "Tradingo", font=wf, fill=ink)
+    # green triangle over the i in Tradingo
+    ix = bx + d.textlength("Trad", font=wf) + 7
+    d.polygon([(ix, by - 4), (ix + 11, by + 8), (ix - 11, by + 8)], fill=green)
+    d.text((bx + w1, by), " \u00d7 ", font=wf, fill=grey)
+    d.text((bx + w1 + w2, by), "PepeLord", font=wf, fill=green)
     left, right, top = 36, W - 130, 150
     bottom = H - 56 - (110 if "rsi" in indicators else 0) - 70
     hi = max(c[2] for c in candles)
