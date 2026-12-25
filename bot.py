@@ -157,11 +157,20 @@ GIF_POOLS = {
     "funny": ["https://tenor.com/view/pepe-pepe-laugh-happy-gif-14413336",
               "https://tenor.com/view/pepe-laugh-tea-time-pepe-the-frog-crying-laughing-gif-15795660",
               "https://tenor.com/view/pepe-the-frog-laugh-funny-lol-lmao-gif-16186803",
-              "https://tenor.com/view/pepe-laugh-pepe-lol-funny-pepe-share-pepe-the-frog-gif-22470876"],
+              "https://tenor.com/view/pepe-laugh-pepe-lol-funny-pepe-share-pepe-the-frog-gif-22470876",
+              "https://tenor.com/view/pepe-frog-laughing-chuckle-giggle-gif-17775874",
+              "https://tenor.com/view/pepe-laughing-laughing-pepe-pepe-crying-smiling-pepe-gif-18166841",
+              "https://tenor.com/view/better-laughing-pepe-pepe-frog-laughs-pepe-laughs-crying-pepe-gif-6300650329407714501",
+              "https://tenor.com/view/pepe-laughing-meme-2025-meme-2025-gif-6394959230109458721"],
     "rekt": ["https://tenor.com/view/pepe-cry-feels-bad-tears-pepe-the-frog-gif-10719680",
              "https://tenor.com/view/pepe-sad-cry-gif-26388159",
              "https://tenor.com/view/pepe-the-frog-sad-cry-tears-frown-gif-16572476",
-             "https://tenor.com/view/why-my-life-sad-cry-pepe-the-frog-gif-17578652"],
+             "https://tenor.com/view/why-my-life-sad-cry-pepe-the-frog-gif-17578652",
+             "https://tenor.com/view/pepe-why-pepe-the-frog-sad-crying-gif-16026853",
+             "https://tenor.com/view/pepe-sad-crying-memes-lol-gif-7499047",
+             "https://tenor.com/view/pepe-sad-pepe-crying-pepe-the-pepe-gif-21617046",
+             "https://tenor.com/view/crying-pepe-sob-sad-gif-20178351",
+             "https://tenor.com/view/pepe-pepe-the-frog-sad-pepe-crying-tears-gif-15568083"],
     "profit": ["https://tenor.com/view/pepe-raining-money-rich-gif-16572463",
                "https://tenor.com/view/pepe-money-raining-money-meme-pepe-money-gif-20679525",
                "https://tenor.com/view/pepe-money-gif-27306140"],
@@ -1081,7 +1090,7 @@ class PepeLordBot(discord.Client):
         self.recent_reactions: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=3))
         self.recent_gifs: dict[int, collections.deque] = collections.defaultdict(
-            lambda: collections.deque(maxlen=3))
+            lambda: collections.deque(maxlen=12))
         self.stats = {"replies": 0, "charts": 0, "reactions": 0, "gifs": 0}
 
     async def setup_hook(self):
