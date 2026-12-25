@@ -996,7 +996,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(x, top), (x, bottom)],
                    fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
         label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
-        d.text((x, H - 26), label, font=font(15),
+        lx = min(max(x, 70), W - 190)  # keep first/last label inside chart
+        d.text((lx, H - 26), label, font=font(15),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
