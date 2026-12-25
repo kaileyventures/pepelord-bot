@@ -314,12 +314,23 @@ def parse_chart_request(text: str):
         inds = [i for i in inds if i != "ema"] or ["none"]
     if "no indicator" in low or "clean chart" in low:
         inds = ["none"]
+    words = set(_re.findall(r"[a-z]+", low))
+    for flag, ind in (("v", "volume"), ("r", "rsi"), ("e", "ema")):
+        if flag in words and ind not in inds:
+            inds.append(ind)
+    if "nv" in words:  # nv = no volume
+        inds = [i for i in inds if i != "volume"]
+    if "nr" in words:  # nr = no rsi
+        inds = [i for i in inds if i != "rsi"]
+    wide = "w" in words  # w = wide chart
+    light = "l" in words  # l = light style
+    grid = "ng" not in words  # ng = no grid
     for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
                            "please", "pls", "bro", "me", "of", "for"):
             continue
         if resolve_symbol(tok):
-            return tok, tf, "+".join(inds) or "none"
+            return tok, tf, "+".join(inds) or "none", wide, light, grid
     return None
 
 
@@ -429,9 +440,9 @@ def _rsi(values, period=14):
 
 
 def render_chart_png(display: str, tf: str, candles, indicators="none",
-                     style="dark", kind="candles", grid=True, source="") -> bytes:
+                     style="dark", kind="candles", grid=True, source="", wide=False) -> bytes:
     from PIL import Image, ImageDraw, ImageFont
-    W, H = 1920, 1080  # full HD
+    W, H = (2560, 1080) if wide else (1920, 1080)  # full HD, w = ultra-wide
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (250, 252, 250))
     d = ImageDraw.Draw(img)
@@ -599,7 +610,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
 
 
 async def make_chart(raw_symbol: str, tf: str, indicators="none",
-                     style="dark", kind="candles", count=90, grid=True):
+                     style="dark", kind="candles", count=90, grid=True, wide=False):
     """Return (display, tf, png_bytes, last_price, change_pct) or None."""
     resolved = resolve_symbol(raw_symbol)
     if not resolved or tf not in TIMEFRAMES:
@@ -615,7 +626,7 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
         src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
     if len(candles) < 5:
         return None
-    png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name)
+    png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name, wide)
     last, first = candles[-1][4], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
     return display, tf, png, last, change
@@ -701,7 +712,10 @@ class PepeLordBot(discord.Client):
         if chart_req:
             async with message.channel.typing():
                 try:
-                    made = await make_chart(chart_req[0], chart_req[1], chart_req[2])
+                    made = await make_chart(chart_req[0], chart_req[1], chart_req[2],
+                                            style="light" if chart_req[4] else "dark",
+                                            count=150 if chart_req[3] else 90,
+                                            grid=chart_req[5], wide=chart_req[3])
                 except Exception:
                     made = None
             if made:
