@@ -47,7 +47,19 @@ FALLBACKS = [
 ]
 
 
+SETTINGS: dict = {}
+
+
 def system_prompt(mode: str) -> str:
+    extra = ""
+    if SETTINGS.get("length") == "medium":
+        extra += " Reply length override: 2 to 3 sentences allowed, under 45 words."
+    if SETTINGS.get("slang") == "none":
+        extra += " Slang override: use NO slang at all, clean mature English."
+    elif SETTINGS.get("slang") == "normal":
+        extra += " Slang override: slang is welcome, up to two per reply."
+    if SETTINGS.get("humble") is False:
+        extra += " Humble override: admin turned humble mode off, you may roast back straight away when poked, still never abusive or personal."
     return (
         f"You are {BOT_NAME}, the sarcastic Pepe frog bot of the Tradingo Discord "
         "server (forex and crypto trading community). People: Ajverse1 IS AJ, "
@@ -112,7 +124,7 @@ def system_prompt(mode: str) -> str:
         "Never say you are ChatGPT or an AI model unless asked directly. "
         "No em dashes. Do not start every reply the same way, ban stock openers "
         "like Oh wow and Oh look, and AI phrases like as an AI, in conclusion, "
-        "furthermore, it is important to note."
+        "furthermore, it is important to note." + extra
     )
 
 
@@ -173,7 +185,10 @@ class Brain:
         transcript = "\n".join(f"{name}: {text}" for name, text in history[-12:])
         full = (f"Your ongoing chat with {user} so far:\n{transcript}\n\n" if transcript else "") \
             + f"{user} says: {prompt}\nReply as {BOT_NAME}:"
-        for name, fn in (("gemini", self._gemini), ("groq", self._groq)):
+        order = (("gemini", self._gemini), ("groq", self._groq))
+        if SETTINGS.get("brain") == "groq":
+            order = order[::-1]
+        for name, fn in order:
             try:
                 reply = await fn(mode, full)
                 if reply:
@@ -646,6 +661,7 @@ class PepeLordBot(discord.Client):
             lambda: collections.deque(maxlen=24))
         self.modes: dict[int, str] = {}
         self.settings = dashboard.load_settings()
+        SETTINGS.clear(); SETTINGS.update(self.settings); self.settings = SETTINGS
         if DEFAULT_MODE in MODES and not dashboard.os.path.exists(
                 dashboard.SETTINGS_FILE):
             self.settings["mode"] = DEFAULT_MODE
@@ -683,9 +699,14 @@ class PepeLordBot(discord.Client):
 
     async def on_ready(self):
         log.info("Online as %s (%s)", self.user, self.user.id)
-        await self.change_presence(
-            activity=discord.Activity(type=discord.ActivityType.listening,
-                                      name="your bad takes"))
+        self.apply_presence()
+
+    def apply_presence(self):
+        import asyncio as _a
+        _a.ensure_future(self.change_presence(
+            activity=discord.Activity(
+                type=discord.ActivityType.listening,
+                name=self.settings.get("presence", "your bad takes"))))
 
     def mode_for(self, guild_id: int | None) -> str:
         return self.modes.get(guild_id or 0, self.settings["mode"])
@@ -695,7 +716,7 @@ class PepeLordBot(discord.Client):
         # Memory is per person: each user has their own ongoing chat
         # with the bot in this channel, nobody else's words mixed in.
         key = (channel_id, user_id)
-        history = list(self.memory[key])
+        history = list(self.memory[key])[-self.settings["memory_size"]:] if self.settings["memory_size"] else []
         reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, prompt)
         self.memory[key].append((user_name, prompt[:500]))
         self.memory[key].append((BOT_NAME, reply[:500]))
@@ -735,8 +756,10 @@ class PepeLordBot(discord.Client):
         if chart_req:
             async with message.channel.typing():
                 try:
-                    made = await make_chart(chart_req[0], chart_req[1], chart_req[2],
-                                            style="light" if chart_req[4] else "dark",
+                    made = await make_chart(chart_req[0],
+                                            chart_req[1] if chart_req[1] != "1h" or "1h" in prompt.lower() else self.settings["chart_tf"],
+                                            chart_req[2],
+                                            style="light" if chart_req[4] else self.settings["chart_style"],
                                             count=150 if chart_req[3] else 90,
                                             grid=chart_req[5], wide=chart_req[3])
                 except Exception:

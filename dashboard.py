@@ -17,7 +17,10 @@ from aiohttp import web
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "settings.json")
 DEFAULTS = {"mode": "full", "paused": False, "reactions": True,
-            "charts": True, "rate_limit": 6}
+            "charts": True, "rate_limit": 6, "length": "short",
+            "slang": "light", "humble": True, "brain": "auto",
+            "chart_style": "dark", "chart_tf": "1h",
+            "presence": "your bad takes", "memory_size": 12}
 STARTED = time.time()
 
 
@@ -71,7 +74,7 @@ padding:10px 0;border-bottom:1px solid #232b45}
 .seg{display:flex;gap:6px}.seg button,.btn{background:#232b45;color:#e8f0ec;
 border:1px solid #2a3350;border-radius:9px;padding:8px 14px;cursor:pointer;
 font-size:14px}.seg button.on{background:#0fa35c;border-color:#0fa35c;color:#fff}
-input[type=password],input[type=number]{background:#111521;color:#e8f0ec;
+input[type=password],input[type=number],input[type=text]{background:#111521;color:#e8f0ec;
 border:1px solid #2a3350;border-radius:9px;padding:9px 12px;font-size:15px}
 input[type=number]{width:76px}.stat{display:grid;grid-template-columns:1fr 1fr;
 gap:8px}.stat div{background:#111521;border-radius:10px;padding:10px}
@@ -125,6 +128,36 @@ ${tog('reactions',s.settings.reactions)}</div>
 <div class="row"><div><div class="lbl">Charts</div>
 <div class="hint">/chart and tagged chart requests</div></div>
 ${tog('charts',s.settings.charts)}</div>
+<div class="row"><div><div class="lbl">Reply length</div>
+<div class="hint">short one-liners or medium</div></div>
+${seg('length',s.settings.length,['short','medium'])}</div>
+<div class="row"><div><div class="lbl">Slang</div>
+<div class="hint">none, light or normal</div></div>
+${seg('slang',s.settings.slang,['none','light','normal'])}</div>
+<div class="row"><div><div class="lbl">Humble mode</div>
+<div class="hint">laugh off pokes, no fights</div></div>
+${tog('humble',s.settings.humble)}</div>
+<div class="row"><div><div class="lbl">Brain</div>
+<div class="hint">auto = Gemini first, Groq backup</div></div>
+${seg('brain',s.settings.brain,['auto','gemini','groq'])}</div>
+<div class="row"><div><div class="lbl">Default chart style</div>
+<div class="hint">for tagged chart requests</div></div>
+${seg('chart_style',s.settings.chart_style,['dark','light'])}</div>
+<div class="row"><div><div class="lbl">Default chart timeframe</div>
+<div class="hint">when user names none</div></div>
+${seg('chart_tf',s.settings.chart_tf,['15m','1h','4h','1d'])}</div>
+<div class="row"><div><div class="lbl">Bot status text</div>
+<div class="hint">shows as Listening to …</div></div>
+<span><input type="text" id="pres" maxlength="60"
+value="${s.settings.presence.replaceAll('"','&quot;')}">
+<button class="btn" onclick="set('presence',$('pres').value)">Save</button>
+</span></div>
+<div class="row"><div><div class="lbl">Memory size</div>
+<div class="hint">past messages remembered per person</div></div>
+<span><input type="number" id="mem" min="0" max="24"
+value="${s.settings.memory_size}">
+<button class="btn" onclick="set('memory_size',+$('mem').value)">Save</button>
+</span></div>
 <div class="row"><div><div class="lbl">Rate limit</div>
 <div class="hint">replies per user per minute</div></div>
 <span><input type="number" id="rl" min="1" max="30"
@@ -180,10 +213,25 @@ def make_app(bot) -> web.Application:
             if key == "mode" and value in ("mild", "full", "savage"):
                 bot.settings["mode"] = value
                 bot.modes.clear()
-            elif key in ("paused", "reactions", "charts"):
+            elif key in ("paused", "reactions", "charts", "humble"):
                 bot.settings[key] = bool(value)
             elif key == "rate_limit":
                 bot.settings[key] = max(1, min(30, int(value)))
+            elif key == "memory_size":
+                bot.settings[key] = max(0, min(24, int(value)))
+            elif key == "length" and value in ("short", "medium"):
+                bot.settings[key] = value
+            elif key == "slang" and value in ("none", "light", "normal"):
+                bot.settings[key] = value
+            elif key == "brain" and value in ("auto", "gemini", "groq"):
+                bot.settings[key] = value
+            elif key == "chart_style" and value in ("dark", "light"):
+                bot.settings[key] = value
+            elif key == "chart_tf" and value in ("15m", "1h", "4h", "1d"):
+                bot.settings[key] = value
+            elif key == "presence":
+                bot.settings[key] = str(value)[:60] or "your bad takes"
+                bot.apply_presence()
         save_settings(bot.settings)
         return web.json_response({"ok": True, "settings": bot.settings})
 
