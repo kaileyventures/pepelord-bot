@@ -314,7 +314,7 @@ def parse_chart_request(text: str):
         inds = [i for i in inds if i != "ema"] or ["none"]
     if "no indicator" in low or "clean chart" in low:
         inds = ["none"]
-    for tok in _re.findall(r"[A-Za-z]{2,10}", text):
+    for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
                            "please", "pls", "bro", "me", "of", "for"):
             continue
@@ -638,12 +638,13 @@ class PepeLordBot(discord.Client):
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()
         self.brain = Brain(self.session)
-        if GUILD_ID.isdigit():
-            guild = discord.Object(id=int(GUILD_ID))
-            self.tree.copy_global_to(guild=guild)
-            await self.tree.sync(guild=guild)
-        else:
-            await self.tree.sync()
+        # Guild sync is instant; global sync can take up to an hour, which
+        # hid the new /chart command. Default to the Tradingo server.
+        guild_id = GUILD_ID if GUILD_ID.isdigit() else "784488286193451069"
+        guild = discord.Object(id=int(guild_id))
+        self.tree.copy_global_to(guild=guild)
+        synced = await self.tree.sync(guild=guild)
+        log.info("Synced commands: %s", [c.name for c in synced])
 
     async def close(self):
         if self.session:
