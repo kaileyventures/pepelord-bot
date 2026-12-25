@@ -192,6 +192,32 @@ class Brain:
             return parse_groq(await resp.json())
 
 
+REACTION_RULES = [
+    (("lol", "lmao", "haha", "funny", "joke", "rofl"), "😂"),
+    (("btc", "bitcoin", "eth", "gold", "xau", "trade", "chart", "buy", "sell", "long", "short"), "📈"),
+    (("?",), "🤔"),
+    (("rekt", "liquidated", "loss", "lost", "blew", "margin call"), "💀"),
+    (("profit", "tp hit", "won", "win", "moon", "pump"), "🔥"),
+    (("dump", "crash", "down bad", "red"), "📉"),
+    (("love", "best", "great", "awesome", "respect"), "❤️"),
+    (("angry", "hate", "stupid", "idiot", "useless", "shut up"), "🥲"),
+    (("sad", "cry", "depressed", "tired"), "🫂"),
+    (("thank", "thanks", "shukriya"), "🙏"),
+    (("good morning", "gm"), "☀️"),
+    (("good night", "gn"), "🌙"),
+    (("hello", "hi", "hey", "yo"), "👋"),
+]
+
+
+def pick_reaction(text: str) -> str:
+    """A relevant emoji for the message that tagged the bot."""
+    low = f" {text.lower()} "
+    for words, emoji in REACTION_RULES:
+        if any(w in low for w in words):
+            return emoji
+    return "🐸"
+
+
 def should_reply(is_dm: bool, mentioned: bool) -> bool:
     """DMs always; in a server, only when the bot itself is mentioned."""
     return is_dm or mentioned
@@ -264,6 +290,10 @@ class PepeLordBot(discord.Client):
             await message.reply("That much love in one minute? Breathe a little, "
                                 "I am not going anywhere.", mention_author=False)
             return
+        try:
+            await message.add_reaction(pick_reaction(prompt))
+        except discord.HTTPException:
+            pass  # no Add Reactions permission here, reply still goes out
         async with message.channel.typing():
             reply = await self.reply_to(
                 message.channel.id,

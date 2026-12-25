@@ -37,6 +37,7 @@ Sarcasm first, useful point second. He roasts the plan, never the person, and he
 | 🎯 **Mention or DM only** | He replies only when mentioned himself, never barges into chats between others |
 | 🧠 **Two brains** | Gemini free tier first, Groq free tier as backup |
 | 🛟 **Never silent** | Both providers down or out of quota? Canned sarcastic fallback replies keep him alive |
+| 😂 **Reactions** | Tags him and he reacts to your message too, funny gets 😂, a trade gets 📈, rekt gets 💀 |
 | 🎚️ **Sarcasm levels** | `mild`, `full` and `savage`, switchable by admins |
 | 💬 **Per-person memory** | Remembers his ongoing chat with each person separately, so conversations continue where they left off |
 | 🚦 **Rate limit** | 6 requests per minute per user, spam gets roasted, not answered |
@@ -81,7 +82,7 @@ No free setup can promise literally zero downtime, anyone saying that is selling
 
 ## Setup your own
 
-1. **Discord app:** create an application and bot at the [Discord Developer Portal](https://discord.com/developers/applications). Leave privileged intents off. Invite it with scopes `bot` + `applications.commands` and permissions Send Messages, Read Message History, Use Slash Commands.
+1. **Discord app:** create an application and bot at the [Discord Developer Portal](https://discord.com/developers/applications). Leave privileged intents off. Invite it with scopes `bot` + `applications.commands` and permissions Send Messages, Read Message History, Add Reactions, Use Slash Commands.
 2. **Gemini key:** create a free API key in [Google AI Studio](https://aistudio.google.com/api-keys).
 3. **Groq key:** create a free API key in [GroqCloud](https://console.groq.com/keys). Optional, but recommended as backup.
 4. **Host:** create a free Python server on SillyDev, deploy this repo, set the start file to `run.py` (it loads the host `.env` file, then starts `bot.py`).
