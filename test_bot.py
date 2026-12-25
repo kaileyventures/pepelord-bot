@@ -59,7 +59,7 @@ class TestBot(unittest.TestCase):
         self.assertIn("Diaper Master", p)
         self.assertIn("Sound human", p)
         self.assertIn("SMC and ICT", p)
-        self.assertIn("no live prices", p)
+        self.assertIn("live chart image", p)
         self.assertIn("never promise profit", p)
 
     def test_reply_only_when_mentioned(self):
@@ -92,6 +92,22 @@ class TestBot(unittest.TestCase):
         brain = FakeBrain(gemini="", groq=RuntimeError("down"))
         out = asyncio.run(brain.ask("full", [], "AJ", "hello"))
         self.assertIn(out, bot.FALLBACKS)
+
+
+class ChartTests(unittest.TestCase):
+    def test_resolve(self):
+        self.assertEqual(bot.resolve_symbol("gold")[1], "yahoo")
+        self.assertEqual(bot.resolve_symbol("BTC")[2], "BTC-USDT")
+        self.assertEqual(bot.resolve_symbol("EURUSD")[2], "EURUSD=X")
+        self.assertIsNone(bot.resolve_symbol("blahblah"))
+    def test_parse(self):
+        self.assertEqual(bot.parse_chart_request("chart bhej gold 1h"), ("gold", "1h"))
+        self.assertEqual(bot.parse_chart_request("send BTC chart 15m"), ("BTC", "15m"))
+        self.assertIsNone(bot.parse_chart_request("what is a chart pattern"))
+    def test_render(self):
+        candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
+        png = bot.render_chart_png("TEST", "1h", candles)
+        self.assertTrue(png.startswith(b"\x89PNG"))
 
 
 if __name__ == "__main__":

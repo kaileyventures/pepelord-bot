@@ -92,11 +92,12 @@ def system_prompt(mode: str) -> str:
         "joke after if at all. If you do not know how they trade yet, ask them "
         "their style once in casual English, like how do u trade btw, SMC/ICT, "
         "support resistance or supply demand? and which timeframe, "
-        "and their timeframe, then answer in that style and remember it from "
+        "then answer in that style and remember it from "
         "your ongoing chat with them. If their style is already in the chat, "
-        "use it without asking again. You have no live prices and cannot see "
-        "their chart unless they describe it, so never invent a price or level, "
-        "ask what price/timeframe they are looking at. Trading answers may run "
+        "use it without asking again. You CAN send a live chart image with "
+        "/chart or when tagged asking for a chart, so never invent a price "
+        "or level from memory, use the chart or ask their timeframe. "
+        "Trading answers may run "
         "3 to 4 short lines when the setup needs it, still no lecture. Clear "
         "about risk, never promise profit, never a sure-shot call. "
         "No abuse, no slurs, no harassment, nothing about anyone's family, health, "
@@ -256,6 +257,228 @@ def should_reply(is_dm: bool, mentioned: bool) -> bool:
     return is_dm or mentioned
 
 
+# ---------- charts: free public data, own candlestick image ----------
+# Crypto: KuCoin public candles (no key). Forex/gold/indices: Yahoo public
+# chart data (no key). No website dependency, no card, Alpha-bot style.
+import io as _io
+import re as _re
+
+TIMEFRAMES = ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]
+_KUCOIN_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
+              "1h": "1hour", "4h": "4hour", "1d": "1day", "1w": "1week"}
+_YAHOO_TF = {"1m": ("1m", "1d"), "5m": ("5m", "5d"), "15m": ("15m", "5d"),
+             "30m": ("30m", "1mo"), "1h": ("60m", "1mo"), "4h": ("60m", "3mo"),
+             "1d": ("1d", "6mo"), "1w": ("1wk", "2y")}
+_YAHOO_SYMBOLS = {"GOLD": "GC=F", "XAUUSD": "GC=F", "XAU": "GC=F",
+                  "SILVER": "SI=F", "XAGUSD": "SI=F", "OIL": "CL=F",
+                  "USOIL": "CL=F", "WTI": "CL=F", "NAS100": "NQ=F",
+                  "NASDAQ": "NQ=F", "US30": "YM=F", "DOW": "YM=F",
+                  "SPX": "ES=F", "SP500": "ES=F", "US500": "ES=F",
+                  "DXY": "DX-Y.NYB", "BTCUSD": "BTC-USD", "ETHUSD": "ETH-USD"}
+_CRYPTO = {"BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "LINK",
+           "DOT", "AVAX", "MATIC", "POL", "SHIB", "PEPE", "TRX", "NEAR",
+           "UNI", "ATOM", "FIL", "ARB", "OP", "INJ", "SUI", "APT", "TON"}
+_FOREX_CCYS = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF"}
+
+
+def resolve_symbol(raw: str):
+    """Return (display, source, source_symbol) or None."""
+    s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    if not s:
+        return None
+    if s in _YAHOO_SYMBOLS:
+        return s, "yahoo", _YAHOO_SYMBOLS[s]
+    if s.endswith("USDT") and len(s) > 4:
+        return s, "kucoin", s[:-4] + "-USDT"
+    if s in _CRYPTO:
+        return s + "USDT", "kucoin", s + "-USDT"
+    if len(s) == 6 and s[:3] in _FOREX_CCYS and s[3:] in _FOREX_CCYS:
+        return s, "yahoo", s + "=X"
+    return None
+
+
+def parse_chart_request(text: str):
+    """'chart bhej gold 1h' / 'send BTC chart 15m' -> (symbol, tf) or None."""
+    low = (text or "").lower()
+    if "chart" not in low:
+        return None
+    tf = "1h"
+    m = _re.search(r"\b(1m|5m|15m|30m|1h|4h|1d|1w)\b", low)
+    if m:
+        tf = m.group(1)
+    for tok in _re.findall(r"[A-Za-z]{2,10}", text):
+        if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
+                           "please", "pls", "bro", "me", "of", "for"):
+            continue
+        if resolve_symbol(tok):
+            return tok, tf
+    return None
+
+
+async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
+    """Return list of (ts, open, high, low, close) oldest first."""
+    timeout = aiohttp.ClientTimeout(total=15)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        if source == "kucoin":
+            url = ("https://api.kucoin.com/api/v1/market/candles"
+                   f"?type={_KUCOIN_TF[tf]}&symbol={symbol}")
+            async with session.get(url) as r:
+                data = await r.json()
+            rows = data.get("data") or []
+            candles = [(int(x[0]), float(x[1]), float(x[3]), float(x[4]),
+                        float(x[2]), float(x[5])) for x in rows]
+            return sorted(candles)[-limit:]
+        interval, rng = _YAHOO_TF[tf]
+        url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+               f"?interval={interval}&range={rng}")
+        async with session.get(url, headers={"User-Agent": "Mozilla/5.0"}) as r:
+            data = await r.json()
+        result = (data.get("chart") or {}).get("result") or []
+        if not result:
+            return []
+        res = result[0]
+        quote = res["indicators"]["quote"][0]
+        candles = []
+        vols = quote.get("volume") or [0] * len(quote["open"])
+        for ts, o, h, l, c, v in zip(res.get("timestamp") or [], quote["open"],
+                                  quote["high"], quote["low"], quote["close"], vols):
+            if None in (o, h, l, c):
+                continue
+            candles.append((int(ts), float(o), float(h), float(l), float(c), float(v or 0)))
+        if tf == "4h":  # Yahoo has no 4h, fold 1h candles into 4h
+            folded = []
+            for i in range(0, len(candles) - 3, 4):
+                grp = candles[i:i + 4]
+                folded.append((grp[0][0], grp[0][1], max(g[2] for g in grp),
+                               min(g[3] for g in grp), grp[-1][4], sum(g[5] for g in grp)))
+            candles = folded
+        return candles[-limit:]
+
+
+def _ema(values, period):
+    k = 2 / (period + 1)
+    out, cur = [], values[0]
+    for v in values:
+        cur = v * k + cur * (1 - k)
+        out.append(cur)
+    return out
+
+
+def _rsi(values, period=14):
+    out = [50.0] * len(values)
+    gains = losses = 0.0
+    for i in range(1, len(values)):
+        diff = values[i] - values[i - 1]
+        gains = (gains * (period - 1) + max(diff, 0)) / period
+        losses = (losses * (period - 1) + max(-diff, 0)) / period
+        out[i] = 100.0 if losses == 0 else 100 - 100 / (1 + gains / losses)
+    return out
+
+
+def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
+                     style="dark", kind="candles") -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+    W, H = 1200, 675
+    dark = style != "light"
+    img = Image.new("RGB", (W, H), (11, 26, 19) if dark else (250, 252, 250))
+    d = ImageDraw.Draw(img)
+    def font(size, bold=False):
+        for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
+                     else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",):
+            try:
+                return ImageFont.truetype(path, size)
+            except OSError:
+                pass
+        return ImageFont.load_default()
+    closes = [c[4] for c in candles]
+    last, first = closes[-1], candles[0][1]
+    change = (last - first) / first * 100 if first else 0.0
+    up = change >= 0
+    accent = (38, 201, 120) if up else (240, 84, 84)
+    d.text((36, 28), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    price_txt = f"{last:,.5g}   {change:+.2f}%"
+    d.text((36, 82), price_txt, font=font(30, True), fill=accent)
+    d.text((W - 36, 34), "PepeLord", font=font(28, True), fill=(120, 200, 150),
+           anchor="ra")
+    left, right, top = 36, W - 130, 150
+    bottom = H - 56 - (110 if "rsi" in indicators else 0) - 70
+    hi = max(c[2] for c in candles)
+    lo = min(c[3] for c in candles)
+    pad = (hi - lo) * 0.06 or hi * 0.01 or 1
+    hi, lo = hi + pad, lo - pad
+    def y(price):
+        return top + (hi - price) / (hi - lo) * (bottom - top)
+    for i in range(5):
+        p = lo + (hi - lo) * i / 4
+        yy = y(p)
+        d.line([(left, yy), (right, yy)], fill=(28, 52, 40) if dark else (220, 230, 224), width=1)
+        d.text((right + 10, yy), f"{p:,.5g}", font=font(20),
+               fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
+    step = (right - left) / len(candles)
+    body_w = max(2, int(step * 0.62))
+    for i, (ts, o, h, l, c, v) in enumerate(candles):
+        x = left + step * (i + 0.5)
+        col = (38, 201, 120) if c >= o else (240, 84, 84)
+        d.line([(x, y(h)), (x, y(l))], fill=col, width=2)
+        y1, y2 = y(max(o, c)), y(min(o, c))
+        d.rectangle([x - body_w / 2, y1, x + body_w / 2, max(y2, y1 + 2)], fill=col)
+    if kind == "line":
+        pts = [(left + step * (i + 0.5), y(c[4])) for i, c in enumerate(candles)]
+        d.line(pts, fill=accent, width=3)
+    if "ema" in indicators:
+        for period, col in ((20, (255, 193, 7)), (50, (66, 165, 245))):
+            pts = [(left + step * (i + 0.5), y(v))
+                   for i, v in enumerate(_ema(closes, period))]
+            d.line(pts, fill=col, width=2)
+        d.text((left, top - 28), "EMA20", font=font(18, True), fill=(255, 193, 7))
+        d.text((left + 80, top - 28), "EMA50", font=font(18, True),
+               fill=(66, 165, 245))
+    # volume bars
+    vmax = max((c[5] for c in candles), default=0) or 1
+    vtop, vbot = bottom + 8, bottom + 62
+    for i, c in enumerate(candles):
+        x = left + step * (i + 0.5)
+        vh = c[5] / vmax * (vbot - vtop)
+        col = (38, 201, 120) if c[4] >= c[1] else (240, 84, 84)
+        d.rectangle([x - body_w / 2, vbot - vh, x + body_w / 2, vbot], fill=col)
+    d.text((left, vtop - 2), "VOL", font=font(16, True),
+           fill=(150, 175, 160) if dark else (90, 110, 100))
+    if "rsi" in indicators:
+        rtop, rbot = vbot + 14, H - 40
+        rsi = _rsi(closes)
+        for level in (30, 50, 70):
+            yy = rbot - level / 100 * (rbot - rtop)
+            d.line([(left, yy), (right, yy)],
+                   fill=(28, 52, 40) if dark else (220, 230, 224), width=1)
+            d.text((right + 10, yy), str(level), font=font(16),
+                   fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
+        pts = [(left + step * (i + 0.5), rbot - v / 100 * (rbot - rtop))
+               for i, v in enumerate(rsi)]
+        d.line(pts, fill=(186, 104, 255), width=2)
+        d.text((left, rtop - 2), f"RSI {rsi[-1]:.0f}", font=font(16, True),
+               fill=(186, 104, 255))
+    d.line([(left, y(last)), (right, y(last))], fill=accent, width=1)
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+async def make_chart(raw_symbol: str, tf: str, indicators="ema+rsi",
+                     style="dark", kind="candles"):
+    """Return (display, tf, png_bytes, last_price, change_pct) or None."""
+    resolved = resolve_symbol(raw_symbol)
+    if not resolved or tf not in TIMEFRAMES:
+        return None
+    display, source, symbol = resolved
+    candles = await fetch_candles(source, symbol, tf)
+    if len(candles) < 5:
+        return None
+    png = render_chart_png(display, tf, candles, indicators, style, kind)
+    last, first = candles[-1][4], candles[0][1]
+    change = (last - first) / first * 100 if first else 0.0
+    return display, tf, png, last, change
+
+
 class PepeLordBot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()  # no privileged intents
@@ -331,6 +554,25 @@ class PepeLordBot(discord.Client):
             await message.add_reaction(emoji)
         except discord.HTTPException:
             pass  # no Add Reactions permission here, reply still goes out
+        chart_req = parse_chart_request(prompt)
+        if chart_req:
+            async with message.channel.typing():
+                try:
+                    made = await make_chart(chart_req[0], chart_req[1])
+                except Exception:
+                    made = None
+            if made:
+                display, tf, png, last, change = made
+                await message.reply(
+                    f"{display} {tf}, {last:,.5g} ({change:+.2f}%). chart dekh, "
+                    "fir bakwaas krna.",
+                    file=discord.File(_io.BytesIO(png), filename="chart.png"),
+                    mention_author=False)
+                return
+            await message.reply("chart ni mila us symbol da bro, "
+                                "/chart gold 1h type try kr.",
+                                mention_author=False)
+            return
         async with message.channel.typing():
             reply = await self.reply_to(
                 message.channel.id,
@@ -398,6 +640,47 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
     bot.modes[interaction.guild_id or 0] = level.value
     await interaction.response.send_message(
         f"Sarcasm level is now **{level.value}**. Whatever happens next, you asked for it.")
+
+
+@bot.tree.command(name="chart", description="Get a live chart, Alpha style")
+@app_commands.describe(symbol="gold, BTC, EURUSD, XAUUSD, NAS100...",
+                       timeframe="Candle timeframe")
+@app_commands.choices(timeframe=[app_commands.Choice(name=t, value=t)
+                                 for t in TIMEFRAMES])
+@app_commands.describe(indicator="EMA, RSI, both or none",
+                       style="Dark or light chart",
+                       kind="Candles or line")
+@app_commands.choices(
+    indicator=[app_commands.Choice(name=n, value=v) for n, v in
+               [("EMA + RSI", "ema+rsi"), ("EMA only", "ema"),
+                ("RSI only", "rsi"), ("None", "none")]],
+    style=[app_commands.Choice(name=n, value=v) for n, v in
+           [("Dark", "dark"), ("Light", "light")]],
+    kind=[app_commands.Choice(name=n, value=v) for n, v in
+          [("Candles", "candles"), ("Line", "line")]])
+async def chart(interaction: discord.Interaction, symbol: str,
+                timeframe: app_commands.Choice[str] = None,
+                indicator: app_commands.Choice[str] = None,
+                style: app_commands.Choice[str] = None,
+                kind: app_commands.Choice[str] = None):
+    tf = timeframe.value if timeframe else "1h"
+    await interaction.response.defer()
+    try:
+        made = await make_chart(symbol, tf,
+                                indicator.value if indicator else "ema+rsi",
+                                style.value if style else "dark",
+                                kind.value if kind else "candles")
+    except Exception:
+        made = None
+    if not made:
+        await interaction.followup.send(
+            "chart ni mila bro. try gold, BTC, ETH, EURUSD, GBPJPY, NAS100, "
+            "oil type symbols.")
+        return
+    display, tf, png, last, change = made
+    await interaction.followup.send(
+        f"{display} {tf}, {last:,.5g} ({change:+.2f}%). chart dekh, fir bakwaas krna.",
+        file=discord.File(_io.BytesIO(png), filename="chart.png"))
 
 
 @bot.tree.command(name="ping", description="Check if the bot is alive")
