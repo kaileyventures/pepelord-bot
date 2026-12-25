@@ -131,7 +131,7 @@ No free setup can promise literally zero downtime, anyone saying that is selling
    | `DISCORD_TOKEN` | ✅ | Your bot token |
    | `GEMINI_API_KEY` | ✅ | Primary brain |
    | `GROQ_API_KEY` | Recommended | Backup brain |
-| `TWELVEDATA_API_KEY` | Recommended | Live spot forex/metals chart data, Yahoo fallback without it |
+   | `TWELVEDATA_API_KEY` | Recommended | Live spot forex/metals chart data, Yahoo fallback without it |
    | `BOT_NAME` | Optional | Defaults to `PepeLord` |
    | `SARCASM_MODE` | Optional | `mild`, `full` (default) or `savage` |
    | `GUILD_ID` | Optional | Slash commands appear instantly in that server |
