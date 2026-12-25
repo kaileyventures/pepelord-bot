@@ -42,6 +42,7 @@ Sarcasm first, useful point second. He roasts the plan, never the person, and he
 | 💬 **Per-person memory** | Remembers his ongoing chat with each person separately, so conversations continue where they left off |
 | 🚦 **Rate limit** | 6 requests per minute per user, spam gets roasted, not answered |
 | 🔒 **No privileged intents** | No Message Content intent, he only sees mentions, replies and DMs |
+| 🎛️ **Admin dashboard** | Web controls for sarcasm level, pause, reactions, charts and rate limit |
 | 📈 **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked |
 | 💸 **Totally free** | Free host, free LLM tiers, no credit card, not a single paisa |
 
@@ -132,6 +133,7 @@ No free setup can promise literally zero downtime, anyone saying that is selling
    | `GEMINI_API_KEY` | ✅ | Primary brain |
    | `GROQ_API_KEY` | Recommended | Backup brain |
    | `TWELVEDATA_API_KEY` | Recommended | Live spot forex/metals chart data, Yahoo fallback without it |
+   | `DASHBOARD_PASSWORD` | Recommended | Admin dashboard login password |
    | `BOT_NAME` | Optional | Defaults to `PepeLord` |
    | `SARCASM_MODE` | Optional | `mild`, `full` (default) or `savage` |
    | `GUILD_ID` | Optional | Slash commands appear instantly in that server |
@@ -164,7 +166,8 @@ pepelord-bot/
 │   ├── avatar.jpg      # bot display picture
 │   ├── wordmark-*.png  # Tradingo x PepeLord chart logo
 │   └── fonts/Inter.ttf # chart font
-├── bot.py              # the whole bot, one file, no drama
+├── bot.py              # the bot
+├── dashboard.py        # admin web dashboard
 ├── run.py              # loads host .env, then starts bot.py
 ├── test_bot.py         # unit tests
 ├── requirements.txt

@@ -18,6 +18,8 @@ import aiohttp
 import discord
 from discord import app_commands
 
+import dashboard
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("pepelord")
 
@@ -147,12 +149,13 @@ class RateLimiter:
         self.limit, self.window = limit, window
         self.hits: dict[int, collections.deque] = collections.defaultdict(collections.deque)
 
-    def allow(self, user_id: int, now: float | None = None) -> bool:
+    def allow(self, user_id: int, limit: int | None = None,
+              now: float | None = None) -> bool:
         now = time.monotonic() if now is None else now
         q = self.hits[user_id]
         while q and now - q[0] > self.window:
             q.popleft()
-        if len(q) >= self.limit:
+        if len(q) >= (limit or self.limit):
             return False
         q.append(now)
         return True
@@ -642,7 +645,12 @@ class PepeLordBot(discord.Client):
         self.memory: dict[tuple[int, int], collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=24))
         self.modes: dict[int, str] = {}
+        self.settings = dashboard.load_settings()
+        if DEFAULT_MODE in MODES and not dashboard.os.path.exists(
+                dashboard.SETTINGS_FILE):
+            self.settings["mode"] = DEFAULT_MODE
         self.limiter = RateLimiter()
+        self.dashboard_runner = None
         self.recent_reactions: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=3))
 
@@ -660,8 +668,15 @@ class PepeLordBot(discord.Client):
         # Punjabi /taana command from first setup still showed up).
         global_synced = await self.tree.sync()
         log.info("Global commands: %s", [c.name for c in global_synced])
+        try:
+            await dashboard.start_dashboard(self)
+            log.info("Admin dashboard started")
+        except Exception:
+            log.exception("Dashboard failed to start")
 
     async def close(self):
+        if self.dashboard_runner:
+            await self.dashboard_runner.cleanup()
         if self.session:
             await self.session.close()
         await super().close()
@@ -673,7 +688,7 @@ class PepeLordBot(discord.Client):
                                       name="your bad takes"))
 
     def mode_for(self, guild_id: int | None) -> str:
-        return self.modes.get(guild_id or 0, DEFAULT_MODE)
+        return self.modes.get(guild_id or 0, self.settings["mode"])
 
     async def reply_to(self, channel_id: int, guild_id: int | None,
                        user_id: int, user_name: str, prompt: str) -> str:
@@ -698,21 +713,25 @@ class PepeLordBot(discord.Client):
             return
         if ALLOWED_CHANNELS and not is_dm and message.channel.id not in ALLOWED_CHANNELS:
             return
+        if self.settings["paused"]:
+            return
         prompt = message.content.replace(f"<@{self.user.id}>", "") \
                                 .replace(f"<@!{self.user.id}>", "").strip()
         if not prompt:
             prompt = "say something"
-        if not self.limiter.allow(message.author.id):
+        if not self.limiter.allow(message.author.id, self.settings["rate_limit"]):
             await message.reply("That much love in one minute? Breathe a little, "
                                 "I am not going anywhere.", mention_author=False)
             return
         try:
+            if not self.settings["reactions"]:
+                raise discord.HTTPException(None, "reactions off")
             emoji = pick_reaction(prompt, avoid=self.recent_reactions[message.channel.id])
             self.recent_reactions[message.channel.id].append(emoji)
             await message.add_reaction(emoji)
         except discord.HTTPException:
             pass  # no Add Reactions permission here, reply still goes out
-        chart_req = parse_chart_request(prompt)
+        chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
         if chart_req:
             async with message.channel.typing():
                 try:
