@@ -708,13 +708,11 @@ class PepeLordBot(discord.Client):
             if made:
                 display, tf, png, last, change = made
                 await message.reply(
-                    f"{display} {tf}, {last:,.5g} ({change:+.2f}%). chart dekh, "
-                    "fir bakwaas krna.",
+                    f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
                     file=discord.File(_io.BytesIO(png), filename="chart.png"),
                     mention_author=False)
                 return
-            await message.reply("chart ni mila us symbol da bro, "
-                                "/chart gold 1h type try kr.",
+            await message.reply("no chart for that symbol bro, try /chart gold 1h.",
                                 mention_author=False)
             return
         async with message.channel.typing():
@@ -832,12 +830,12 @@ async def chart(interaction: discord.Interaction, symbol: str,
         made = None
     if not made:
         await interaction.followup.send(
-            "chart ni mila bro. try gold, BTC, ETH, EURUSD, GBPJPY, NAS100, "
+            "no chart found bro. try gold, BTC, ETH, EURUSD, GBPJPY, NAS100, "
             "oil type symbols.")
         return
     display, tf, png, last, change = made
     await interaction.followup.send(
-        f"{display} {tf}, {last:,.5g} ({change:+.2f}%). chart dekh, fir bakwaas krna.",
+        f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
         file=discord.File(_io.BytesIO(png), filename="chart.png"))
 
 
