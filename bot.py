@@ -398,33 +398,29 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     d.text((36, 28), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     price_txt = f"{last:,.5g}   {change:+.2f}%"
     d.text((36, 82), price_txt, font=font(30, True), fill=accent)
-    # Branding wordmark: Tradingo x PepeLord with the hoodie-Pepe DP
-    brand_font = font(34, True)
+    # Branding: small TV-channel style logo, top right corner
+    brand_font = font(21, True)
     parts = [("TRADINGO", (240, 248, 243) if dark else (20, 35, 28)),
              (" \u00d7 ", (255, 193, 7)),
              ("PepeLord", (38, 201, 120))]
     widths = [d.textlength(t, font=brand_font) for t, _ in parts]
-    total_w = sum(widths)
-    bx = W - 36 - total_w
-    d.rounded_rectangle([bx - 86, 20, W - 22, 104], radius=18,
+    bx = W - 30 - sum(widths)
+    d.rounded_rectangle([bx - 52, 24, W - 20, 72], radius=12,
                         fill=(16, 40, 29) if dark else (232, 245, 238),
-                        outline=(38, 201, 120), width=2)
+                        outline=(38, 201, 120), width=1)
     try:
         from PIL import Image as _Img, ImageDraw as _Draw
-        av = _Img.open("assets/avatar.jpg").convert("RGB").resize((64, 64))
-        mask = _Img.new("L", (64, 64), 0)
-        _Draw.Draw(mask).ellipse([0, 0, 64, 64], fill=255)
-        img.paste(av, (int(bx - 74), 30), mask)
-        d.ellipse([bx - 74, 30, bx - 10, 94], outline=(255, 193, 7), width=3)
+        av = _Img.open("assets/avatar.jpg").convert("RGB").resize((36, 36))
+        mask = _Img.new("L", (36, 36), 0)
+        _Draw.Draw(mask).ellipse([0, 0, 36, 36], fill=255)
+        img.paste(av, (int(bx - 44), 30), mask)
+        d.ellipse([bx - 44, 30, bx - 8, 66], outline=(255, 193, 7), width=2)
     except Exception:
         pass
     cx = bx
     for (txt, col), w in zip(parts, widths):
-        d.text((cx, 30), txt, font=brand_font, fill=col)
+        d.text((cx, 36), txt, font=brand_font, fill=col)
         cx += w
-    d.line([(bx, 82), (W - 36, 82)], fill=(255, 193, 7), width=3)
-    d.text((W - 36, 86), "CHARTS", font=font(15, True),
-           fill=(150, 175, 160) if dark else (90, 110, 100), anchor="ra")
     left, right, top = 36, W - 130, 150
     bottom = H - 56 - (110 if "rsi" in indicators else 0) - 70
     hi = max(c[2] for c in candles)
