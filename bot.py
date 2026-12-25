@@ -271,9 +271,9 @@ _YAHOO_TF = {"1m": ("1m", "1d"), "5m": ("5m", "5d"), "15m": ("15m", "5d"),
              "1d": ("1d", "6mo"), "1w": ("1wk", "2y")}
 _YAHOO_SYMBOLS = {"GOLD": "GC=F", "XAUUSD": "GC=F", "XAU": "GC=F",
                   "SILVER": "SI=F", "XAGUSD": "SI=F", "OIL": "CL=F",
-                  "USOIL": "CL=F", "WTI": "CL=F", "NAS100": "NQ=F",
-                  "NASDAQ": "NQ=F", "US30": "YM=F", "DOW": "YM=F",
-                  "SPX": "ES=F", "SP500": "ES=F", "US500": "ES=F",
+                  "USOIL": "CL=F", "WTI": "CL=F", "NAS100": "^NDX",
+                  "NASDAQ": "^NDX", "US30": "^DJI", "DOW": "^DJI",
+                  "SPX": "^GSPC", "SP500": "^GSPC", "US500": "^GSPC",
                   "DXY": "DX-Y.NYB", "BTCUSD": "BTC-USD", "ETHUSD": "ETH-USD"}
 _CRYPTO = {"BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "LINK",
            "DOT", "AVAX", "MATIC", "POL", "SHIB", "PEPE", "TRX", "NEAR",
@@ -364,9 +364,7 @@ async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
 
 _TD_SYMBOLS = {"GOLD": "XAU/USD", "XAUUSD": "XAU/USD", "XAU": "XAU/USD",
                "SILVER": "XAG/USD", "XAGUSD": "XAG/USD", "OIL": "WTI/USD",
-               "USOIL": "WTI/USD", "WTI": "WTI/USD", "NAS100": "NDX",
-               "NASDAQ": "NDX", "US30": "DJI", "DOW": "DJI", "SPX": "SPX",
-               "SP500": "SPX", "US500": "SPX", "DXY": "DXY"}
+               "USOIL": "WTI/USD", "WTI": "WTI/USD"}
 _TD_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
           "1h": "1h", "4h": "4h", "1d": "1day", "1w": "1week"}
 
