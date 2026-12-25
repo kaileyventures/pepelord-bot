@@ -151,10 +151,9 @@ async function load(){const s=await api('/api/status');
 if(s.login){$('topstat').innerHTML='';
 $('app').innerHTML=`<div class="login"><h2>Sign in</h2><div class="panel">
 ${row('Admin password','The DASHBOARD_PASSWORD set in the host variables.',
-'<span><input type="password" id="pw" placeholder="Password" '+
-'onkeydown="if(event.key===\'Enter\')login()"> '+
+'<span><input type="password" id="pw" placeholder="Password"> '+
 '<button class="btn" onclick="login()">Sign in</button></span>')}
-</div></div>`;return}
+</div></div>`;$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});return}
 const st=s.settings;
 $('topstat').innerHTML=`<span class="dot${s.online?'':' off'}"></span>`+
 (s.online?'Bot online':'Bot offline')+`<br>up ${s.uptime}`;
@@ -205,9 +204,9 @@ seg('chart_tf',st.chart_tf,['15m','1h','4h','1d']))}
 </div>
 <h2>Session</h2><div class="panel">
 ${row('Clear memory','Forget every ongoing chat. Settings stay.',
-'<button class="btn danger" onclick="act(\'clear_memory\')">Clear memory</button>')}
+'<button class="btn danger" onclick=act("clear_memory")>Clear memory</button>')}
 ${row('Sign out','End this dashboard session.',
-'<button class="btn" onclick="act(\'logout\')">Sign out</button>')}
+'<button class="btn" onclick=act("logout")>Sign out</button>')}
 </div>`}
 async function login(){const r=await api('/api/login',{password:$('pw').value});
 if(r.ok)load();else toast('Wrong password.')}
