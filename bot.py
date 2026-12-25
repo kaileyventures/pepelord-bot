@@ -380,7 +380,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     from PIL import Image, ImageDraw, ImageFont
     W, H = 1200, 675
     dark = style != "light"
-    img = Image.new("RGB", (W, H), (11, 26, 19) if dark else (250, 252, 250))
+    img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (250, 252, 250))
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
         for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
@@ -394,7 +394,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     last, first = closes[-1], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
     up = change >= 0
-    accent = (38, 201, 120) if up else (240, 84, 84)
+    accent = (38, 198, 218) if up else (233, 30, 99)
     d.text((36, 28), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     price_txt = f"{last:,.5g}   {change:+.2f}%"
     d.text((36, 82), price_txt, font=font(30, True), fill=accent)
@@ -406,7 +406,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     widths = [d.textlength(t, font=brand_font) for t, _ in parts]
     bx = W - 30 - sum(widths)
     d.rounded_rectangle([bx - 52, 24, W - 20, 72], radius=12,
-                        fill=(16, 40, 29) if dark else (232, 245, 238),
+                        fill=(24, 30, 46) if dark else (232, 245, 238),
                         outline=(38, 201, 120), width=1)
     try:
         from PIL import Image as _Img, ImageDraw as _Draw
@@ -432,14 +432,14 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     for i in range(5):
         p = lo + (hi - lo) * i / 4
         yy = y(p)
-        d.line([(left, yy), (right, yy)], fill=(28, 52, 40) if dark else (220, 230, 224), width=1)
+        d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
         d.text((right + 10, yy), f"{p:,.5g}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / len(candles)
     body_w = max(2, int(step * 0.62))
     for i, (ts, o, h, l, c, v) in enumerate(candles):
         x = left + step * (i + 0.5)
-        col = (38, 201, 120) if c >= o else (240, 84, 84)
+        col = (38, 198, 218) if c >= o else (233, 30, 99)
         d.line([(x, y(h)), (x, y(l))], fill=col, width=2)
         y1, y2 = y(max(o, c)), y(min(o, c))
         d.rectangle([x - body_w / 2, y1, x + body_w / 2, max(y2, y1 + 2)], fill=col)
@@ -460,7 +460,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     for i, c in enumerate(candles):
         x = left + step * (i + 0.5)
         vh = c[5] / vmax * (vbot - vtop)
-        col = (38, 201, 120) if c[4] >= c[1] else (240, 84, 84)
+        col = (38, 198, 218) if c[4] >= c[1] else (233, 30, 99)
         d.rectangle([x - body_w / 2, vbot - vh, x + body_w / 2, vbot], fill=col)
     d.text((left, vtop - 2), "VOL", font=font(16, True),
            fill=(150, 175, 160) if dark else (90, 110, 100))
@@ -470,7 +470,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
         for level in (30, 50, 70):
             yy = rbot - level / 100 * (rbot - rtop)
             d.line([(left, yy), (right, yy)],
-                   fill=(28, 52, 40) if dark else (220, 230, 224), width=1)
+                   fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
             d.text((right + 10, yy), str(level), font=font(16),
                    fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
         pts = [(left + step * (i + 0.5), rbot - v / 100 * (rbot - rtop))
