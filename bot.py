@@ -452,6 +452,8 @@ _YAHOO_SYMBOLS = {"GOLD": "GC=F", "XAUUSD": "GC=F", "XAU": "GC=F",
                   "NASDAQ": "^NDX", "US30": "^DJI", "DOW": "^DJI",
                   "SPX": "^GSPC", "SP500": "^GSPC", "US500": "^GSPC",
                   "DXY": "DX-Y.NYB", "BTCUSD": "BTC-USD", "ETHUSD": "ETH-USD"}
+_INDEX_FUTURES = {"NAS100": "NQ=F", "NASDAQ": "NQ=F", "US30": "YM=F",
+                  "DOW": "YM=F", "SPX": "ES=F", "SP500": "ES=F", "US500": "ES=F"}
 _CRYPTO = {"BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "LINK",
            "DOT", "AVAX", "MATIC", "POL", "SHIB", "PEPE", "TRX", "NEAR",
            "UNI", "ATOM", "FIL", "ARB", "OP", "INJ", "SUI", "APT", "TON"}
@@ -998,6 +1000,20 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
             candles = await fetch_oanda(display, tf, count)
             if len(candles) >= 5:
                 src_name = "OANDA"
+    if len(candles) < 5 and display in _INDEX_FUTURES:
+        # Broker index CFDs (Capital.com US Tech 100 etc.) run ~23h like
+        # futures but price near spot. Spot index alone has no overnight
+        # candles, futures alone sit hundreds of points away. Use futures
+        # candles shifted by the spot-futures basis: continuous + right price.
+        fut = await fetch_candles("yahoo", _INDEX_FUTURES[display], tf, count)
+        spot = await fetch_candles("yahoo", symbol, tf, count)
+        if len(fut) >= 5 and spot:
+            sts, sclose = spot[-1][0], spot[-1][4]
+            near = min(fut, key=lambda c: abs(c[0] - sts))
+            off = sclose - near[4]
+            candles = [(c[0], c[1] + off, c[2] + off, c[3] + off,
+                        c[4] + off, c[5] if len(c) > 5 else 0) for c in fut]
+            src_name = "Yahoo Finance"
     if len(candles) < 5:
         candles = await fetch_candles(source, symbol, tf, count)
         src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
