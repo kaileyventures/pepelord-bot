@@ -61,30 +61,73 @@ def _authed(request) -> bool:
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PepeLord Admin</title><style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;
-background:#111521;color:#e8f0ec;padding:20px}
-.wrap{max-width:640px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}
-.sub{color:#9aa6b2;font-size:13px;margin-bottom:18px}
-.card{background:#1a2033;border:1px solid #2a3350;border-radius:14px;
-padding:16px;margin-bottom:14px}
-.row{display:flex;justify-content:space-between;align-items:center;
-padding:10px 0;border-bottom:1px solid #232b45}
-.row:last-child{border:0}.lbl{font-size:15px}.hint{color:#9aa6b2;font-size:12px}
-.seg{display:flex;gap:6px}.seg button,.btn{background:#232b45;color:#e8f0ec;
-border:1px solid #2a3350;border-radius:9px;padding:8px 14px;cursor:pointer;
-font-size:14px}.seg button.on{background:#0fa35c;border-color:#0fa35c;color:#fff}
-input[type=password],input[type=number],input[type=text]{background:#111521;color:#e8f0ec;
-border:1px solid #2a3350;border-radius:9px;padding:9px 12px;font-size:15px}
-input[type=number]{width:76px}.stat{display:grid;grid-template-columns:1fr 1fr;
-gap:8px}.stat div{background:#111521;border-radius:10px;padding:10px}
-.stat b{display:block;font-size:17px}.stat span{color:#9aa6b2;font-size:12px}
-.ok{color:#26c6da}.bad{color:#e91e63}#msg{color:#26c6da;font-size:13px;
-min-height:18px;margin-top:8px}
-</style></head><body><div class="wrap">
-<h1>🐸 PepeLord Admin</h1>
-<div class="sub">Tradingo bot controls. Changes apply live, no restart.</div>
-<div id="app">Loading…</div><div id="msg"></div></div>
+<title>PepeLord Admin · Tradingo</title><style>
+:root{--bg:#111521;--panel:#161c2c;--line:#232b40;--ink:#e9eef2;
+--dim:#8b96a5;--green:#0fa35c;--cyan:#26c6da;--pink:#e91e63}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+font:14px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--cyan)}button{font:inherit;cursor:pointer}
+.top{border-bottom:1px solid var(--line);padding:14px 20px;display:flex;
+align-items:center;gap:14px}
+.top img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.word{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.word .x{color:#9aa6b2;font-weight:400}.word .pl{color:var(--green)}
+.top .tag{color:var(--dim);font-size:12px;margin-top:1px}
+.top .right{margin-left:auto;text-align:right;font-size:12px;color:var(--dim)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+background:var(--green);margin-right:6px}.dot.off{background:var(--pink)}
+.wrap{max-width:880px;margin:0 auto;padding:22px 20px 60px}
+h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+color:var(--dim);margin:26px 0 8px;font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;
+padding:13px 16px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.lbl{font-weight:600}.hint{color:var(--dim);
+font-size:12.5px;margin-top:1px;max-width:420px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;
+flex:none}.seg button{background:transparent;color:var(--dim);border:0;
+padding:7px 13px;border-right:1px solid var(--line);text-transform:capitalize}
+.seg button:last-child{border-right:0}.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--green);color:#fff;font-weight:600}
+.btn{background:transparent;color:var(--ink);border:1px solid var(--line);
+border-radius:6px;padding:7px 14px}.btn:hover{border-color:var(--dim)}
+.btn.danger{color:var(--pink);border-color:#4a2438}
+input{background:var(--bg);color:var(--ink);border:1px solid var(--line);
+border-radius:6px;padding:8px 10px;font:inherit}
+input[type=number]{width:74px}input[type=text]{width:190px}
+input:focus{outline:1px solid var(--cyan);border-color:var(--cyan)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr)}
+.stat{padding:14px 16px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font:600 19px ui-monospace,Menlo,monospace}
+.stat span{color:var(--dim);font-size:12px}
+.feeds{display:flex;gap:22px;padding:12px 16px;border-top:1px solid var(--line);
+font-size:13px;color:var(--dim);flex-wrap:wrap}
+.feeds b{color:var(--ink);font-weight:600}
+.set{color:var(--cyan)}.miss{color:var(--pink)}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
+background:#0d2b1c;color:#b9f0d4;border:1px solid #175c3a;border-radius:6px;
+padding:9px 16px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+#msg.show{opacity:1}
+.login{max-width:380px;margin:12vh auto 0}
+.candles{display:flex;gap:3px;align-items:flex-end;height:26px;margin-left:4px}
+.candles i{width:5px;display:block}
+@media(max-width:640px){.stats{grid-template-columns:1fr 1fr}
+.stat{border-bottom:1px solid var(--line)}.row{flex-wrap:wrap}
+input[type=text]{width:150px}}
+</style></head><body>
+<header class="top"><img src="/avatar.jpg" alt="">
+<div><div class="word">Tradingo <span class="x">×</span>
+<span class="pl">PepeLord</span></div>
+<div class="tag">Admin dashboard</div></div>
+<div class="candles" aria-hidden="true">
+<i style="height:12px;background:var(--pink)"></i>
+<i style="height:18px;background:var(--cyan)"></i>
+<i style="height:9px;background:var(--pink)"></i>
+<i style="height:22px;background:var(--cyan)"></i>
+<i style="height:26px;background:var(--cyan)"></i></div>
+<div class="right" id="topstat"></div></header>
+<div class="wrap"><div id="app">Loading…</div></div><div id="msg"></div>
 <script>
 const $=id=>document.getElementById(id);
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
@@ -93,84 +136,80 @@ body:body?JSON.stringify(body):undefined});return r.json()}
 function seg(key,val,opts){return '<div class="seg">'+opts.map(o=>
 `<button class="${val===o?'on':''}" onclick="set('${key}','${o}')">${o}</button>`
 ).join('')+'</div>'}
-function tog(key,val){return seg(key,String(val),['true','false'])
-.replaceAll('>true<','>On<').replaceAll('>false<','>Off<')}
-async function set(key,val){if(val==='true')val=true;if(val==='false')val=false;
-await api('/api/settings',{[key]:val});$('msg').textContent='Saved ✓';load()}
-async function act(a){await api('/api/action',{action:a});
-$('msg').textContent='Done ✓';load()}
+function tog(key,val){return '<div class="seg">'+
+`<button class="${val?'on':''}" onclick="set('${key}',true)">On</button>`+
+`<button class="${!val?'on':''}" onclick="set('${key}',false)">Off</button></div>`}
+function row(lbl,hint,ctl){return `<div class="row"><div>
+<div class="lbl">${lbl}</div><div class="hint">${hint}</div></div>${ctl}</div>`}
+let toastT;function toast(t){$('msg').textContent=t;$('msg').classList.add('show');
+clearTimeout(toastT);toastT=setTimeout(()=>$('msg').classList.remove('show'),1800)}
+async function set(key,val){await api('/api/settings',{[key]:val});
+toast('Saved. Applies from the next reply.');load()}
+async function act(a){await api('/api/action',{action:a});toast('Done.');load()}
 async function load(){const s=await api('/api/status');
-if(s.login){$('app').innerHTML=`<div class="card"><div class="row">
-<div><div class="lbl">Admin password</div>
-<div class="hint">Set in host variables as DASHBOARD_PASSWORD</div></div></div>
-<div class="row"><input type="password" id="pw" placeholder="Password">
-<button class="btn" onclick="login()">Login</button></div></div>`;return}
+if(s.login){$('topstat').innerHTML='';
+$('app').innerHTML=`<div class="login"><h2>Sign in</h2><div class="panel">
+${row('Admin password','The DASHBOARD_PASSWORD set in the host variables.',
+'<span><input type="password" id="pw" placeholder="Password" '+
+'onkeydown="if(event.key===\'Enter\')login()"> '+
+'<button class="btn" onclick="login()">Sign in</button></span>')}
+</div></div>`;return}
+const st=s.settings;
+$('topstat').innerHTML=`<span class="dot${s.online?'':' off'}"></span>`+
+(s.online?'Bot online':'Bot offline')+`<br>up ${s.uptime}`;
+const feed=(n,ok)=>`<span>${n} <b class="${ok?'set':'miss'}">${ok?'set':'missing'}</b></span>`;
 $('app').innerHTML=`
-<div class="card"><div class="stat">
-<div><b class="${s.online?'ok':'bad'}">${s.online?'Online':'Offline'}</b><span>bot status</span></div>
-<div><b>${s.uptime}</b><span>uptime</span></div>
-<div><b>${s.latency} ms</b><span>discord latency</span></div>
-<div><b>${s.chats}</b><span>remembered chats</span></div>
-<div><b>${s.gemini?'Set':'Missing'}</b><span>Gemini brain</span></div>
-<div><b>${s.groq?'Set':'Missing'}</b><span>Groq backup</span></div>
-<div><b>${s.twelvedata?'Set':'Missing'}</b><span>TwelveData feed</span></div>
-<div><b>${s.guilds}</b><span>servers</span></div></div></div>
-<div class="card">
-<div class="row"><div><div class="lbl">Sarcasm level</div>
-<div class="hint">mild, full or savage</div></div>
-${seg('mode',s.settings.mode,['mild','full','savage'])}</div>
-<div class="row"><div><div class="lbl">Pause replies</div>
-<div class="hint">bot stays online, stays silent</div></div>
-${tog('paused',s.settings.paused)}</div>
-<div class="row"><div><div class="lbl">Reactions</div>
-<div class="hint">emoji react on tagged messages</div></div>
-${tog('reactions',s.settings.reactions)}</div>
-<div class="row"><div><div class="lbl">Charts</div>
-<div class="hint">/chart and tagged chart requests</div></div>
-${tog('charts',s.settings.charts)}</div>
-<div class="row"><div><div class="lbl">Reply length</div>
-<div class="hint">short one-liners or medium</div></div>
-${seg('length',s.settings.length,['short','medium'])}</div>
-<div class="row"><div><div class="lbl">Slang</div>
-<div class="hint">none, light or normal</div></div>
-${seg('slang',s.settings.slang,['none','light','normal'])}</div>
-<div class="row"><div><div class="lbl">Humble mode</div>
-<div class="hint">laugh off pokes, no fights</div></div>
-${tog('humble',s.settings.humble)}</div>
-<div class="row"><div><div class="lbl">Brain</div>
-<div class="hint">auto = Gemini first, Groq backup</div></div>
-${seg('brain',s.settings.brain,['auto','gemini','groq'])}</div>
-<div class="row"><div><div class="lbl">Default chart style</div>
-<div class="hint">for tagged chart requests</div></div>
-${seg('chart_style',s.settings.chart_style,['dark','light'])}</div>
-<div class="row"><div><div class="lbl">Default chart timeframe</div>
-<div class="hint">when user names none</div></div>
-${seg('chart_tf',s.settings.chart_tf,['15m','1h','4h','1d'])}</div>
-<div class="row"><div><div class="lbl">Bot status text</div>
-<div class="hint">shows as Listening to …</div></div>
-<span><input type="text" id="pres" maxlength="60"
-value="${s.settings.presence.replaceAll('"','&quot;')}">
-<button class="btn" onclick="set('presence',$('pres').value)">Save</button>
-</span></div>
-<div class="row"><div><div class="lbl">Memory size</div>
-<div class="hint">past messages remembered per person</div></div>
-<span><input type="number" id="mem" min="0" max="24"
-value="${s.settings.memory_size}">
-<button class="btn" onclick="set('memory_size',+$('mem').value)">Save</button>
-</span></div>
-<div class="row"><div><div class="lbl">Rate limit</div>
-<div class="hint">replies per user per minute</div></div>
-<span><input type="number" id="rl" min="1" max="30"
-value="${s.settings.rate_limit}">
-<button class="btn" onclick="set('rate_limit',+$('rl').value)">Save</button>
-</span></div></div>
-<div class="card"><div class="row"><div><div class="lbl">Clear memory</div>
-<div class="hint">forget every ongoing chat</div></div>
-<button class="btn" onclick="act('clear_memory')">Clear</button></div>
-<div class="row"><div><div class="lbl">Logout</div></div>
-<button class="btn" onclick="act('logout')">Logout</button></div></div>`}
+<h2>Status</h2><div class="panel"><div class="stats">
+<div class="stat"><b>${s.latency} ms</b><span>Discord latency</span></div>
+<div class="stat"><b>${s.uptime}</b><span>Uptime</span></div>
+<div class="stat"><b>${s.chats}</b><span>Remembered chats</span></div>
+<div class="stat"><b>${s.guilds}</b><span>Servers</span></div></div>
+<div class="feeds">${feed('Gemini',s.gemini)}${feed('Groq backup',s.groq)}
+${feed('TwelveData',s.twelvedata)}</div></div>
+<h2>Personality</h2><div class="panel">
+${row('Sarcasm level','Mild teasing, moderate wit, or full savage roast.',
+seg('mode',st.mode,['mild','full','savage']))}
+${row('Reply length','Short is one line under 20 words. Medium allows 2 to 3 sentences.',
+seg('length',st.length,['short','medium']))}
+${row('Slang','How much chat slang slips into replies.',
+seg('slang',st.slang,['none','light','normal']))}
+${row('Humble mode','On: laughs off pokes and avoids fights. Off: roasts back straight away.',
+tog('humble',st.humble))}
+</div>
+<h2>Behaviour</h2><div class="panel">
+${row('Pause replies','Bot stays online but says nothing.',
+tog('paused',st.paused))}
+${row('Reactions','Emoji reaction on messages that tag the bot.',
+tog('reactions',st.reactions))}
+${row('Brain','Auto tries Gemini first, Groq if it fails.',
+seg('brain',st.brain,['auto','gemini','groq']))}
+${row('Rate limit','Replies allowed per user per minute.',
+`<span><input type="number" id="rl" min="1" max="30" value="${st.rate_limit}">
+<button class="btn" onclick="set('rate_limit',+$('rl').value)">Save</button></span>`)}
+${row('Memory size','Past messages remembered per person, per channel.',
+`<span><input type="number" id="mem" min="0" max="24" value="${st.memory_size}">
+<button class="btn" onclick="set('memory_size',+$('mem').value)">Save</button></span>`)}
+${row('Status text','Shown under the bot name as Listening to …',
+`<span><input type="text" id="pres" maxlength="60"
+value="${st.presence.replaceAll('"','&quot;')}">
+<button class="btn" onclick="set('presence',$('pres').value)">Save</button></span>`)}
+</div>
+<h2>Charts</h2><div class="panel">
+${row('Charts','/chart command and tagged chart requests.',
+tog('charts',st.charts))}
+${row('Default style','Used when a tagged request names no style.',
+seg('chart_style',st.chart_style,['dark','light']))}
+${row('Default timeframe','Used when a tagged request names no timeframe.',
+seg('chart_tf',st.chart_tf,['15m','1h','4h','1d']))}
+</div>
+<h2>Session</h2><div class="panel">
+${row('Clear memory','Forget every ongoing chat. Settings stay.',
+'<button class="btn danger" onclick="act(\'clear_memory\')">Clear memory</button>')}
+${row('Sign out','End this dashboard session.',
+'<button class="btn" onclick="act(\'logout\')">Sign out</button>')}
+</div>`}
 async function login(){const r=await api('/api/login',{password:$('pw').value});
-if(r.ok)load();else $('msg').textContent='Wrong password'}
+if(r.ok)load();else toast('Wrong password.')}
 load();
 </script></body></html>"""
 
@@ -248,6 +287,9 @@ def make_app(bot) -> web.Application:
 
     app = web.Application()
     app.router.add_get("/", index)
+    app.router.add_get("/avatar.jpg", lambda r: web.FileResponse(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "assets", "avatar.jpg")))
     app.router.add_get("/api/status", status)
     app.router.add_post("/api/login", login)
     app.router.add_post("/api/settings", update)
