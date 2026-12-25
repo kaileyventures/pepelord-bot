@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="PepeLord, Tradingo Discord bot" width="100%">
 </p>
 
-<h1 align="center">PepeLord 🐸</h1>
+<h1 align="center">PepeLord</h1>
 
 <p align="center">
   <b>The sarcastic frog of the Tradingo Discord server.</b><br>
@@ -10,48 +10,58 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=flat-square&logo=discord&logoColor=white" alt="discord.py">
-  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq-00C853?style=flat-square" alt="Gemini plus Groq">
-  <img src="https://img.shields.io/badge/hosting-100%25%20free-FFC107?style=flat-square" alt="Free hosting">
-  <img src="https://img.shields.io/badge/card-not%20required-e91e63?style=flat-square" alt="No card required">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="discord.py">
+  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq-0FA35C?style=for-the-badge" alt="Gemini plus Groq">
+  <img src="https://img.shields.io/badge/hosting-100%25%20free-FFC107?style=for-the-badge" alt="Free hosting">
+  <img src="https://img.shields.io/badge/card-not%20required-E91E63?style=for-the-badge" alt="No card required">
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#charts">Charts</a> ·
+  <a href="#admin-dashboard">Dashboard</a> ·
+  <a href="#how-it-stays-free-and-online">Free setup</a> ·
+  <a href="#setup-your-own">Setup</a>
 </p>
 
 ---
 
-## What is this?
+## <img src="assets/icons/spark.svg" width="22" alt=""> What is this?
 
-PepeLord is a Discord bot built for **Tradingo**, a forex and crypto trading community. Mention him or DM him and he fires back. No mention, no reply, he stays out of other people's chats with a witty, sarcastic reply in casual chat English. Millennial slang included, book language banned.
+PepeLord is a Discord bot built for **Tradingo**, a forex and crypto trading community. Mention him or DM him and he fires back with a witty, sarcastic reply in casual chat English. No mention, no reply, he stays out of other people's chats. Millennial slang included, book language banned.
 
-> **You:** @PepeLord hey, is BTC going up or down today, tell me straight
+> **You:** @PepeLord bro gold buy or sell right now?
 >
-> **PepeLord:** Oh wow, let me just grab my crystal ball and consult the magic 8-ball for your lazy ass, fr fr.
-> btc is testing key resistance right now, so manage your risk tight cause it could violently reject or squeeze the shorts, trust me bro.
+> **PepeLord:** testing major support rn, could bounce or break... what timeframe are u looking at?
 
-Sarcasm first, useful point second. He roasts the plan, never the person, and he never promises profit or gives a sure-shot call. If someone is genuinely upset, he drops the act and behaves like a decent frog.
+Wit first, useful answer always. He roasts the plan, never the person, stays humble when poked, and never promises profit or gives a sure-shot call. If someone is genuinely upset, he drops the act and behaves like a decent frog.
 
-## Features
+## <img src="assets/icons/spark.svg" width="22" alt=""> Features
 
-| Feature | What it does |
-|---|---|
-| 🎯 **Mention or DM only** | He replies only when mentioned himself, never barges into chats between others |
-| 🧠 **Two brains** | Gemini free tier first, Groq free tier as backup |
-| 🛟 **Never silent** | Both providers down or out of quota? Canned sarcastic fallback replies keep him alive |
-| 😂 **Reactions** | Tags him and he reacts to your message too, funny gets 😂, a trade gets 📈, rekt gets 💀 |
-| 🎚️ **Sarcasm levels** | `mild`, `full` and `savage`, switchable by admins |
-| 💬 **Per-person memory** | Remembers his ongoing chat with each person separately, so conversations continue where they left off |
-| 🚦 **Rate limit** | 6 requests per minute per user, spam gets roasted, not answered |
-| 🔒 **No privileged intents** | No Message Content intent, he only sees mentions, replies and DMs |
-| 🎛️ **Admin dashboard** | Web controls for sarcasm level, pause, reactions, charts and rate limit |
-| 📈 **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked |
-| 💸 **Totally free** | Free host, free LLM tiers, no credit card, not a single paisa |
+| | Feature | What it does |
+|---|---|---|
+| <img src="assets/icons/target.svg" width="20" alt=""> | **Mention or DM only** | Replies only when he himself is tagged, never barges into chats between others |
+| <img src="assets/icons/brain.svg" width="20" alt=""> | **Two brains** | Gemini free tier first, Groq free tier as automatic backup |
+| <img src="assets/icons/shield.svg" width="20" alt=""> | **Never silent** | Both providers down or out of quota? Canned sarcastic fallback replies keep him alive |
+| <img src="assets/icons/laugh.svg" width="20" alt=""> | **Reactions** | Tag him and he reacts to your message too, relevant and random, never the same one back to back |
+| <img src="assets/icons/gif.svg" width="20" alt=""> | **Funny GIFs** | Sometimes drops a mood-matched Pepe GIF under the reply, chance is dashboard-controlled |
+| <img src="assets/icons/sliders.svg" width="20" alt=""> | **Sarcasm levels** | `mild`, `full` (moderate wit) and `savage`, switchable by admins |
+| <img src="assets/icons/chat.svg" width="20" alt=""> | **Per-person memory** | Remembers his ongoing chat with each person separately, conversations continue where they left off |
+| <img src="assets/icons/spark.svg" width="20" alt=""> | **Self-learning** | Silently watches server chat and learns people, hot topics and slang over time, replies only when tagged |
+| <img src="assets/icons/chart.svg" width="20" alt=""> | **Trading brain** | SMC/ICT, support and resistance, supply and demand, price action, risk management. Asks your style and timeframe, answers in your style |
+| <img src="assets/icons/chart.svg" width="20" alt=""> | **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked |
+| <img src="assets/icons/gauge.svg" width="20" alt=""> | **Rate limit** | Replies per user per minute, dashboard-controlled, spam gets ignored |
+| <img src="assets/icons/sliders.svg" width="20" alt=""> | **Admin dashboard** | Private web dashboard with full live control, see below |
+| <img src="assets/icons/wallet.svg" width="20" alt=""> | **Totally free** | Free host, free LLM tiers, free data feeds, no credit card, not a single paisa |
 
-## Commands
+## <img src="assets/icons/command.svg" width="22" alt=""> Commands
 
 | Command | What happens |
 |---|---|
 | `/chart symbol [options]` | Live full HD chart, see Charts below |
-| `/ask question` | Ask PepeLord anything, get a sarcastic answer |
+| `/ask question` | Ask PepeLord anything, get a witty answer |
 | `/roast member [topic]` | Roast someone, sarcastically |
 | `/mode level` | Set sarcasm level: `mild`, `full` or `savage` (admin only) |
 | `/reset` | Clear the bot memory for this channel |
@@ -59,7 +69,7 @@ Sarcasm first, useful point second. He roasts the plan, never the person, and he
 
 Or skip commands entirely and just mention him like a normal person. He prefers that, honestly.
 
-## Charts
+## <img src="assets/icons/chart.svg" width="22" alt=""> Charts
 
 Ask by slash command or just tag him:
 
@@ -67,9 +77,11 @@ Ask by slash command or just tag him:
 /chart gold 1h
 @PepeLord chart gold 1h nv w
 @PepeLord chart BTC 15m v r
+@PepeLord chart NAS100 4h e w
+@PepeLord chart EURUSD 1d l ng
 ```
 
-Default chart is clean candles, no indicator. Short flags in a tagged request:
+Default chart is clean candles, **no indicator at all**. Short flags in a tagged request:
 
 | Flag | Meaning | Flag | Meaning |
 |---|---|---|---|
@@ -79,7 +91,7 @@ Default chart is clean candles, no indicator. Short flags in a tagged request:
 | `l` | light mode | `ng` | no grid |
 
 <details>
-<summary>Full chart options</summary>
+<summary><b>Full chart options</b></summary>
 
 | Option | Choices |
 |---|---|
@@ -91,24 +103,38 @@ Default chart is clean candles, no indicator. Short flags in a tagged request:
 | Candles | 50, 90 (default), 150, 200 |
 | Grid | on (default) or off |
 
-Charts are 1920x1080 PNG, wide flag makes 2560x1080. Forex and metals use live spot data from TwelveData with Yahoo as fallback, indices use spot index data, crypto uses KuCoin. No futures prices.
+Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x PepeLord wordmark in the corner, source name and OHLC in the header, time axis in IST at the bottom.
+
+Forex and metals use live **spot** data from TwelveData with Yahoo as fallback, indices use spot index data, crypto uses KuCoin. No futures prices.
 
 </details>
 
-## How it stays free and online
+## <img src="assets/icons/sliders.svg" width="22" alt=""> Admin dashboard
+
+A private, password-gated web dashboard runs inside the bot process. Admins only, nothing opens without the password, search engines are blocked, wrong tries get rate-limited. Every change applies live, no restart, and settings persist.
+
+- **Status:** online state, uptime, Discord latency, remembered chats, servers, brain and data-feed health, learning stats
+- **Personality:** sarcasm level, reply length, slang level, humble mode, extra admin instructions, banned words
+- **Behaviour:** self-learning, pause replies, DM replies, reply without tag, reactions, funny GIFs and GIF chance, typing indicator, brain order, rate limit, memory size, bot status text
+- **Charts:** charts on/off, default style, timeframe, candle count, default indicator
+- **Session:** navigation bar shape (pill, rounded, square), sliding pill colour, animation (elastic, smooth, none), tab labels, clear memory, clear learning, sign out
+
+Mobile gets an app-like layout with a floating pill navigation bar and a single sliding pill that slips from tab to tab with an elastic effect. Desktop gets a sidebar. Search filters every control. Favicon, home-screen icon and web manifest included, so it installs like an app.
+
+## <img src="assets/icons/wallet.svg" width="22" alt=""> How it stays free and online
 
 ```text
 Discord mention / DM / slash command
-                │
-                ▼
+                |
+                v
         PepeLord (bot.py)
-                │
-      ┌─────────┴─────────┐
-      ▼                   ▼
+                |
+      +---------+---------+
+      v                   v
  Gemini free tier    Groq free tier
    (primary)           (backup)
-      └─────────┬─────────┘
-                ▼
+      +---------+---------+
+                v
      both down? canned sarcasm
 ```
 
@@ -116,24 +142,26 @@ Discord mention / DM / slash command
 - **Brain 1:** Gemini Flash-Lite free tier via Google AI Studio.
 - **Brain 2:** Groq free tier, kicks in automatically when Gemini fails or runs out of quota.
 - **Fallback:** built-in sarcastic one-liners, so the bot answers even when both providers are down.
+- **Chart data:** TwelveData free spot forex/metals, Yahoo spot indices, KuCoin crypto, all free.
 
 No free setup can promise literally zero downtime, anyone saying that is selling something. This setup just removes every single point of failure that can be removed for free.
 
-## Setup your own
+## <img src="assets/icons/wrench.svg" width="22" alt=""> Setup your own
 
-1. **Discord app:** create an application and bot at the [Discord Developer Portal](https://discord.com/developers/applications). Leave privileged intents off. Invite it with scopes `bot` + `applications.commands` and permissions Send Messages, Read Message History, Add Reactions, Use Slash Commands.
+1. **Discord app:** create an application and bot at the [Discord Developer Portal](https://discord.com/developers/applications). Turn on the **Message Content** intent so self-learning can watch server chat (he still only replies when tagged). Invite it with scopes `bot` + `applications.commands` and permissions Send Messages, Read Message History, Add Reactions, Use Slash Commands.
 2. **Gemini key:** create a free API key in [Google AI Studio](https://aistudio.google.com/api-keys).
 3. **Groq key:** create a free API key in [GroqCloud](https://console.groq.com/keys). Optional, but recommended as backup.
-4. **Host:** create a free Python server on SillyDev, deploy this repo, set the start file to `run.py` (it loads the host `.env` file, then starts `bot.py`).
-5. **Variables:** set these in the host panel, never commit real values:
+4. **TwelveData key:** create a free key at [TwelveData](https://twelvedata.com). Optional, Yahoo fallback covers charts without it.
+5. **Host:** create a free Python server on SillyDev, deploy this repo, set the start file to `run.py` (it loads the host `.env` file, then starts `bot.py`).
+6. **Variables:** set these in the host panel, never commit real values:
 
    | Variable | Required | Notes |
    |---|---|---|
-   | `DISCORD_TOKEN` | ✅ | Your bot token |
-   | `GEMINI_API_KEY` | ✅ | Primary brain |
+   | `DISCORD_TOKEN` | Yes | Your bot token |
+   | `GEMINI_API_KEY` | Yes | Primary brain |
    | `GROQ_API_KEY` | Recommended | Backup brain |
    | `TWELVEDATA_API_KEY` | Recommended | Live spot forex/metals chart data, Yahoo fallback without it |
-   | `DASHBOARD_PASSWORD` | Recommended | Admin dashboard login password |
+   | `DASHBOARD_PASSWORD` | Recommended | Admin dashboard login password, nobody can log in without it |
    | `BOT_NAME` | Optional | Defaults to `PepeLord` |
    | `SARCASM_MODE` | Optional | `mild`, `full` (default) or `savage` |
    | `GUILD_ID` | Optional | Slash commands appear instantly in that server |
@@ -141,7 +169,7 @@ No free setup can promise literally zero downtime, anyone saying that is selling
    | `GEMINI_MODEL` | Optional | Override if the free model name changes |
    | `GROQ_MODEL` | Optional | Override if the free model name changes |
 
-6. Start the server and look for `Online as PepeLord` in the console. Then go get roasted.
+7. Start the server and look for `Online as PepeLord` in the console. Then go get roasted.
 
 ### Run locally
 
@@ -157,33 +185,36 @@ python bot.py
 python -m unittest test_bot
 ```
 
-## Project layout
+## <img src="assets/icons/folder.svg" width="22" alt=""> Project layout
 
 ```text
 pepelord-bot/
-├── assets/
-│   ├── banner.jpg      # the frog himself
-│   ├── avatar.jpg      # bot display picture
-│   ├── wordmark-*.png  # Tradingo x PepeLord chart logo
-│   └── fonts/Inter.ttf # chart font
-├── bot.py              # the bot
-├── dashboard.py        # admin web dashboard
-├── run.py              # loads host .env, then starts bot.py
-├── test_bot.py         # unit tests
-├── requirements.txt
-├── Procfile
-└── .env.example        # variable names, no real values
+  assets/
+    banner.jpg       the frog himself
+    avatar.jpg       bot display picture and dashboard favicon
+    icons/           SVG icons used in this README
+    wordmark-*.png   Tradingo x PepeLord chart logo
+    fonts/Inter.ttf  chart and dashboard font
+  bot.py             the bot: replies, reactions, GIFs, learning, charts
+  dashboard.py       private admin web dashboard
+  run.py             loads host .env, then starts bot.py
+  test_bot.py        unit tests
+  requirements.txt
+  Procfile
+  .env.example       variable names, no real values
 ```
 
-## Rules he lives by
+## <img src="assets/icons/book.svg" width="22" alt=""> Rules he lives by
 
-- English only, casual chat style, witty. Never book language, never an essay.
-- Millennial slang freely: lol, lmao, epic fail, noob, pwned, facepalm, smh, gg, salty, yolo, fomo, hodl, rekt, buy the dip, lambo, cope, skill issue, cooked, fr fr, bussin, rizz, delulu, aura, sigma.
+- English only, casual chat style, witty, short. Never book language, never an essay.
+- Moderate sarcasm. Genuine questions get a proper answer first, joke second if at all.
+- Humble when poked, laughs it off, one comeback only after repeated jabs, never a fight.
+- Millennial slang, rationed: lol, lmao, epic fail, noob, pwned, facepalm, smh, gg, salty, yolo, fomo, hodl, rekt, buy the dip, lambo, cope, skill issue, cooked, fr fr, bussin, rizz, delulu, aura, sigma.
 - No abuse, no slurs, no harassment, nothing about family, health, religion, caste or looks.
-- Trading questions get sarcasm about the plan and a clear word on risk. Never a profit promise.
+- Trading questions get sarcasm about the plan and a clear word on risk. Never a profit promise, never an invented price.
 
 ---
 
 <p align="center">
-  Built for Tradingo. Developed by <a href="https://yallahhabibi.is-a.dev/">Yallah Habibi</a> 🐸
+  Built for Tradingo. Developed by <a href="https://yallahhabibi.is-a.dev/">Yallah Habibi</a>
 </p>
