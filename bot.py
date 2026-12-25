@@ -362,6 +362,53 @@ async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
             candles = folded
         return candles[-limit:]
 
+_TD_SYMBOLS = {"GOLD": "XAU/USD", "XAUUSD": "XAU/USD", "XAU": "XAU/USD",
+               "SILVER": "XAG/USD", "XAGUSD": "XAG/USD", "OIL": "WTI/USD",
+               "USOIL": "WTI/USD", "WTI": "WTI/USD", "NAS100": "NDX",
+               "NASDAQ": "NDX", "US30": "DJI", "DOW": "DJI", "SPX": "SPX",
+               "SP500": "SPX", "US500": "SPX", "DXY": "DXY"}
+_TD_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
+          "1h": "1h", "4h": "4h", "1d": "1day", "1w": "1week"}
+
+
+def _td_symbol(display: str):
+    if display in _TD_SYMBOLS:
+        return _TD_SYMBOLS[display]
+    if len(display) == 6 and display[:3] in _FOREX_CCYS:
+        return display[:3] + "/" + display[3:]
+    return None
+
+
+async def fetch_twelvedata(display: str, tf: str, limit: int = 90):
+    """Broker-grade forex/gold candles, or [] without key/on error."""
+    key = os.environ.get("TWELVEDATA_API_KEY", "").strip()
+    sym = _td_symbol(display)
+    if not key or not sym:
+        return []
+    import datetime as _dt
+    url = ("https://api.twelvedata.com/time_series"
+           f"?symbol={sym}&interval={_TD_TF[tf]}&outputsize={limit}"
+           f"&timezone=UTC&apikey={key}")
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url) as r:
+                data = await r.json()
+        values = data.get("values") or []
+        candles = []
+        for v in reversed(values):
+            ts = int(_dt.datetime.strptime(
+                v["datetime"], "%Y-%m-%d %H:%M:%S").replace(
+                tzinfo=_dt.timezone.utc).timestamp())                 if " " in v["datetime"] else int(_dt.datetime.strptime(
+                v["datetime"], "%Y-%m-%d").replace(
+                tzinfo=_dt.timezone.utc).timestamp())
+            candles.append((ts, float(v["open"]), float(v["high"]),
+                            float(v["low"]), float(v["close"]),
+                            float(v.get("volume") or 0)))
+        return candles
+    except Exception:
+        return []
+
 
 def _ema(values, period):
     k = 2 / (period + 1)
@@ -560,10 +607,16 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     if not resolved or tf not in TIMEFRAMES:
         return None
     display, source, symbol = resolved
-    candles = await fetch_candles(source, symbol, tf, count)
+    candles, src_name = [], ""
+    if source == "yahoo":
+        candles = await fetch_twelvedata(display, tf, count)
+        if len(candles) >= 5:
+            src_name = "TwelveData"
+    if len(candles) < 5:
+        candles = await fetch_candles(source, symbol, tf, count)
+        src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
     if len(candles) < 5:
         return None
-    src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
     png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name)
     last, first = candles[-1][4], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
