@@ -1,51 +1,143 @@
-# PepeLord - Tradingo sarcastic Discord bot
+<p align="center">
+  <img src="assets/banner.jpg" alt="PepeLord, Tradingo Discord bot" width="100%">
+</p>
 
-Sarcastic replies on @mention, reply to the bot, DM, and slash commands
-(`/ask`, `/roast`, `/reset`, `/mode`, `/ping`).
-Always replies in English, the server language.
-Channel memory of the last few interactions, so roasts can use context.
+<h1 align="center">PepeLord 🐸</h1>
 
-## Free route, no card, no paisa
+<p align="center">
+  <b>The sarcastic frog of the Tradingo Discord server.</b><br>
+  You ask dumb stuff, he roasts you, then he actually answers. In that order.
+</p>
 
-- Brain 1: Google Gemini API free tier (key from Google AI Studio).
-- Brain 2: Groq free plan (key from GroqCloud console), automatic backup
-  when Gemini is out of quota or down.
-- If both are down, the bot still replies with a canned sarcastic line
-  instead of going silent.
-- Host 1: SillyDev free bot hosting, 256 MB, no card, no renewals,
-  no sleep. https://sillydev.co.uk/discord-bot-hosting
-- Host 2 (standby, only if host 1 dies): Railway free plan, no card.
-  Do not run both hosts at the same time with the same token, replies
-  will come twice.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=flat-square&logo=discord&logoColor=white" alt="discord.py">
+  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq-00C853?style=flat-square" alt="Gemini plus Groq">
+  <img src="https://img.shields.io/badge/hosting-100%25%20free-FFC107?style=flat-square" alt="Free hosting">
+  <img src="https://img.shields.io/badge/card-not%20required-e91e63?style=flat-square" alt="No card required">
+</p>
 
-Honest limit: no free host and no free LLM can promise never down.
-This setup removes every single point of failure we control: two brains,
-auto restart on the host, a standby host with the same code, and a
-fallback reply. Quota exhaustion makes replies canned for that day,
-the bot itself stays online.
+---
 
-## Setup
+## What is this?
 
-1. Discord app: https://discord.com/developers/applications
-   New Application, name it PepeLord. Bot tab, Add Bot, copy the token.
-   No privileged intents needed. OAuth2 URL Generator: scopes `bot` and
-   `applications.commands`, permissions: Send Messages, Read Message
-   History, Use Slash Commands. Open the URL, add it to your server.
-2. Gemini key: Google AI Studio, Get API key. Check the exact free
-   model name on your rate limit page, set GEMINI_MODEL if it differs.
-3. Groq key: GroqCloud console, API Keys. Check your limits page for
-   the free model name, set GROQ_MODEL if it differs.
-4. Host: create the free server on SillyDev (Python), upload bot.py, run.py and
-   requirements.txt, set the environment variables from .env.example in
-   the panel, start file: `run.py` (loads the host .env file, then starts bot.py).
-5. Test in your server: mention the bot, reply to it, try /ask,
-   /roast, /ping. /ping shows whether both brains are set.
+PepeLord is a Discord bot built for **Tradingo**, a forex and crypto trading community. Mention him, reply to him, or DM him and he fires back with a witty, sarcastic reply in casual chat English. Millennial slang included, book language banned.
 
-Never paste the Discord token or API keys in chat or commit them.
-Environment variables only. If a token leaks, reset it in the
-Developer Portal straight away.
+> **You:** @PepeLord hey, is BTC going up or down today, tell me straight
+>
+> **PepeLord:** Oh wow, let me just grab my crystal ball and consult the magic 8-ball for your lazy ass, fr fr.
+> btc is testing key resistance right now, so manage your risk tight cause it could violently reject or squeeze the shorts, trust me bro.
 
-## Run tests
+Sarcasm first, useful point second. He roasts the plan, never the person, and he never promises profit or gives a sure-shot call. If someone is genuinely upset, he drops the act and behaves like a decent frog.
 
-    pip install -r requirements.txt
-    python -m unittest test_bot -v
+## Features
+
+| Feature | What it does |
+|---|---|
+| 🎯 **Mention, reply, DM** | Talk to him anywhere, no command needed |
+| 🧠 **Two brains** | Gemini free tier first, Groq free tier as backup |
+| 🛟 **Never silent** | Both providers down or out of quota? Canned sarcastic fallback replies keep him alive |
+| 🎚️ **Sarcasm levels** | `mild`, `full` and `savage`, switchable by admins |
+| 💬 **Channel memory** | Remembers the recent conversation in the channel |
+| 🚦 **Rate limit** | 6 requests per minute per user, spam gets roasted, not answered |
+| 🔒 **No privileged intents** | No Message Content intent, he only sees mentions, replies and DMs |
+| 💸 **Totally free** | Free host, free LLM tiers, no credit card, not a single paisa |
+
+## Commands
+
+| Command | What happens |
+|---|---|
+| `/ask question` | Ask PepeLord anything, get a sarcastic answer |
+| `/roast member [topic]` | Roast someone, sarcastically |
+| `/mode level` | Set sarcasm level: `mild`, `full` or `savage` (admin only) |
+| `/reset` | Clear the bot memory for this channel |
+| `/ping` | Check if he is alive and which brains are set |
+
+Or skip commands entirely and just mention him like a normal person. He prefers that, honestly.
+
+## How it stays free and online
+
+```text
+Discord mention / reply / DM / slash command
+                │
+                ▼
+        PepeLord (bot.py)
+                │
+      ┌─────────┴─────────┐
+      ▼                   ▼
+ Gemini free tier    Groq free tier
+   (primary)           (backup)
+      └─────────┬─────────┘
+                ▼
+     both down? canned sarcasm
+```
+
+- **Host:** [SillyDev](https://sillydev.co.uk/discord-bot-hosting) free Python bot hosting, 256 MB, no card, no renewals, crash auto-restart. Railway free is the standby route if the host ever dies. Never run both hosts on the same token, replies will duplicate.
+- **Brain 1:** Gemini Flash-Lite free tier via Google AI Studio.
+- **Brain 2:** Groq free tier, kicks in automatically when Gemini fails or runs out of quota.
+- **Fallback:** built-in sarcastic one-liners, so the bot answers even when both providers are down.
+
+No free setup can promise literally zero downtime, anyone saying that is selling something. This setup just removes every single point of failure that can be removed for free.
+
+## Setup your own
+
+1. **Discord app:** create an application and bot at the [Discord Developer Portal](https://discord.com/developers/applications). Leave privileged intents off. Invite it with scopes `bot` + `applications.commands` and permissions Send Messages, Read Message History, Use Slash Commands.
+2. **Gemini key:** create a free API key in [Google AI Studio](https://aistudio.google.com/api-keys).
+3. **Groq key:** create a free API key in [GroqCloud](https://console.groq.com/keys). Optional, but recommended as backup.
+4. **Host:** create a free Python server on SillyDev, deploy this repo, set the start file to `run.py` (it loads the host `.env` file, then starts `bot.py`).
+5. **Variables:** set these in the host panel, never commit real values:
+
+   | Variable | Required | Notes |
+   |---|---|---|
+   | `DISCORD_TOKEN` | ✅ | Your bot token |
+   | `GEMINI_API_KEY` | ✅ | Primary brain |
+   | `GROQ_API_KEY` | Recommended | Backup brain |
+   | `BOT_NAME` | Optional | Defaults to `PepeLord` |
+   | `SARCASM_MODE` | Optional | `mild`, `full` (default) or `savage` |
+   | `GUILD_ID` | Optional | Slash commands appear instantly in that server |
+   | `ALLOWED_CHANNEL_IDS` | Optional | Comma separated, bot only replies in these channels |
+   | `GEMINI_MODEL` | Optional | Override if the free model name changes |
+   | `GROQ_MODEL` | Optional | Override if the free model name changes |
+
+6. Start the server and look for `Online as PepeLord` in the console. Then go get roasted.
+
+### Run locally
+
+```bash
+pip install -r requirements.txt
+# set the variables above in your environment, then:
+python bot.py
+```
+
+### Tests
+
+```bash
+python -m unittest test_bot
+```
+
+## Project layout
+
+```text
+pepelord-bot/
+├── assets/
+│   └── banner.jpg      # the frog himself
+├── bot.py              # the whole bot, one file, no drama
+├── run.py              # loads host .env, then starts bot.py
+├── test_bot.py         # unit tests
+├── requirements.txt
+├── Procfile
+└── .env.example        # variable names, no real values
+```
+
+## Rules he lives by
+
+- English only, casual chat style, witty. Never book language, never an essay.
+- Millennial slang freely: lol, lmao, epic fail, noob, pwned, facepalm, smh, gg, salty, yolo, fomo, hodl, rekt, buy the dip, lambo, cope, skill issue, cooked, fr fr, bussin, rizz, delulu, aura, sigma.
+- No abuse, no slurs, no harassment, nothing about family, health, religion, caste or looks.
+- Trading questions get sarcasm about the plan and a clear word on risk. Never a profit promise.
+
+---
+
+<p align="center">
+  Built for Tradingo. Developed by <a href="https://yallahhabibi.is-a.dev/">Yallah Habibi</a> 🐸
+</p>
