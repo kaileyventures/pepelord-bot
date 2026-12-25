@@ -643,7 +643,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
         d.text((right + 12, yy), f"{p:,.5g}", font=font(16),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
-    step = (right - left) / (len(candles) + 7)
+    step = (right - left) / (len(candles) + 16)  # empty space after last candle
     body_w = max(2, int(step * 0.62))
 
     if "smc" in indicators:
@@ -667,7 +667,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     key = (name, dt.date())
                     if key not in seen_kz:
                         seen_kz.add(key)
-                        od.text((min(max(X(i),left+4),right-110), top+6), name, font=font(14, True), fill=col+(220,))
+                        od.text((min(max(X(i),left+4),right-110), top+28), name, font=font(14, True), fill=col+(220,))
         # swings (fractal 2)
         sh, sl = [], []
         for i in range(2, n-2):
