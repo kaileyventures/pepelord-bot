@@ -45,7 +45,7 @@ class TestBot(unittest.TestCase):
 
     def test_prompt_language_and_safety(self):
         p = bot.system_prompt("savage")
-        self.assertIn("Roman Punjabi", p)
+        self.assertIn("English only", p)
         self.assertIn("No abuse", p)
         self.assertIn("never promise profit", p)
 

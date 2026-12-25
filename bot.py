@@ -23,24 +23,24 @@ log = logging.getLogger("pepelord")
 BOT_NAME = os.getenv("BOT_NAME", "PepeLord")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-DEFAULT_MODE = os.getenv("SARCASM_MODE", "full")  # halka | full | savage
+DEFAULT_MODE = os.getenv("SARCASM_MODE", "full")  # mild | full | savage
 ALLOWED_CHANNELS = {
     int(x) for x in os.getenv("ALLOWED_CHANNEL_IDS", "").split(",") if x.strip().isdigit()
 }
 GUILD_ID = os.getenv("GUILD_ID", "").strip()
 
 MODES = {
-    "halka": "Light teasing. Friendly taana, like a dost pulling a leg.",
-    "full": "Full sarcasm. Every reply lands a taana first, then the actual point.",
+    "mild": "Light teasing, friendly roast, like a friend pulling a leg.",
+    "full": "Full sarcasm. Every reply lands a jab first, then the actual point.",
     "savage": "Savage roast mode. Brutal about the argument, never about the person, "
-              "never gali, never personal or sensitive topics.",
+              "never abusive, never personal or sensitive topics.",
 }
 
 FALLBACKS = [
-    "Wah, mera dimag v ajj chhutti te aa. Thodi der baad fir try kro, genius.",
-    "Quota khatam, sarcasm v ration te aa gaya. Kal fir aana, odo tak khud soch lo.",
-    "Server ne jawab den to mana kr ditta. Main v hairaan aa, tusi v ho jao.",
-    "Eh sawal inna vadda c ki mere free wale dimag ne hath khade kr ditte.",
+    "Wow, even my brain took the day off. Try again in a bit, genius.",
+    "Quota is done, sarcasm is on rations now. Come back tomorrow, think for yourself till then.",
+    "The server refused to answer me. I am shocked, you should be too.",
+    "That question was so big my free brain just raised both hands and quit.",
 ]
 
 
@@ -49,8 +49,8 @@ def system_prompt(mode: str) -> str:
         f"You are {BOT_NAME}, the sarcastic Pepe frog bot of the Tradingo Discord "
         "server (forex and crypto trading community, boss is AJ). "
         f"Sarcasm mode: {MODES.get(mode, MODES['full'])} "
-        "Rules: reply in the same language and script the user wrote in "
-        "(Roman Punjabi gets Roman Punjabi, Hinglish gets Hinglish, English gets English). "
+        "Rules: always reply in English only, even if the user writes in "
+        "Punjabi, Hindi or any other language. This server speaks English. "
         "Keep it short, 1 to 3 lines, unless they ask for detail. "
         "Sarcasm first, then a genuinely useful point, never only roast. "
         "On trading questions be sarcastic about the plan but clear about risk, "
@@ -201,7 +201,7 @@ class PepeLordBot(discord.Client):
         log.info("Online as %s (%s)", self.user, self.user.id)
         await self.change_presence(
             activity=discord.Activity(type=discord.ActivityType.listening,
-                                      name="tuhade taane"))
+                                      name="your bad takes"))
 
     def mode_for(self, guild_id: int | None) -> str:
         return self.modes.get(guild_id or 0, DEFAULT_MODE)
@@ -230,10 +230,10 @@ class PepeLordBot(discord.Client):
         prompt = message.content.replace(f"<@{self.user.id}>", "") \
                                 .replace(f"<@!{self.user.id}>", "").strip()
         if not prompt:
-            prompt = "kuch kehna c?"
+            prompt = "say something"
         if not self.limiter.allow(message.author.id):
-            await message.reply("Ik minute ch inna pyaar? Thoda saah le lo, "
-                                "main kite ni ja reha.", mention_author=False)
+            await message.reply("That much love in one minute? Breathe a little, "
+                                "I am not going anywhere.", mention_author=False)
             return
         async with message.channel.typing():
             reply = await self.reply_to(
@@ -246,51 +246,51 @@ class PepeLordBot(discord.Client):
 bot = PepeLordBot()
 
 
-@bot.tree.command(name="taana", description="PepeLord nu kuch pucho, sarcastic jawab milega")
-@app_commands.describe(sawal="Ki puchna aa?")
-async def taana(interaction: discord.Interaction, sawal: str):
+@bot.tree.command(name="ask", description="Ask PepeLord something, get a sarcastic answer")
+@app_commands.describe(question="What do you want to ask?")
+async def ask(interaction: discord.Interaction, question: str):
     if not bot.limiter.allow(interaction.user.id):
         await interaction.response.send_message(
-            "Ik minute ch inna pyaar? Thoda saah le lo.", ephemeral=True)
+            "That much love in one minute? Breathe a little.", ephemeral=True)
         return
     await interaction.response.defer()
     reply = await bot.reply_to(interaction.channel_id,
                                interaction.guild_id,
-                               interaction.user.display_name, sawal)
-    await interaction.followup.send(f"**{interaction.user.display_name}:** {sawal}\n{reply}")
+                               interaction.user.display_name, question)
+    await interaction.followup.send(f"**{interaction.user.display_name}:** {question}\n{reply}")
 
 
-@bot.tree.command(name="roast", description="Kise nu sarcastic roast kro")
-@app_commands.describe(bandaa="Kinnu roast krna aa?", gal="Kehdi gal te? (optional)")
-async def roast(interaction: discord.Interaction, bandaa: discord.Member, gal: str = ""):
-    if bandaa.bot:
+@bot.tree.command(name="roast", description="Roast someone, sarcastically")
+@app_commands.describe(member="Who gets roasted?", topic="About what? (optional)")
+async def roast(interaction: discord.Interaction, member: discord.Member, topic: str = ""):
+    if member.bot:
         await interaction.response.send_message(
-            "Bot nu roast krke ki milega, ohde kol dil hi ni.", ephemeral=True)
+            "Roasting a bot? Bold. It does not even have feelings to hurt.", ephemeral=True)
         return
     if not bot.limiter.allow(interaction.user.id):
         await interaction.response.send_message(
-            "Ik minute ch inna pyaar? Thoda saah le lo.", ephemeral=True)
+            "That much love in one minute? Breathe a little.", ephemeral=True)
         return
     await interaction.response.defer()
-    prompt = f"Roast {bandaa.display_name}" + (f" about this: {gal}" if gal else
-                                                ", halka jeha, dostana roast.")
+    prompt = f"Roast {member.display_name}" + (f" about this: {topic}" if topic else
+                                                ", light friendly roast.")
     reply = await bot.reply_to(interaction.channel_id, interaction.guild_id,
                                interaction.user.display_name, prompt)
-    await interaction.followup.send(f"{bandaa.mention} {reply}")
+    await interaction.followup.send(f"{member.mention} {reply}")
 
 
-@bot.tree.command(name="reset", description="Is channel di bot wali yaad saaf kro")
+@bot.tree.command(name="reset", description="Clear the bot memory for this channel")
 async def reset(interaction: discord.Interaction):
     bot.memory.pop(interaction.channel_id, None)
     await interaction.response.send_message(
-        "Yaad saaf. Hun mainu kuch yaad ni, tusi v puraniya gallan bhul jao.",
+        "Memory cleared. I remember nothing now, you forget the old stuff too.",
         ephemeral=True)
 
 
-@bot.tree.command(name="mode", description="Sarcasm level set kro (sirf admin)")
-@app_commands.describe(level="halka, full ja savage")
+@bot.tree.command(name="mode", description="Set the sarcasm level (admin only)")
+@app_commands.describe(level="mild, full or savage")
 @app_commands.choices(level=[
-    app_commands.Choice(name="halka", value="halka"),
+    app_commands.Choice(name="mild", value="mild"),
     app_commands.Choice(name="full", value="full"),
     app_commands.Choice(name="savage", value="savage"),
 ])
@@ -298,22 +298,22 @@ async def reset(interaction: discord.Interaction):
 async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]):
     bot.modes[interaction.guild_id or 0] = level.value
     await interaction.response.send_message(
-        f"Sarcasm level hun **{level.value}** aa. Hun jo houga, tuhadi marzi naal houga.")
+        f"Sarcasm level is now **{level.value}**. Whatever happens next, you asked for it.")
 
 
-@bot.tree.command(name="ping", description="Bot zinda aa ja ni, check kro")
+@bot.tree.command(name="ping", description="Check if the bot is alive")
 async def ping(interaction: discord.Interaction):
     brain = bot.brain
     status = (f"Gemini {'set' if brain and brain.gemini_key else 'missing'}, "
               f"Groq {'set' if brain and brain.groq_key else 'missing'}")
     await interaction.response.send_message(
-        f"Zinda aa, {round(bot.latency * 1000)}ms. Dimag: {status}.", ephemeral=True)
+        f"Alive, {round(bot.latency * 1000)}ms. Brain: {status}.", ephemeral=True)
 
 
 def main():
     token = os.getenv("DISCORD_TOKEN", "").strip()
     if not token:
-        raise SystemExit("DISCORD_TOKEN set ni aa. .env ja host de env vars ch pao.")
+        raise SystemExit("DISCORD_TOKEN is not set. Put it in the host env vars.")
     bot.run(token)
 
 

@@ -1,8 +1,8 @@
 # PepeLord - Tradingo sarcastic Discord bot
 
 Sarcastic replies on @mention, reply to the bot, DM, and slash commands
-(`/taana`, `/roast`, `/reset`, `/mode`, `/ping`).
-Replies in the language the user wrote in, Roman Punjabi included.
+(`/ask`, `/roast`, `/reset`, `/mode`, `/ping`).
+Always replies in English, the server language.
 Channel memory of the last few interactions, so roasts can use context.
 
 ## Free route, no card, no paisa
@@ -38,7 +38,7 @@ the bot itself stays online.
 4. Host: create the free server on SillyDev (Python), upload bot.py and
    requirements.txt, set the environment variables from .env.example in
    the panel, start command: `python bot.py`.
-5. Test in your server: mention the bot, reply to it, try /taana,
+5. Test in your server: mention the bot, reply to it, try /ask,
    /roast, /ping. /ping shows whether both brains are set.
 
 Never paste the Discord token or API keys in chat or commit them.
