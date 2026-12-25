@@ -562,6 +562,101 @@ async def fetch_twelvedata(display: str, tf: str, limit: int = 90):
         return []
 
 
+_OANDA_SYMBOLS = {"GOLD": "XAU_USD", "XAUUSD": "XAU_USD", "XAU": "XAU_USD",
+                  "SILVER": "XAG_USD", "XAGUSD": "XAG_USD",
+                  "OIL": "WTICO_USD", "USOIL": "WTICO_USD", "WTI": "WTICO_USD",
+                  "NAS100": "NAS100_USD", "NASDAQ": "NAS100_USD",
+                  "US30": "US30_USD", "DOW": "US30_USD",
+                  "SPX": "SPX500_USD", "SP500": "SPX500_USD", "US500": "SPX500_USD"}
+_OANDA_TF = {"1m": "M1", "5m": "M5", "15m": "M15", "30m": "M30",
+             "1h": "H1", "4h": "H4", "1d": "D", "1w": "W"}
+
+
+def _oanda_symbol(display: str):
+    if display in _OANDA_SYMBOLS:
+        return _OANDA_SYMBOLS[display]
+    if len(display) == 6 and display[:3] in _FOREX_CCYS and display[3:] in _FOREX_CCYS:
+        return display[:3] + "_" + display[3:]
+    return None
+
+
+def _parse_oanda(data):
+    import datetime as _dt
+    candles = []
+    for c in data.get("candles") or []:
+        mid = c.get("mid") or {}
+        try:
+            ts = int(_dt.datetime.fromisoformat(
+                c["time"].replace("Z", "+00:00")).timestamp())
+            candles.append((ts, float(mid["o"]), float(mid["h"]),
+                            float(mid["l"]), float(mid["c"]),
+                            float(c.get("volume") or 0)))
+        except Exception:
+            continue
+    return candles
+
+
+async def fetch_oanda(display: str, tf: str, limit: int = 90):
+    """OANDA practice broker candles, or [] without token/on error."""
+    token = os.environ.get("OANDA_API_TOKEN", "").strip()
+    sym = _oanda_symbol(display)
+    if not token or not sym:
+        return []
+    host = os.environ.get("OANDA_HOST", "https://api-fxpractice.oanda.com").strip()
+    url = (f"{host}/v3/instruments/{sym}/candles"
+           f"?granularity={_OANDA_TF[tf]}&count={limit}&price=M")
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url, headers={
+                    "Authorization": f"Bearer {token}"}) as r:
+                data = await r.json()
+        return _parse_oanda(data)
+    except Exception:
+        return []
+
+_OKX_TF = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m",
+           "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W"}
+_COINBASE_TF = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800,
+                "1h": 3600, "4h": 21600, "1d": 86400}
+
+
+async def fetch_okx(symbol: str, tf: str, limit: int = 90):
+    """OKX public candles backup, no key. symbol like BTC-USDT."""
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        url = ("https://www.okx.com/api/v5/market/candles"
+               f"?instId={symbol}&bar={_OKX_TF[tf]}&limit={limit}")
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url) as r:
+                data = await r.json()
+        rows = data.get("data") or []
+        candles = [(int(x[0]) // 1000, float(x[1]), float(x[2]),
+                    float(x[3]), float(x[4]), float(x[5])) for x in rows]
+        return sorted(candles)[-limit:]
+    except Exception:
+        return []
+
+
+async def fetch_coinbase(symbol: str, tf: str, limit: int = 90):
+    """Coinbase public candles backup, no key. symbol like BTC-USDT."""
+    if tf not in _COINBASE_TF:
+        return []
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        pair = symbol.replace("-USDT", "-USD")
+        url = (f"https://api.exchange.coinbase.com/products/{pair}/candles"
+               f"?granularity={_COINBASE_TF[tf]}")
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url, headers={"User-Agent": "PepeLord"}) as r:
+                rows = await r.json()
+        candles = [(int(x[0]), float(x[3]), float(x[2]), float(x[1]),
+                    float(x[4]), float(x[5])) for x in rows]
+        return sorted(candles)[-limit:]
+    except Exception:
+        return []
+
+
 def _ema(values, period):
     k = 2 / (period + 1)
     out, cur = [], values[0]
@@ -865,9 +960,19 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
         candles = await fetch_twelvedata(display, tf, count)
         if len(candles) >= 5:
             src_name = "TwelveData"
+        else:
+            candles = await fetch_oanda(display, tf, count)
+            if len(candles) >= 5:
+                src_name = "OANDA"
     if len(candles) < 5:
         candles = await fetch_candles(source, symbol, tf, count)
         src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_okx(symbol, tf, count)
+        src_name = "OKX"
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_coinbase(symbol, tf, count)
+        src_name = "Coinbase"
     if len(candles) < 5:
         return None
     png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name, wide)
