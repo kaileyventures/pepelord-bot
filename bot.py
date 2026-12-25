@@ -1044,6 +1044,22 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
         src_name = "Coinbase"
     if len(candles) < 5:
         return None
+    # TwelveData order flipped the EURUSD chart mirror-image (time ran
+    # right-to-left, AJ/Nishant caught it vs Alpha). Always sort by time,
+    # and clamp freak bad-tick wicks that squash the whole scale.
+    candles = sorted(candles, key=lambda c: c[0])
+    ranges = sorted(c[2] - c[3] for c in candles)
+    med = ranges[len(ranges) // 2] or 0
+    if med:
+        clean = []
+        for c in candles:
+            hi, lo = c[2], c[3]
+            if hi - lo > 8 * med:
+                hi = min(hi, max(c[1], c[4]) + 2 * med)
+                lo = max(lo, min(c[1], c[4]) - 2 * med)
+            clean.append((c[0], c[1], hi, lo, c[4],
+                          c[5] if len(c) > 5 else 0))
+        candles = clean
     png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name, wide)
     last, first = candles[-1][4], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
