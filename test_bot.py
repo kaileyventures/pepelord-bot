@@ -49,6 +49,8 @@ class TestBot(unittest.TestCase):
         self.assertIn("casual chat English", p)
         self.assertIn("Never book language", p)
         self.assertIn("use slang freely", p)
+        self.assertIn("millennial slang only", p)
+        self.assertIn("No Gen Z slang", p)
         self.assertIn("No abuse", p)
         self.assertIn("never promise profit", p)
 
