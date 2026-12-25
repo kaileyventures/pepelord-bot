@@ -428,7 +428,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         img.paste(wm, (W - 24 - wm.width, 20), wm)
     except Exception:
         pass
-    left, right, top = 24, W - 175, 140
+    left, right, top = 24, W - 132, 140
     panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
     bottom = H - 58 - 96 * len(panels)
     hi = max(c[2] for c in candles)
@@ -442,7 +442,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         yy = y(p)
         if grid:
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
-        d.text((right + 16, yy), f"{p:,.5g}", font=font(20),
+        d.text((right + 12, yy), f"{p:,.5g}", font=font(16),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / (len(candles) + 7)
     body_w = max(2, int(step * 0.62))
@@ -529,10 +529,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     for x in range(left, right, 10):
         d.line([(x, y(last)), (x + 5, y(last))], fill=accent, width=1)
     tag = f"{last:,.5g}"
-    tw = d.textlength(tag, font=font(19, True)) + 18
+    tw = d.textlength(tag, font=font(16, True)) + 16
     d.rounded_rectangle([right + 8, y(last) - 17, right + 8 + tw, y(last) + 17],
                         radius=5, fill=accent)
-    d.text((right + 8 + tw / 2, y(last)), tag, font=font(19, True),
+    d.text((right + 8 + tw / 2, y(last)), tag, font=font(16, True),
            fill=(10, 14, 20), anchor="mm")
     # bottom time axis, IST
     import datetime as _dt
@@ -546,7 +546,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(x, top), (x, bottom)],
                    fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
         label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
-        d.text((x, H - 26), label, font=font(17),
+        d.text((x, H - 26), label, font=font(15),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
