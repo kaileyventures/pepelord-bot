@@ -948,10 +948,11 @@ class PepeLordBot(discord.Client):
         self.tree.copy_global_to(guild=guild)
         synced = await self.tree.sync(guild=guild)
         log.info("Synced commands: %s", [c.name for c in synced])
-        # Global sync overwrites stale global registrations (the old
-        # Punjabi /taana command from first setup still showed up).
+        # Clear global registrations: guild + global both synced made
+        # every command show twice in Discord. Guild copy stays.
+        self.tree.clear_commands(guild=None)
         global_synced = await self.tree.sync()
-        log.info("Global commands: %s", [c.name for c in global_synced])
+        log.info("Global commands cleared: %s", [c.name for c in global_synced])
         try:
             await dashboard.start_dashboard(self)
             log.info("Admin dashboard started")
