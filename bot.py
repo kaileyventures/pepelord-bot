@@ -7,6 +7,7 @@ content of messages that mention it, reply to it, or DM it.
 """
 
 import asyncio
+import contextlib
 import collections
 import hashlib
 import logging
@@ -50,6 +51,11 @@ FALLBACKS = [
 SETTINGS: dict = {}
 
 
+@contextlib.asynccontextmanager
+async def _nullctx():
+    yield
+
+
 def system_prompt(mode: str) -> str:
     extra = ""
     if SETTINGS.get("length") == "medium":
@@ -58,6 +64,11 @@ def system_prompt(mode: str) -> str:
         extra += " Slang override: use NO slang at all, clean mature English."
     elif SETTINGS.get("slang") == "normal":
         extra += " Slang override: slang is welcome, up to two per reply."
+    if SETTINGS.get("extra_instructions"):
+        extra += " Admin instruction: " + SETTINGS["extra_instructions"]
+    if SETTINGS.get("banned_words"):
+        extra += (" Never use these words: "
+                  + SETTINGS["banned_words"] + ".")
     if SETTINGS.get("humble") is False:
         extra += " Humble override: admin turned humble mode off, you may roast back straight away when poked, still never abusive or personal."
     return (
@@ -702,8 +713,7 @@ class PepeLordBot(discord.Client):
         self.apply_presence()
 
     def apply_presence(self):
-        import asyncio as _a
-        _a.ensure_future(self.change_presence(
+        asyncio.ensure_future(self.change_presence(
             activity=discord.Activity(
                 type=discord.ActivityType.listening,
                 name=self.settings.get("presence", "your bad takes"))))
@@ -730,7 +740,12 @@ class PepeLordBot(discord.Client):
         # Server rule: reply ONLY when the bot itself is mentioned.
         # Replying to a bot message while tagging someone else is
         # a chat with that person, not with the bot. Stay out.
-        if not should_reply(is_dm, mentioned):
+        replied_to_bot = bool(message.reference and message.reference.resolved
+                              and getattr(message.reference.resolved, "author", None) == self.user)
+        if is_dm and not self.settings.get("dm_replies", True):
+            return
+        if not should_reply(is_dm, mentioned) and not (
+                replied_to_bot and self.settings.get("reply_to_bot")):
             return
         if ALLOWED_CHANNELS and not is_dm and message.channel.id not in ALLOWED_CHANNELS:
             return
@@ -754,13 +769,13 @@ class PepeLordBot(discord.Client):
             pass  # no Add Reactions permission here, reply still goes out
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
         if chart_req:
-            async with message.channel.typing():
+            async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
                 try:
                     made = await make_chart(chart_req[0],
                                             chart_req[1] if chart_req[1] != "1h" or "1h" in prompt.lower() else self.settings["chart_tf"],
-                                            chart_req[2],
+                                            chart_req[2] if chart_req[2] != "none" else self.settings.get("chart_indicator", "none"),
                                             style="light" if chart_req[4] else self.settings["chart_style"],
-                                            count=150 if chart_req[3] else 90,
+                                            count=150 if chart_req[3] else int(self.settings.get("chart_candles", 90)),
                                             grid=chart_req[5], wide=chart_req[3])
                 except Exception:
                     made = None
@@ -774,7 +789,7 @@ class PepeLordBot(discord.Client):
             await message.reply("no chart for that symbol bro, try /chart gold 1h.",
                                 mention_author=False)
             return
-        async with message.channel.typing():
+        async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
             reply = await self.reply_to(
                 message.channel.id,
                 message.guild.id if message.guild else None,
