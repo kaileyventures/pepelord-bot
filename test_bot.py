@@ -1,0 +1,69 @@
+import asyncio
+import unittest
+
+import bot
+
+
+class FakeBrain(bot.Brain):
+    def __init__(self, gemini="", groq=""):
+        self.gemini_key = "x" if gemini is not None else ""
+        self.groq_key = "y" if groq is not None else ""
+        self._g, self._q = gemini, groq
+
+    async def _gemini(self, mode, full):
+        if isinstance(self._g, Exception):
+            raise self._g
+        return self._g
+
+    async def _groq(self, mode, full):
+        if isinstance(self._q, Exception):
+            raise self._q
+        return self._q
+
+
+class TestBot(unittest.TestCase):
+    def test_clean_reply_blocks_everyone_and_caps(self):
+        out = bot.clean_reply("@everyone hi " + "x" * 3000)
+        self.assertNotIn("@everyone", out)
+        self.assertLessEqual(len(out), 1900)
+
+    def test_parse_gemini_and_groq(self):
+        g = {"candidates": [{"content": {"parts": [{"text": "wah "}, {"text": "ji"}]}}]}
+        q = {"choices": [{"message": {"content": " sahi aa "}}]}
+        self.assertEqual(bot.parse_gemini(g), "wah ji")
+        self.assertEqual(bot.parse_groq(q), "sahi aa")
+        self.assertEqual(bot.parse_gemini({}), "")
+        self.assertEqual(bot.parse_groq({"choices": []}), "")
+
+    def test_rate_limiter(self):
+        rl = bot.RateLimiter(limit=2, window=60)
+        self.assertTrue(rl.allow(1, now=0))
+        self.assertTrue(rl.allow(1, now=1))
+        self.assertFalse(rl.allow(1, now=2))
+        self.assertTrue(rl.allow(2, now=2))
+        self.assertTrue(rl.allow(1, now=61))
+
+    def test_prompt_language_and_safety(self):
+        p = bot.system_prompt("savage")
+        self.assertIn("Roman Punjabi", p)
+        self.assertIn("No abuse", p)
+        self.assertIn("never promise profit", p)
+
+    def test_gemini_primary(self):
+        brain = FakeBrain(gemini="gemini jawab", groq="groq jawab")
+        out = asyncio.run(brain.ask("full", [], "AJ", "BTC upar jau?"))
+        self.assertEqual(out, "gemini jawab")
+
+    def test_groq_backup_on_gemini_failure(self):
+        brain = FakeBrain(gemini=RuntimeError("quota"), groq="groq jawab")
+        out = asyncio.run(brain.ask("full", [], "AJ", "BTC upar jau?"))
+        self.assertEqual(out, "groq jawab")
+
+    def test_canned_fallback_when_both_down(self):
+        brain = FakeBrain(gemini="", groq=RuntimeError("down"))
+        out = asyncio.run(brain.ask("full", [], "AJ", "hello"))
+        self.assertIn(out, bot.FALLBACKS)
+
+
+if __name__ == "__main__":
+    unittest.main()
