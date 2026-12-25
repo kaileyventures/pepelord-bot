@@ -450,9 +450,9 @@ def parse_chart_request(text: str):
     if m:
         tf = m.group(1)
     inds = []
-    for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger"):
+    for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict"):
         if name in low:
-            inds.append("bb" if name == "bollinger" else name)
+            inds.append("bb" if name == "bollinger" else "smc" if name == "ict" else name)
     if "no ema" in low or "without ema" in low:
         inds = [i for i in inds if i != "ema"] or ["none"]
     if "no indicator" in low or "clean chart" in low:
@@ -645,6 +645,107 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / (len(candles) + 7)
     body_w = max(2, int(step * 0.62))
+
+    if "smc" in indicators:
+        from PIL import Image as _Im
+        ov = _Im.new("RGBA", (W, H), (0, 0, 0, 0))
+        od = ImageDraw.Draw(ov)
+        def X(i): return left + step * (i + 0.5)
+        n = len(candles)
+        # killzones, New York UTC-5: London 02-05, NY AM 07-10, NY PM 13:30-16
+        import datetime as _d2
+        nytz = _d2.timezone(_d2.timedelta(hours=-5))
+        kz = [(2*60, 5*60, "London KZ", (66,165,245)), (7*60, 10*60, "NY AM KZ", (46,230,107)),
+              (13*60+30, 16*60, "NY PM KZ", (255,193,7))]
+        seen_kz = set()
+        for i, c in enumerate(candles):
+            dt = _d2.datetime.fromtimestamp(c[0], nytz)
+            mins = dt.hour * 60 + dt.minute
+            for a, bb, name, col in kz:
+                if a <= mins < bb:
+                    od.rectangle([X(i)-step/2, top, X(i)+step/2, bottom], fill=col+(18,))
+                    key = (name, dt.date())
+                    if key not in seen_kz:
+                        seen_kz.add(key)
+                        od.text((min(max(X(i),left+4),right-110), top+6), name, font=font(14, True), fill=col+(220,))
+        # swings (fractal 2)
+        sh, sl = [], []
+        for i in range(2, n-2):
+            if candles[i][2] == max(c[2] for c in candles[i-2:i+3]): sh.append(i)
+            if candles[i][3] == min(c[3] for c in candles[i-2:i+3]): sl.append(i)
+        # BOS / CHoCH + order blocks
+        trend = 0; bos = []
+        last_sh = last_sl = None; shi = sli = 0
+        for i in range(n):
+            while shi < len(sh) and sh[shi] < i-1:
+                last_sh = sh[shi]; shi += 1
+            while sli < len(sl) and sl[sli] < i-1:
+                last_sl = sl[sli]; sli += 1
+            c = candles[i][4]
+            if last_sh is not None and c > candles[last_sh][2]:
+                bos.append((last_sh, i, 1, trend == -1)); trend = 1; last_sh = None
+            elif last_sl is not None and c < candles[last_sl][3]:
+                bos.append((last_sl, i, -1, trend == 1)); trend = -1; last_sl = None
+        for s_i, b_i, direc, choch in bos[-3:]:
+            price = candles[s_i][2] if direc > 0 else candles[s_i][3]
+            col = (46,230,107) if direc > 0 else (233,30,99)
+            for x in range(int(X(s_i)), int(X(b_i)), 12):
+                od.line([(x, y(price)), (x+7, y(price))], fill=col+(200,), width=2)
+            od.text(((X(s_i)+X(b_i))/2, y(price)-22), "CHoCH" if choch else "BOS",
+                    font=font(16, True), fill=col+(255,), anchor="mm")
+            # order block: last opposite candle before break
+            for j in range(b_i-1, max(0, b_i-8), -1):
+                o_, c_ = candles[j][1], candles[j][4]
+                if (direc > 0 and c_ < o_) or (direc < 0 and c_ > o_):
+                    od.rectangle([X(j), y(candles[j][2]), right, y(candles[j][3])],
+                                 fill=col+(34,), outline=col+(150,), width=1)
+                    od.text((right-6, (y(candles[j][2])+y(candles[j][3]))/2), "OB",
+                            font=font(15, True), fill=col+(255,), anchor="rm")
+                    break
+        # FVGs, last 6 unfilled
+        fvgs = []
+        for i in range(2, n):
+            if candles[i][3] > candles[i-2][2]:
+                fvgs.append((i-1, candles[i-2][2], candles[i][3], 1))
+            elif candles[i][2] < candles[i-2][3]:
+                fvgs.append((i-1, candles[i][2], candles[i-2][3], -1))
+        shown = 0
+        for i, lo_p, hi_p, direc in reversed(fvgs):
+            if shown >= 4: break
+            filled = any(candles[k][3] <= lo_p if direc > 0 else candles[k][2] >= hi_p
+                         for k in range(i+2, n))
+            if filled: continue
+            col = (38,198,218) if direc > 0 else (255,138,101)
+            od.rectangle([X(i), y(hi_p), right, y(lo_p)], fill=col+(30,),
+                         outline=col+(130,), width=1)
+            od.text((X(i)+6, (y(hi_p)+y(lo_p))/2), "FVG", font=font(14, True),
+                    fill=col+(255,), anchor="lm")
+            shown += 1
+        # equal highs/lows liquidity
+        for swings, direc, name in ((sh, 1, "EQH"), (sl, -1, "EQL")):
+            done = 0
+            for a in range(len(swings)):
+                for bb2 in range(a+1, len(swings)):
+                    pa = candles[swings[a]][2 if direc>0 else 3]
+                    pb = candles[swings[bb2]][2 if direc>0 else 3]
+                    if pa and abs(pa-pb)/pa < 0.0008 and swings[bb2]-swings[a] > 4:
+                        for x in range(int(X(swings[a])), int(X(swings[bb2])), 8):
+                            od.line([(x, y(pa)), (x+4, y(pa))], fill=(255,193,7,220), width=2)
+                        od.text((X(swings[bb2])+6, y(pa)), name, font=font(14, True),
+                                fill=(255,193,7,255), anchor="lm")
+                        done += 1
+                        break
+                if done >= 2: break
+        # premium / discount of last 50
+        win = candles[-50:]
+        rhi, rlo = max(c[2] for c in win), min(c[3] for c in win)
+        mid = (rhi + rlo) / 2
+        for x in range(left, right, 14):
+            od.line([(x, y(mid)), (x+8, y(mid))], fill=(150,175,160,180), width=1)
+        od.text((left+6, y(rhi)+8), "Premium", font=font(15, True), fill=(233,30,99,230))
+        od.text((left+6, y(rlo)-26), "Discount", font=font(15, True), fill=(46,230,107,230))
+        img.paste(_Im.alpha_composite(img.convert("RGBA"), ov).convert("RGB"), (0, 0))
+        d = ImageDraw.Draw(img)
     for i, (ts, o, h, l, c, v) in enumerate(candles):
         x = left + step * (i + 0.5)
         col = (38, 198, 218) if c >= o else (233, 30, 99)
@@ -733,9 +834,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                         radius=5, fill=accent)
     d.text((right + 8 + tw / 2, y(last)), tag, font=font(16, True),
            fill=(10, 14, 20), anchor="mm")
-    # bottom time axis, IST
+    # bottom time axis, New York UTC-5
     import datetime as _dt
-    ist = _dt.timezone(_dt.timedelta(hours=5, minutes=30))
+    ist = _dt.timezone(_dt.timedelta(hours=-5))
     fmt = "%d %b" if tf in ("1d", "1w") else "%H:%M"
     ticks = 8
     for k in range(ticks):
@@ -1072,6 +1173,7 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
                 ("RSI only", "rsi"), ("Volume only", "volume"),
                 ("Bollinger Bands", "bb"), ("EMA + Bollinger", "ema+bb"),
                 ("MACD", "macd"), ("EMA + MACD", "ema+macd"),
+                ("SMC / ICT", "smc"), ("SMC + EMA", "smc+ema"),
                 ("All indicators", "ema+rsi+volume+bb+macd")]],
     style=[app_commands.Choice(name=n, value=v) for n, v in
            [("Dark", "dark"), ("Light", "light")]],

@@ -99,7 +99,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 |---|---|
 | Symbol | `gold`, `silver`, `oil`, `BTC`, `ETH`, `SOL`, any USDT coin, forex pairs like `EURUSD`, `NAS100`, `US30`, `SPX`, `DXY` |
 | Timeframe | `1m` `5m` `15m` `30m` `1h` `4h` `1d` `1w` |
-| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, and combos |
+| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
 | Style | dark (default) or light |
 | Kind | candles (default) or line |
 | Candles | 50, 90 (default), 150, 200 |
