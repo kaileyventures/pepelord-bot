@@ -103,7 +103,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 | Candles | 50, 90 (default), 150, 200 |
 | Grid | on (default) or off |
 
-Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x PepeLord wordmark in the corner, source name and OHLC in the header, time axis in IST at the bottom.
+Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x PepeLord wordmark in the corner, source name and OHLC in the header, time axis in New York time (UTC-5) at the bottom.
 
 Forex and metals use live **spot** data from TwelveData with Yahoo as fallback, indices use spot index data, crypto uses KuCoin. No futures prices.
 
