@@ -656,6 +656,10 @@ class PepeLordBot(discord.Client):
         self.tree.copy_global_to(guild=guild)
         synced = await self.tree.sync(guild=guild)
         log.info("Synced commands: %s", [c.name for c in synced])
+        # Global sync overwrites stale global registrations (the old
+        # Punjabi /taana command from first setup still showed up).
+        global_synced = await self.tree.sync()
+        log.info("Global commands: %s", [c.name for c in global_synced])
 
     async def close(self):
         if self.session:
