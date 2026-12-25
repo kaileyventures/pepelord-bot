@@ -987,10 +987,26 @@ async def fetch_calendar(session):
     import time as _time
     if _time.time() - _CAL_CACHE["at"] < 3600 and _CAL_CACHE["events"]:
         return _CAL_CACHE["events"]
-    async with session.get(
-            "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
-            timeout=aiohttp.ClientTimeout(total=15)) as resp:
-        events = await resp.json(content_type=None)
+    try:
+        async with session.get(
+                "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
+                timeout=aiohttp.ClientTimeout(total=15)) as resp:
+            events = await resp.json(content_type=None)
+        if not isinstance(events, list) or not events:
+            raise ValueError("empty calendar feed")
+    except Exception:
+        # Backup feed, same calendar via PipAtlas cache, no key.
+        async with session.get(
+                "https://pipatlas.com/api/calendar",
+                timeout=aiohttp.ClientTimeout(total=15)) as resp:
+            data = await resp.json(content_type=None)
+        events = [{"title": e.get("name", ""), "country": e.get("currency", ""),
+                   "date": e.get("date", ""), "impact": e.get("impact", ""),
+                   "forecast": e.get("forecast", ""),
+                   "previous": e.get("previous", "")}
+                  for e in (data.get("events") or [])]
+        if not events and _CAL_CACHE["events"]:
+            return _CAL_CACHE["events"]  # stale cache beats an error
     _CAL_CACHE.update(at=_time.time(), events=events)
     return events
 
