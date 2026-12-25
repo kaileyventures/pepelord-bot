@@ -306,8 +306,8 @@ def parse_chart_request(text: str):
     m = _re.search(r"\b(1m|5m|15m|30m|1h|4h|1d|1w)\b", low)
     if m:
         tf = m.group(1)
-    inds = ["ema"]
-    for name in ("rsi", "volume", "macd", "bb", "bollinger"):
+    inds = []
+    for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger"):
         if name in low:
             inds.append("bb" if name == "bollinger" else name)
     if "no ema" in low or "without ema" in low:
@@ -319,7 +319,7 @@ def parse_chart_request(text: str):
                            "please", "pls", "bro", "me", "of", "for"):
             continue
         if resolve_symbol(tok):
-            return tok, tf, "+".join(inds)
+            return tok, tf, "+".join(inds) or "none"
     return None
 
 
@@ -383,7 +383,7 @@ def _rsi(values, period=14):
     return out
 
 
-def render_chart_png(display: str, tf: str, candles, indicators="ema",
+def render_chart_png(display: str, tf: str, candles, indicators="none",
                      style="dark", kind="candles", grid=True) -> bytes:
     from PIL import Image, ImageDraw, ImageFont
     W, H = 1600, 900
@@ -529,7 +529,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
     return buf.getvalue()
 
 
-async def make_chart(raw_symbol: str, tf: str, indicators="ema",
+async def make_chart(raw_symbol: str, tf: str, indicators="none",
                      style="dark", kind="candles", count=90, grid=True):
     """Return (display, tf, png_bytes, last_price, change_pct) or None."""
     resolved = resolve_symbol(raw_symbol)
@@ -718,7 +718,7 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
                        kind="Candles or line")
 @app_commands.choices(
     indicator=[app_commands.Choice(name=n, value=v) for n, v in
-               [("EMA (default)", "ema"), ("None", "none"),
+               [("None (default)", "none"), ("EMA", "ema"),
                 ("EMA + RSI", "ema+rsi"), ("EMA + Volume", "ema+volume"),
                 ("EMA + RSI + Volume", "ema+rsi+volume"),
                 ("RSI only", "rsi"), ("Volume only", "volume"),
@@ -745,7 +745,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     await interaction.response.defer()
     try:
         made = await make_chart(symbol, tf,
-                                indicator.value if indicator else "ema",
+                                indicator.value if indicator else "none",
                                 style.value if style else "dark",
                                 kind.value if kind else "candles",
                                 candles.value if candles else 90,
