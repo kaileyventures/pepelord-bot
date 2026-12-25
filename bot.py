@@ -133,7 +133,7 @@ class Brain:
 
     async def ask(self, mode: str, history: list[tuple[str, str]], user: str, prompt: str) -> str:
         transcript = "\n".join(f"{name}: {text}" for name, text in history[-12:])
-        full = (f"Recent chat in this channel:\n{transcript}\n\n" if transcript else "") \
+        full = (f"Your ongoing chat with {user} so far:\n{transcript}\n\n" if transcript else "") \
             + f"{user} says: {prompt}\nReply as {BOT_NAME}:"
         for name, fn in (("gemini", self._gemini), ("groq", self._groq)):
             try:
@@ -187,6 +187,11 @@ class Brain:
             return parse_groq(await resp.json())
 
 
+def should_reply(is_dm: bool, mentioned: bool) -> bool:
+    """DMs always; in a server, only when the bot itself is mentioned."""
+    return is_dm or mentioned
+
+
 class PepeLordBot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()  # no privileged intents
@@ -194,7 +199,7 @@ class PepeLordBot(discord.Client):
         self.tree = app_commands.CommandTree(self)
         self.session: aiohttp.ClientSession | None = None
         self.brain: Brain | None = None
-        self.memory: dict[int, collections.deque] = collections.defaultdict(
+        self.memory: dict[tuple[int, int], collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=24))
         self.modes: dict[int, str] = {}
         self.limiter = RateLimiter()
@@ -224,11 +229,14 @@ class PepeLordBot(discord.Client):
         return self.modes.get(guild_id or 0, DEFAULT_MODE)
 
     async def reply_to(self, channel_id: int, guild_id: int | None,
-                       user_name: str, prompt: str) -> str:
-        history = list(self.memory[channel_id])
+                       user_id: int, user_name: str, prompt: str) -> str:
+        # Memory is per person: each user has their own ongoing chat
+        # with the bot in this channel, nobody else's words mixed in.
+        key = (channel_id, user_id)
+        history = list(self.memory[key])
         reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, prompt)
-        self.memory[channel_id].append((user_name, prompt[:500]))
-        self.memory[channel_id].append((BOT_NAME, reply[:500]))
+        self.memory[key].append((user_name, prompt[:500]))
+        self.memory[key].append((BOT_NAME, reply[:500]))
         return reply
 
     async def on_message(self, message: discord.Message):
@@ -236,11 +244,10 @@ class PepeLordBot(discord.Client):
             return
         is_dm = message.guild is None
         mentioned = self.user in message.mentions
-        replied_to_me = False
-        ref = message.reference
-        if ref and isinstance(ref.resolved, discord.Message):
-            replied_to_me = ref.resolved.author.id == self.user.id
-        if not (is_dm or mentioned or replied_to_me):
+        # Server rule: reply ONLY when the bot itself is mentioned.
+        # Replying to a bot message while tagging someone else is
+        # a chat with that person, not with the bot. Stay out.
+        if not should_reply(is_dm, mentioned):
             return
         if ALLOWED_CHANNELS and not is_dm and message.channel.id not in ALLOWED_CHANNELS:
             return
@@ -256,7 +263,7 @@ class PepeLordBot(discord.Client):
             reply = await self.reply_to(
                 message.channel.id,
                 message.guild.id if message.guild else None,
-                message.author.display_name, prompt)
+                message.author.id, message.author.display_name, prompt)
         await message.reply(reply, mention_author=False)
 
 
@@ -273,6 +280,7 @@ async def ask(interaction: discord.Interaction, question: str):
     await interaction.response.defer()
     reply = await bot.reply_to(interaction.channel_id,
                                interaction.guild_id,
+                               interaction.user.id,
                                interaction.user.display_name, question)
     await interaction.followup.send(f"**{interaction.user.display_name}:** {question}\n{reply}")
 
@@ -292,13 +300,15 @@ async def roast(interaction: discord.Interaction, member: discord.Member, topic:
     prompt = f"Roast {member.display_name}" + (f" about this: {topic}" if topic else
                                                 ", light friendly roast.")
     reply = await bot.reply_to(interaction.channel_id, interaction.guild_id,
+                               interaction.user.id,
                                interaction.user.display_name, prompt)
     await interaction.followup.send(f"{member.mention} {reply}")
 
 
 @bot.tree.command(name="reset", description="Clear the bot memory for this channel")
 async def reset(interaction: discord.Interaction):
-    bot.memory.pop(interaction.channel_id, None)
+    for key in [k for k in bot.memory if k[0] == interaction.channel_id]:
+        bot.memory.pop(key, None)
     await interaction.response.send_message(
         "Memory cleared. I remember nothing now, you forget the old stuff too.",
         ephemeral=True)

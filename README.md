@@ -21,7 +21,7 @@
 
 ## What is this?
 
-PepeLord is a Discord bot built for **Tradingo**, a forex and crypto trading community. Mention him, reply to him, or DM him and he fires back with a witty, sarcastic reply in casual chat English. Millennial slang included, book language banned.
+PepeLord is a Discord bot built for **Tradingo**, a forex and crypto trading community. Mention him or DM him and he fires back. No mention, no reply, he stays out of other people's chats with a witty, sarcastic reply in casual chat English. Millennial slang included, book language banned.
 
 > **You:** @PepeLord hey, is BTC going up or down today, tell me straight
 >
@@ -34,11 +34,11 @@ Sarcasm first, useful point second. He roasts the plan, never the person, and he
 
 | Feature | What it does |
 |---|---|
-| 🎯 **Mention, reply, DM** | Talk to him anywhere, no command needed |
+| 🎯 **Mention or DM only** | He replies only when mentioned himself, never barges into chats between others |
 | 🧠 **Two brains** | Gemini free tier first, Groq free tier as backup |
 | 🛟 **Never silent** | Both providers down or out of quota? Canned sarcastic fallback replies keep him alive |
 | 🎚️ **Sarcasm levels** | `mild`, `full` and `savage`, switchable by admins |
-| 💬 **Channel memory** | Remembers the recent conversation in the channel |
+| 💬 **Per-person memory** | Remembers his ongoing chat with each person separately, so conversations continue where they left off |
 | 🚦 **Rate limit** | 6 requests per minute per user, spam gets roasted, not answered |
 | 🔒 **No privileged intents** | No Message Content intent, he only sees mentions, replies and DMs |
 | 💸 **Totally free** | Free host, free LLM tiers, no credit card, not a single paisa |
@@ -58,7 +58,7 @@ Or skip commands entirely and just mention him like a normal person. He prefers 
 ## How it stays free and online
 
 ```text
-Discord mention / reply / DM / slash command
+Discord mention / DM / slash command
                 │
                 ▼
         PepeLord (bot.py)

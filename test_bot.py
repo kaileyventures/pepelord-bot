@@ -54,6 +54,11 @@ class TestBot(unittest.TestCase):
         self.assertIn("No abuse", p)
         self.assertIn("never promise profit", p)
 
+    def test_reply_only_when_mentioned(self):
+        self.assertTrue(bot.should_reply(is_dm=False, mentioned=True))
+        self.assertFalse(bot.should_reply(is_dm=False, mentioned=False))
+        self.assertTrue(bot.should_reply(is_dm=True, mentioned=False))
+
     def test_gemini_primary(self):
         brain = FakeBrain(gemini="gemini jawab", groq="groq jawab")
         out = asyncio.run(brain.ask("full", [], "AJ", "BTC upar jau?"))
