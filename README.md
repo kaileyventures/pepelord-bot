@@ -10,11 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="discord.py">
-  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq%20%2B%20OpenRouter-0FA35C?style=for-the-badge" alt="Gemini plus Groq plus OpenRouter">
-  <img src="https://img.shields.io/badge/hosting-100%25%20free-FFC107?style=for-the-badge" alt="Free hosting">
-  <img src="https://img.shields.io/badge/card-not%20required-E91E63?style=for-the-badge" alt="No card required">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" height="36">
+  <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=flat-square&logo=discord&logoColor=white" alt="discord.py" height="36">
+  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq%20%2B%20OpenRouter-0FA35C?style=flat-square&logo=googlegemini&logoColor=white" alt="Gemini plus Groq plus OpenRouter" height="36">
+  <img src="https://img.shields.io/badge/charts-SMC%20%2F%20ICT-111521?style=flat-square&logo=tradingview&logoColor=26C6DA" alt="SMC ICT charts" height="36">
 </p>
 
 <p align="center">
