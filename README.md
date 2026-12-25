@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="discord.py">
-  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq-0FA35C?style=for-the-badge" alt="Gemini plus Groq">
+  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq%20%2B%20OpenRouter-0FA35C?style=for-the-badge" alt="Gemini plus Groq plus OpenRouter">
   <img src="https://img.shields.io/badge/hosting-100%25%20free-FFC107?style=for-the-badge" alt="Free hosting">
   <img src="https://img.shields.io/badge/card-not%20required-E91E63?style=for-the-badge" alt="No card required">
 </p>
@@ -43,8 +43,8 @@ Wit first, useful answer always. He roasts the plan, never the person, stays hum
 | | Feature | What it does |
 |---|---|---|
 | <img src="assets/icons/target.svg" width="20" alt=""> | **Mention or DM only** | Replies only when he himself is tagged, never barges into chats between others |
-| <img src="assets/icons/brain.svg" width="20" alt=""> | **Two brains** | Gemini free tier first, Groq free tier as automatic backup |
-| <img src="assets/icons/shield.svg" width="20" alt=""> | **Never silent** | Both providers down or out of quota? Canned sarcastic fallback replies keep him alive |
+| <img src="assets/icons/brain.svg" width="20" alt=""> | **Three brains** | Gemini free tier first, Groq free tier backup, OpenRouter free router third |
+| <img src="assets/icons/shield.svg" width="20" alt=""> | **Never silent** | All providers down or out of quota? Canned sarcastic fallback replies keep him alive |
 | <img src="assets/icons/laugh.svg" width="20" alt=""> | **Reactions** | Tag him and he reacts to your message too, relevant and random, never the same one back to back |
 | <img src="assets/icons/gif.svg" width="20" alt=""> | **Funny GIFs** | Sometimes drops a mood-matched Pepe GIF under the reply, chance is dashboard-controlled |
 | <img src="assets/icons/sliders.svg" width="20" alt=""> | **Sarcasm levels** | `mild`, `full` (moderate wit) and `savage`, switchable by admins |
@@ -107,7 +107,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 
 Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x PepeLord wordmark in the corner, source name and OHLC in the header, time axis in New York time (UTC-5) at the bottom.
 
-Forex and metals use live **spot** data from TwelveData, OANDA backup with Yahoo as fallback, indices use spot index data, crypto uses KuCoin. No futures prices.
+Forex and metals use live **spot** data from TwelveData with Yahoo as fallback (optional OANDA backup if you set a token), indices use spot index data, crypto uses KuCoin with OKX and Coinbase backups. No futures prices.
 
 </details>
 
@@ -133,18 +133,20 @@ Discord mention / DM / slash command
                 |
       +---------+---------+
       v                   v
- Gemini free tier    Groq free tier
-   (primary)           (backup)
-      +---------+---------+
+ Gemini free tier    Groq free tier    OpenRouter free
+   (primary)           (backup)          (third brain)
+      +---------+---------+---------+
                 v
-     both down? canned sarcasm
+     all down? canned sarcasm
 ```
 
 - **Host:** [SillyDev](https://sillydev.co.uk/discord-bot-hosting) free Python bot hosting, 256 MB, no card, no renewals, crash auto-restart. Railway free is the standby route if the host ever dies. Never run both hosts on the same token, replies will duplicate.
 - **Brain 1:** Gemini Flash-Lite free tier via Google AI Studio.
 - **Brain 2:** Groq free tier, kicks in automatically when Gemini fails or runs out of quota.
-- **Fallback:** built-in sarcastic one-liners, so the bot answers even when both providers are down.
-- **Chart data:** TwelveData free spot forex/metals, Yahoo spot indices, KuCoin crypto, all free.
+- **Brain 3:** OpenRouter free model router, third in line.
+- **Fallback:** built-in sarcastic one-liners, so the bot answers even when every provider is down.
+- **Chart data:** TwelveData free spot forex/metals with Yahoo fallback, Yahoo spot indices, KuCoin crypto with OKX and Coinbase backups, all free.
+- **Calendar:** ForexFactory feed with PipAtlas backup and last-cache fallback.
 
 No free setup can promise literally zero downtime, anyone saying that is selling something. This setup just removes every single point of failure that can be removed for free.
 
@@ -153,15 +155,18 @@ No free setup can promise literally zero downtime, anyone saying that is selling
 1. **Discord app:** create an application and bot at the [Discord Developer Portal](https://discord.com/developers/applications). Turn on the **Message Content** intent so self-learning can watch server chat (he still only replies when tagged). Invite it with scopes `bot` + `applications.commands` and permissions Send Messages, Read Message History, Add Reactions, Use Slash Commands.
 2. **Gemini key:** create a free API key in [Google AI Studio](https://aistudio.google.com/api-keys).
 3. **Groq key:** create a free API key in [GroqCloud](https://console.groq.com/keys). Optional, but recommended as backup.
-4. **TwelveData key:** create a free key at [TwelveData](https://twelvedata.com). Optional, Yahoo fallback covers charts without it.
-5. **Host:** create a free Python server on SillyDev, deploy this repo, set the start file to `run.py` (it loads the host `.env` file, then starts `bot.py`).
-6. **Variables:** set these in the host panel, never commit real values:
+4. **OpenRouter key:** create a free account and key at [OpenRouter](https://openrouter.ai). Optional third brain.
+5. **TwelveData key:** create a free key at [TwelveData](https://twelvedata.com). Optional, Yahoo fallback covers charts without it.
+6. **Host:** create a free Python server on SillyDev, deploy this repo, set the start file to `run.py` (it loads the host `.env` file, then starts `bot.py`).
+7. **Variables:** set these in the host panel, never commit real values:
 
    | Variable | Required | Notes |
    |---|---|---|
    | `DISCORD_TOKEN` | Yes | Your bot token |
    | `GEMINI_API_KEY` | Yes | Primary brain |
    | `GROQ_API_KEY` | Recommended | Backup brain |
+   | `OPENROUTER_API_KEY` | Optional | Third brain, free model router |
+   | `OANDA_API_TOKEN` | Optional | Broker feed backup where OANDA accepts your country |
    | `TWELVEDATA_API_KEY` | Recommended | Live spot forex/metals chart data, Yahoo fallback without it |
    | `DASHBOARD_PASSWORD` | Recommended | Admin dashboard login password, nobody can log in without it |
    | `BOT_NAME` | Optional | Defaults to `PepeLord` |
@@ -171,7 +176,7 @@ No free setup can promise literally zero downtime, anyone saying that is selling
    | `GEMINI_MODEL` | Optional | Override if the free model name changes |
    | `GROQ_MODEL` | Optional | Override if the free model name changes |
 
-7. Start the server and look for `Online as PepeLord` in the console. Then go get roasted.
+8. Start the server and look for `Online as PepeLord` in the console. Then go get roasted.
 
 ### Run locally
 
