@@ -52,6 +52,7 @@ Wit first, useful answer always. He roasts the plan, never the person, stays hum
 | <img src="assets/icons/spark.svg" width="20" alt=""> | **Self-learning** | Silently watches server chat and learns people, hot topics and slang over time, replies only when tagged |
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Trading brain** | SMC/ICT, support and resistance, supply and demand, price action, risk management. Asks your style and timeframe, answers in your style |
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked |
+| <img src="assets/icons/book.svg" width="20" alt=""> | **Economic calendar** | `/news` or tag him with `news`, today's high and medium impact events in New York UTC-5 |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Rate limit** | Replies per user per minute, dashboard-controlled, spam gets ignored |
 | <img src="assets/icons/sliders.svg" width="20" alt=""> | **Admin dashboard** | Private web dashboard with full live control, see below |
 | <img src="assets/icons/wallet.svg" width="20" alt=""> | **Totally free** | Free host, free LLM tiers, free data feeds, no credit card, not a single paisa |
@@ -65,6 +66,7 @@ Wit first, useful answer always. He roasts the plan, never the person, stays hum
 | `/roast member [topic]` | Roast someone, sarcastically |
 | `/mode level` | Set sarcasm level: `mild`, `full` or `savage` (admin only) |
 | `/reset` | Clear the bot memory for this channel |
+| `/news` | Today's economic calendar, high and medium impact, New York UTC-5 |
 | `/ping` | Check if he is alive and which brains are set |
 
 Or skip commands entirely and just mention him like a normal person. He prefers that, honestly.

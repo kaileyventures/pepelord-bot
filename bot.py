@@ -9,6 +9,7 @@ content of messages that mention it, reply to it, or DM it.
 import asyncio
 import contextlib
 import collections
+import datetime as _dt
 import hashlib
 import logging
 import os
@@ -774,6 +775,44 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     return display, tf, png, last, change
 
 
+_CAL_CACHE = {"at": 0, "events": []}
+
+async def fetch_calendar(session):
+    import time as _time
+    if _time.time() - _CAL_CACHE["at"] < 3600 and _CAL_CACHE["events"]:
+        return _CAL_CACHE["events"]
+    async with session.get(
+            "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
+            timeout=aiohttp.ClientTimeout(total=15)) as resp:
+        events = await resp.json(content_type=None)
+    _CAL_CACHE.update(at=_time.time(), events=events)
+    return events
+
+def format_calendar(events, now=None):
+    ny = _dt.timezone(_dt.timedelta(hours=-5))
+    now = now or _dt.datetime.now(ny)
+    today = now.date()
+    rows = []
+    for e in events:
+        try:
+            when = _dt.datetime.fromisoformat(e["date"]).astimezone(ny)
+        except Exception:
+            continue
+        if when.date() != today or e.get("impact") not in ("High", "Medium"):
+            continue
+        dot = "🔴" if e["impact"] == "High" else "🟠"
+        extra = ""
+        if e.get("forecast") or e.get("previous"):
+            extra = f" (F {e.get('forecast') or '-'} · P {e.get('previous') or '-'})"
+        rows.append((when, f"{dot} {when:%H:%M} {e.get('country','')} {e.get('title','')}{extra}"))
+    rows.sort(key=lambda r: r[0])
+    head = f"**Economic calendar · {today:%a %d %b} · New York UTC-5**"
+    if not rows:
+        return head + "\nNo high or medium impact events today. Quiet market, enjoy it while it lasts."
+    return head + "\n" + "\n".join(r[1] for r in rows[:15]) + \
+        "\nRed is high impact. Size down around it, trust me bro."
+
+
 class PepeLordBot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
@@ -908,6 +947,13 @@ class PepeLordBot(discord.Client):
             self.stats["reactions"] += 1
         except discord.HTTPException:
             pass  # no Add Reactions permission here, reply still goes out
+        if prompt.lower().strip(" ?!.") in ("news", "calendar", "economic calendar", "events"):
+            try:
+                events = await fetch_calendar(self.session)
+                await message.reply(format_calendar(events), mention_author=False)
+            except Exception:
+                await message.reply("calendar feed is down rn bro, try again in a bit.", mention_author=False)
+            return
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
         if chart_req:
             async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
@@ -1064,6 +1110,16 @@ async def chart(interaction: discord.Interaction, symbol: str,
         f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
         file=discord.File(_io.BytesIO(png), filename="chart.png"))
     bot.stats["charts"] += 1
+
+
+@bot.tree.command(name="news", description="Today's economic calendar, New York UTC-5")
+async def news(interaction: discord.Interaction):
+    await interaction.response.defer()
+    try:
+        events = await fetch_calendar(bot.session)
+        await interaction.followup.send(format_calendar(events))
+    except Exception:
+        await interaction.followup.send("calendar feed is down rn bro, try again in a bit.")
 
 
 @bot.tree.command(name="ping", description="Check if the bot is alive")
