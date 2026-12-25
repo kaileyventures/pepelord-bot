@@ -384,15 +384,15 @@ def _rsi(values, period=14):
 
 
 def render_chart_png(display: str, tf: str, candles, indicators="ema",
-                     style="dark", kind="candles") -> bytes:
+                     style="dark", kind="candles", grid=True) -> bytes:
     from PIL import Image, ImageDraw, ImageFont
-    W, H = 1200, 675
+    W, H = 1600, 900
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (250, 252, 250))
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
         try:
-            f = ImageFont.truetype("assets/fonts/Inter.ttf", size)
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
             try:
                 f.set_variation_by_axes([14, 750 if bold else 500])
             except Exception:
@@ -412,7 +412,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
     change = (last - first) / first * 100 if first else 0.0
     up = change >= 0
     accent = (38, 198, 218) if up else (233, 30, 99)
-    d.text((36, 28), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    d.text((48, 36), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     price_txt = f"{last:,.5g}   {change:+.2f}%"
     d.text((36, 82), price_txt, font=font(30, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
@@ -420,13 +420,13 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
         from PIL import Image as _Img
         wm = _Img.open("assets/wordmark-dark.png" if dark
                        else "assets/wordmark-light.png").convert("RGBA")
-        wm_h = 30
+        wm_h = 38
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
-        img.paste(wm, (W - 30 - wm.width, 24), wm)
+        img.paste(wm, (W - 40 - wm.width, 32), wm)
     except Exception:
         pass
-    left, right, top = 36, W - 130, 150
+    left, right, top = 48, W - 170, 190
     panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
     bottom = H - 40 - 96 * len(panels)
     hi = max(c[2] for c in candles)
@@ -438,7 +438,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
     for i in range(5):
         p = lo + (hi - lo) * i / 4
         yy = y(p)
-        d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
+        if grid:
+            d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
         d.text((right + 10, yy), f"{p:,.5g}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / len(candles)
@@ -457,8 +458,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
             pts = [(left + step * (i + 0.5), y(v))
                    for i, v in enumerate(_ema(closes, period))]
             d.line(pts, fill=col, width=2)
-        d.text((left, top - 28), "EMA20", font=font(18, True), fill=(255, 193, 7))
-        d.text((left + 80, top - 28), "EMA50", font=font(18, True),
+        d.text((left, top - 36), "EMA20", font=font(18, True), fill=(255, 193, 7))
+        d.text((left + 115, top - 36), "EMA50", font=font(18, True),
                fill=(66, 165, 245))
     if "bb" in indicators:
         import statistics as _st
@@ -471,7 +472,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
         for series in (upper, lower):
             pts = [(left + step * (i + 0.5), y(v)) for i, v in enumerate(series)]
             d.line(pts, fill=(255, 138, 101), width=2)
-        d.text((left + 170, top - 28), "BB", font=font(18, True),
+        d.text((left + 230, top - 36), "BB", font=font(18, True),
                fill=(255, 138, 101))
     panel_y = bottom + 10
     if "volume" in indicators:
@@ -529,16 +530,16 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
 
 
 async def make_chart(raw_symbol: str, tf: str, indicators="ema",
-                     style="dark", kind="candles"):
+                     style="dark", kind="candles", count=90, grid=True):
     """Return (display, tf, png_bytes, last_price, change_pct) or None."""
     resolved = resolve_symbol(raw_symbol)
     if not resolved or tf not in TIMEFRAMES:
         return None
     display, source, symbol = resolved
-    candles = await fetch_candles(source, symbol, tf)
+    candles = await fetch_candles(source, symbol, tf, count)
     if len(candles) < 5:
         return None
-    png = render_chart_png(display, tf, candles, indicators, style, kind)
+    png = render_chart_png(display, tf, candles, indicators, style, kind, grid)
     last, first = candles[-1][4], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
     return display, tf, png, last, change
@@ -727,19 +728,28 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
     style=[app_commands.Choice(name=n, value=v) for n, v in
            [("Dark", "dark"), ("Light", "light")]],
     kind=[app_commands.Choice(name=n, value=v) for n, v in
-          [("Candles", "candles"), ("Line", "line")]])
+          [("Candles", "candles"), ("Line", "line")]],
+    candles=[app_commands.Choice(name=n, value=v) for n, v in
+             [("50 candles", 50), ("90 candles (default)", 90),
+              ("150 candles", 150), ("200 candles", 200)]],
+    grid=[app_commands.Choice(name=n, value=v) for n, v in
+          [("Grid on (default)", "on"), ("Grid off", "off")]])
 async def chart(interaction: discord.Interaction, symbol: str,
                 timeframe: app_commands.Choice[str] = None,
                 indicator: app_commands.Choice[str] = None,
                 style: app_commands.Choice[str] = None,
-                kind: app_commands.Choice[str] = None):
+                kind: app_commands.Choice[str] = None,
+                candles: app_commands.Choice[int] = None,
+                grid: app_commands.Choice[str] = None):
     tf = timeframe.value if timeframe else "1h"
     await interaction.response.defer()
     try:
         made = await make_chart(symbol, tf,
                                 indicator.value if indicator else "ema",
                                 style.value if style else "dark",
-                                kind.value if kind else "candles")
+                                kind.value if kind else "candles",
+                                candles.value if candles else 90,
+                                (grid.value == "on") if grid else True)
     except Exception:
         made = None
     if not made:
