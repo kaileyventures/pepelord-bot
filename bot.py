@@ -406,22 +406,17 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema",
     d.text((36, 28), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     price_txt = f"{last:,.5g}   {change:+.2f}%"
     d.text((36, 82), price_txt, font=font(30, True), fill=accent)
-    # Branding: Tradingo x PepeLord wordmark, small TV-logo style, no bg
-    wf = font(30, True)
-    ink = (255, 255, 255) if dark else (10, 14, 20)
-    green = (15, 163, 92)
-    grey = (154, 166, 178)
-    w1 = d.textlength("Tradingo", font=wf)
-    w2 = d.textlength(" \u00d7 ", font=wf)
-    w3 = d.textlength("PepeLord", font=wf)
-    bx = W - 30 - (w1 + w2 + w3)
-    by = 26
-    d.text((bx, by), "Tradingo", font=wf, fill=ink)
-    # green triangle over the i in Tradingo
-    ix = bx + d.textlength("Trad", font=wf) + 7
-    d.polygon([(ix, by - 4), (ix + 11, by + 8), (ix - 11, by + 8)], fill=green)
-    d.text((bx + w1, by), " \u00d7 ", font=wf, fill=grey)
-    d.text((bx + w1 + w2, by), "PepeLord", font=wf, fill=green)
+    # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
+    try:
+        from PIL import Image as _Img
+        wm = _Img.open("assets/wordmark-dark.png" if dark
+                       else "assets/wordmark-light.png").convert("RGBA")
+        wm_h = 42
+        wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
+                       _Img.LANCZOS)
+        img.paste(wm, (W - 30 - wm.width, 24), wm)
+    except Exception:
+        pass
     left, right, top = 36, W - 130, 150
     panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
     bottom = H - 40 - 96 * len(panels)
