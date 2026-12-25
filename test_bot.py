@@ -101,8 +101,8 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(bot.resolve_symbol("EURUSD")[2], "EURUSD=X")
         self.assertIsNone(bot.resolve_symbol("blahblah"))
     def test_parse(self):
-        self.assertEqual(bot.parse_chart_request("chart bhej gold 1h"), ("gold", "1h"))
-        self.assertEqual(bot.parse_chart_request("send BTC chart 15m"), ("BTC", "15m"))
+        self.assertEqual(bot.parse_chart_request("chart bhej gold 1h"), ("gold", "1h", "ema"))
+        self.assertEqual(bot.parse_chart_request("send BTC chart 15m"), ("BTC", "15m", "ema"))
         self.assertIsNone(bot.parse_chart_request("what is a chart pattern"))
     def test_render(self):
         candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]

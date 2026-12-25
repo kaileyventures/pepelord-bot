@@ -306,12 +306,20 @@ def parse_chart_request(text: str):
     m = _re.search(r"\b(1m|5m|15m|30m|1h|4h|1d|1w)\b", low)
     if m:
         tf = m.group(1)
+    inds = ["ema"]
+    for name in ("rsi", "volume", "macd", "bb", "bollinger"):
+        if name in low:
+            inds.append("bb" if name == "bollinger" else name)
+    if "no ema" in low or "without ema" in low:
+        inds = [i for i in inds if i != "ema"] or ["none"]
+    if "no indicator" in low or "clean chart" in low:
+        inds = ["none"]
     for tok in _re.findall(r"[A-Za-z]{2,10}", text):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
                            "please", "pls", "bro", "me", "of", "for"):
             continue
         if resolve_symbol(tok):
-            return tok, tf
+            return tok, tf, "+".join(inds)
     return None
 
 
@@ -375,7 +383,7 @@ def _rsi(values, period=14):
     return out
 
 
-def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
+def render_chart_png(display: str, tf: str, candles, indicators="ema",
                      style="dark", kind="candles") -> bytes:
     from PIL import Image, ImageDraw, ImageFont
     W, H = 1200, 675
@@ -415,7 +423,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
     d.text((bx + w1, by), " \u00d7 ", font=wf, fill=grey)
     d.text((bx + w1 + w2, by), "PepeLord", font=wf, fill=green)
     left, right, top = 36, W - 130, 150
-    bottom = H - 56 - (110 if "rsi" in indicators else 0) - 70
+    panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
+    bottom = H - 40 - 96 * len(panels)
     hi = max(c[2] for c in candles)
     lo = min(c[3] for c in candles)
     pad = (hi - lo) * 0.06 or hi * 0.01 or 1
@@ -447,18 +456,34 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
         d.text((left, top - 28), "EMA20", font=font(18, True), fill=(255, 193, 7))
         d.text((left + 80, top - 28), "EMA50", font=font(18, True),
                fill=(66, 165, 245))
-    # volume bars
-    vmax = max((c[5] for c in candles), default=0) or 1
-    vtop, vbot = bottom + 8, bottom + 62
-    for i, c in enumerate(candles):
-        x = left + step * (i + 0.5)
-        vh = c[5] / vmax * (vbot - vtop)
-        col = (38, 198, 218) if c[4] >= c[1] else (233, 30, 99)
-        d.rectangle([x - body_w / 2, vbot - vh, x + body_w / 2, vbot], fill=col)
-    d.text((left, vtop - 2), "VOL", font=font(16, True),
-           fill=(150, 175, 160) if dark else (90, 110, 100))
+    if "bb" in indicators:
+        import statistics as _st
+        upper, lower = [], []
+        for i in range(len(closes)):
+            win = closes[max(0, i - 19):i + 1]
+            mid = sum(win) / len(win)
+            sd = _st.pstdev(win) if len(win) > 1 else 0
+            upper.append(mid + 2 * sd); lower.append(mid - 2 * sd)
+        for series in (upper, lower):
+            pts = [(left + step * (i + 0.5), y(v)) for i, v in enumerate(series)]
+            d.line(pts, fill=(255, 138, 101), width=2)
+        d.text((left + 170, top - 28), "BB", font=font(18, True),
+               fill=(255, 138, 101))
+    panel_y = bottom + 10
+    if "volume" in indicators:
+        vmax = max((c[5] for c in candles), default=0) or 1
+        vtop, vbot = panel_y, panel_y + 72
+        panel_y = vbot + 14
+        for i, c in enumerate(candles):
+            x = left + step * (i + 0.5)
+            vh = c[5] / vmax * (vbot - vtop)
+            col = (38, 198, 218) if c[4] >= c[1] else (233, 30, 99)
+            d.rectangle([x - body_w / 2, vbot - vh, x + body_w / 2, vbot], fill=col)
+        d.text((left, vtop - 2), "VOL", font=font(16, True),
+               fill=(150, 175, 160) if dark else (90, 110, 100))
     if "rsi" in indicators:
-        rtop, rbot = vbot + 14, H - 40
+        rtop, rbot = panel_y, panel_y + 72
+        panel_y = rbot + 14
         rsi = _rsi(closes)
         for level in (30, 50, 70):
             yy = rbot - level / 100 * (rbot - rtop)
@@ -471,13 +496,35 @@ def render_chart_png(display: str, tf: str, candles, indicators="ema+rsi",
         d.line(pts, fill=(186, 104, 255), width=2)
         d.text((left, rtop - 2), f"RSI {rsi[-1]:.0f}", font=font(16, True),
                fill=(186, 104, 255))
+    if "macd" in indicators:
+        fast, slow = _ema(closes, 12), _ema(closes, 26)
+        macd = [f - sl for f, sl in zip(fast, slow)]
+        signal = _ema(macd, 9)
+        hist = [m - sg for m, sg in zip(macd, signal)]
+        mtop, mbot = panel_y, panel_y + 72
+        peak = max(max(abs(v) for v in macd), max(abs(v) for v in hist), 1e-9)
+        zero = (mtop + mbot) / 2
+        def my(v):
+            return zero - v / peak * (mbot - mtop) / 2
+        d.line([(left, zero), (right, zero)],
+               fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
+        for i, hv in enumerate(hist):
+            x = left + step * (i + 0.5)
+            col = (38, 198, 218) if hv >= 0 else (233, 30, 99)
+            d.rectangle([x - body_w / 2, min(zero, my(hv)),
+                         x + body_w / 2, max(zero, my(hv))], fill=col)
+        for series, col in ((macd, (66, 165, 245)), (signal, (255, 138, 101))):
+            pts = [(left + step * (i + 0.5), my(v)) for i, v in enumerate(series)]
+            d.line(pts, fill=col, width=2)
+        d.text((left, mtop - 2), "MACD", font=font(16, True),
+               fill=(66, 165, 245))
     d.line([(left, y(last)), (right, y(last))], fill=accent, width=1)
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
 
 
-async def make_chart(raw_symbol: str, tf: str, indicators="ema+rsi",
+async def make_chart(raw_symbol: str, tf: str, indicators="ema",
                      style="dark", kind="candles"):
     """Return (display, tf, png_bytes, last_price, change_pct) or None."""
     resolved = resolve_symbol(raw_symbol)
@@ -572,7 +619,7 @@ class PepeLordBot(discord.Client):
         if chart_req:
             async with message.channel.typing():
                 try:
-                    made = await make_chart(chart_req[0], chart_req[1])
+                    made = await make_chart(chart_req[0], chart_req[1], chart_req[2])
                 except Exception:
                     made = None
             if made:
@@ -666,8 +713,13 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
                        kind="Candles or line")
 @app_commands.choices(
     indicator=[app_commands.Choice(name=n, value=v) for n, v in
-               [("EMA + RSI", "ema+rsi"), ("EMA only", "ema"),
-                ("RSI only", "rsi"), ("None", "none")]],
+               [("EMA (default)", "ema"), ("None", "none"),
+                ("EMA + RSI", "ema+rsi"), ("EMA + Volume", "ema+volume"),
+                ("EMA + RSI + Volume", "ema+rsi+volume"),
+                ("RSI only", "rsi"), ("Volume only", "volume"),
+                ("Bollinger Bands", "bb"), ("EMA + Bollinger", "ema+bb"),
+                ("MACD", "macd"), ("EMA + MACD", "ema+macd"),
+                ("All indicators", "ema+rsi+volume+bb+macd")]],
     style=[app_commands.Choice(name=n, value=v) for n, v in
            [("Dark", "dark"), ("Light", "light")]],
     kind=[app_commands.Choice(name=n, value=v) for n, v in
@@ -681,7 +733,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     await interaction.response.defer()
     try:
         made = await make_chart(symbol, tf,
-                                indicator.value if indicator else "ema+rsi",
+                                indicator.value if indicator else "ema",
                                 style.value if style else "dark",
                                 kind.value if kind else "candles")
     except Exception:
