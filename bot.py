@@ -412,10 +412,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     change = (last - first) / first * 100 if first else 0.0
     up = change >= 0
     accent = (38, 198, 218) if up else (233, 30, 99)
-    d.text((48, 36), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    d.text((24, 18), f"{display}  {tf}", font=font(40, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
     src_txt = f"{source}   " if source else ""
-    d.text((48, 104), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
+    d.text((24, 86), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
            f"C {last:,.5g}  {change:+.2f}%", font=font(20, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
@@ -425,12 +425,12 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         wm_h = 38
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
-        img.paste(wm, (W - 40 - wm.width, 32), wm)
+        img.paste(wm, (W - 24 - wm.width, 20), wm)
     except Exception:
         pass
-    left, right, top = 48, W - 210, 190
+    left, right, top = 24, W - 175, 140
     panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
-    bottom = H - 84 - 96 * len(panels)
+    bottom = H - 58 - 96 * len(panels)
     hi = max(c[2] for c in candles)
     lo = min(c[3] for c in candles)
     pad = (hi - lo) * 0.06 or hi * 0.01 or 1
@@ -444,7 +444,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
         d.text((right + 16, yy), f"{p:,.5g}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
-    step = (right - left) / len(candles)
+    step = (right - left) / (len(candles) + 7)
     body_w = max(2, int(step * 0.62))
     for i, (ts, o, h, l, c, v) in enumerate(candles):
         x = left + step * (i + 0.5)
@@ -546,7 +546,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(x, top), (x, bottom)],
                    fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
         label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
-        d.text((x, H - 34), label, font=font(17),
+        d.text((x, H - 26), label, font=font(17),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
