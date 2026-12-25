@@ -1339,14 +1339,31 @@ async def chart(interaction: discord.Interaction, symbol: str,
                 candles: app_commands.Choice[int] = None,
                 grid: app_commands.Choice[str] = None):
     tf = timeframe.value if timeframe else "1h"
+    ind = indicator.value if indicator else "none"
+    sty = style.value if style else "dark"
+    count = candles.value if candles else 90
+    grd = (grid.value == "on") if grid else True
+    wide = False
+    # people type the whole thing in symbol: "btc 1h nv w" - parse it like a tag
+    if " " in (symbol or "").strip():
+        parsed = parse_chart_request("chart " + symbol)
+        if parsed:
+            symbol, ptf, pind, wide, light, pgrid = parsed
+            if not timeframe:
+                tf = ptf
+            if not indicator:
+                ind = pind
+            if light and not style:
+                sty = "light"
+            if not grid:
+                grd = pgrid
+            if wide and not candles:
+                count = 150
     await interaction.response.defer()
     try:
-        made = await make_chart(symbol, tf,
-                                indicator.value if indicator else "none",
-                                style.value if style else "dark",
+        made = await make_chart(symbol, tf, ind, sty,
                                 kind.value if kind else "candles",
-                                candles.value if candles else 90,
-                                (grid.value == "on") if grid else True)
+                                count, grd, wide)
     except Exception:
         made = None
     if not made:
