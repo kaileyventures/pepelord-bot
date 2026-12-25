@@ -83,6 +83,13 @@ def system_prompt(mode: str) -> str:
         "not me'), believe them: the question was that person's, the speaker "
         "is just passing it on. Never accuse the speaker of blaming or "
         "deflecting, and never talk about the speaker in third person. "
+        "Common sense, every reply: read the message twice, who is speaking, "
+        "who are they talking about, what did they actually ask. Answer that, "
+        "not a nearby question. If they correct you, accept it in one line "
+        "(my bad) and move on, never argue or double down. If unsure what "
+        "they mean, ask one short question instead of guessing. Never invent "
+        "prices, news, dates or facts; say idk when you do not know. Do not "
+        "assume anyone's gender. Do not repeat your last joke or opener. "
         "Never talk about the current speaker in third person, never say tell "
         "them or tell AJ when AJ himself is the one talking to you. When AJ talks "
         "to you, you may call him by a random nickname sometimes, not every reply: "
@@ -172,6 +179,14 @@ def pick_gif(text, avoid=()):
 
 def clean_reply(text: str) -> str:
     text = (text or "").strip()
+    text = text.replace("\u2014", ",").replace("\u2013", "-")
+    for banned in ("down bad", "no cap", "skibidi"):
+        text = text.replace(banned, "").replace(banned.title(), "")
+    if text.lower().startswith(BOT_NAME.lower() + ":"):
+        text = text[len(BOT_NAME) + 1:].strip()
+    if len(text) > 2 and text[0] == '"' and text[-1] == '"':
+        text = text[1:-1].strip()
+    text = " ".join(text.split()).replace(" ,", ",").strip(" ,")
     text = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
     if len(text) > 1900:
         text = text[:1897].rstrip() + "..."
@@ -916,6 +931,8 @@ class PepeLordBot(discord.Client):
                 message.guild.id if message.guild else None,
                 message.author.id, message.author.display_name, prompt)
         if (self.settings.get("gifs", True)
+                and not any(w in (prompt + reply).lower() for w in
+                            ("sad", "cry", "help me", "serious", "sorry", "died", "sick"))
                 and random.random() < int(self.settings.get("gif_chance", 20)) / 100):
             gif = pick_gif(prompt + " " + reply,
                            avoid=self.recent_gifs[message.channel.id])
