@@ -327,6 +327,12 @@ row('Slang','How much chat slang slips into replies.',
 seg('slang',st.slang,['none','light','normal']))+
 row('Humble mode','On: laughs off pokes and avoids fights. Off: roasts back straight away.',
 tog('humble',st.humble))+
+row('Warmth','How warm he sounds under the wit. Chill is deadpan, warm is encouraging.',
+seg('warmth',st.warmth||'normal',['chill','normal','warm']))+
+row('Emojis in replies','How often an emoji rides along with a reply.',
+seg('emoji',st.emoji||'sometimes',['none','sometimes','often']))+
+row('Trading focus','Which method he leans on first in trading answers.',
+seg('trading_focus',st.trading_focus||'balanced',['smc','balanced','priceaction']))+
 row('Extra instructions','Anything else the bot must always follow, in your words.',
 txt('extra_instructions','extra',st.extra_instructions,300,'e.g. call everyone trader'))+
 row('Banned words','Words the bot must never use, comma separated.',
@@ -348,6 +354,10 @@ row('Rate limit','Replies allowed per user per minute.',
 num('rate_limit','rl',st.rate_limit,1,30))+
 row('Memory size','Past messages remembered per person, per channel.',
 num('memory_size','mem',st.memory_size,0,24))+
+row('Reaction chance','How often a tagged message gets an emoji reaction.',
+seg('reaction_chance',st.reaction_chance??100,[25,50,75,100]))+
+row('Ping author','Ping the person when replying, so they get a notification.',
+tog('ping_author',!!st.ping_author))+
 row('Status text','Shown under the bot name as Listening to …',
 txt('presence','pres',st.presence,60,'your bad takes')))}
 ${sec('charts','Charts',
@@ -359,7 +369,13 @@ seg('chart_tf',st.chart_tf,['15m','1h','4h','1d']))+
 row('Default candles','How many candles a tagged chart shows.',
 seg('chart_candles',st.chart_candles,[50,90,150,200]))+
 row('Default indicator','Shown on tagged charts when none is named.',
-seg('chart_indicator',st.chart_indicator,['none','ema','rsi','volume'])))}
+seg('chart_indicator',st.chart_indicator,['none','ema','rsi','volume']))+
+row('Grid lines','Background grid on tagged charts. The ng flag still wins.',
+tog('chart_grid',st.chart_grid!==false))+
+row('Wide by default','Tagged charts come ultra-wide with 150 candles.',
+tog('chart_wide',!!st.chart_wide))+
+row('Chart caption','Funny adds a line under the price. Plain is price only.',
+seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
 row('Nav shape','Mobile navigation bar corners: full pill, rounded or square.',
 seg('nav_shape',st.nav_shape||'pill',['pill','rounded','square']))+

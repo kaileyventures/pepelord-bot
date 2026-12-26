@@ -72,6 +72,21 @@ def system_prompt(mode: str) -> str:
     if SETTINGS.get("banned_words"):
         extra += (" Never use these words: "
                   + SETTINGS["banned_words"] + ".")
+    warmth = SETTINGS.get("warmth", "normal")
+    if warmth == "warm":
+        extra += " Warmth override: be noticeably warm and encouraging under the wit."
+    elif warmth == "chill":
+        extra += " Warmth override: stay cool and dry, minimal warmth, deadpan."
+    emoji = SETTINGS.get("emoji", "sometimes")
+    if emoji == "none":
+        extra += " Emoji override: never use emojis in replies."
+    elif emoji == "often":
+        extra += " Emoji override: one fitting emoji is welcome in most replies."
+    focus = SETTINGS.get("trading_focus", "balanced")
+    if focus == "smc":
+        extra += " Trading focus override: lean SMC/ICT first in trading answers."
+    elif focus == "priceaction":
+        extra += " Trading focus override: lean pure price action, support/resistance and trendlines first, SMC only if asked."
     if SETTINGS.get("humble") is False:
         extra += " Humble override: admin turned humble mode off, you may roast back straight away when poked, still never abusive or personal."
     return (
@@ -1281,7 +1296,7 @@ class PepeLordBot(discord.Client):
                                 "I am not going anywhere.", mention_author=False)
             return
         try:
-            if not self.settings["reactions"]:
+            if not self.settings["reactions"] or random.random() * 100 >= int(self.settings.get("reaction_chance", 100)):
                 raise discord.HTTPException(None, "reactions off")
             emoji = pick_reaction(prompt, avoid=self.recent_reactions[message.channel.id])
             self.recent_reactions[message.channel.id].append(emoji)
@@ -1304,14 +1319,16 @@ class PepeLordBot(discord.Client):
                                             chart_req[1] if chart_req[1] != "1h" or "1h" in prompt.lower() else self.settings["chart_tf"],
                                             chart_req[2] if chart_req[2] != "none" else self.settings.get("chart_indicator", "none"),
                                             style="light" if chart_req[4] else self.settings["chart_style"],
-                                            count=150 if chart_req[3] else int(self.settings.get("chart_candles", 90)),
-                                            grid=chart_req[5], wide=chart_req[3])
+                                            count=150 if (chart_req[3] or self.settings.get("chart_wide")) else int(self.settings.get("chart_candles", 90)),
+                                            grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")))
                 except Exception:
                     made = None
             if made:
                 display, tf, png, last, change = made
-                await message.reply(
-                    f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
+                cap = (f"{display} {tf}, {last:,.5g} ({change:+.2f}%)."
+                       if self.settings.get("chart_caption") == "plain"
+                       else f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.")
+                await message.reply(cap,
                     file=discord.File(_io.BytesIO(png), filename="chart.png"),
                     mention_author=False)
                 self.stats["charts"] += 1
@@ -1356,7 +1373,7 @@ class PepeLordBot(discord.Client):
                 pass
             reply = reply + "\n" + gif
             self.stats["gifs"] += 1
-        await message.reply(reply, mention_author=False)
+        await message.reply(reply, mention_author=bool(self.settings.get("ping_author", False)))
         self.stats["replies"] += 1
 
 
