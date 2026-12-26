@@ -1398,6 +1398,9 @@ class PepeLordBot(discord.Client):
             self.bump("reactions")
         except discord.HTTPException:
             pass  # no Add Reactions permission here, reply still goes out
+        if prompt.lower().strip(" ?!.") in ("help", "commands", "menu"):
+            await message.reply(embed=help_embed(), mention_author=False)
+            return
         if prompt.lower().strip(" ?!.") in ("news", "calendar", "economic calendar", "events"):
             try:
                 events = await fetch_calendar(self.session)
@@ -1476,7 +1479,31 @@ class PepeLordBot(discord.Client):
         self.bump("replies")
 
 
+def help_embed():
+    e = discord.Embed(title="Pepe Lord help",
+        description="Tag me or DM me and just talk. Commands below if u want the fancy way.",
+        color=0x2EE66B)
+    e.add_field(name="/chart symbol timeframe", inline=False,
+        value="Live Full HD chart. Examples: `/chart gold 1h`, `/chart BTC 15m`, `/chart NAS100 4h`\nTag me instead: `@Pepe Lord chart gold 1h nv w` (nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid)")
+    e.add_field(name="/news", inline=False,
+        value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
+    e.add_field(name="/ask question", inline=False, value="Ask anything, get a witty answer. Tagging me works the same.")
+    e.add_field(name="/roast member [topic]", inline=False, value="Roast someone, sarcastically.")
+    e.add_field(name="/ping", inline=False, value="Check if I am alive.")
+    e.add_field(name="/reset", inline=False, value="Clear my memory for this channel.")
+    e.add_field(name="/mode level", inline=False, value="Admins only. Sarcasm level: mild, full or savage.")
+    e.add_field(name="Trading questions", inline=False,
+        value="Ask like `gold buy or sell?` or `EURUSD setup?` I answer SMC/ICT style and ask your timeframe if u did not give one. No sure-shot calls, ever.")
+    e.set_footer(text="Tradingo x Pepe Lord")
+    return e
+
+
 bot = PepeLordBot()
+
+
+@bot.tree.command(name="help", description="All commands and how to use them")
+async def help_cmd(interaction: discord.Interaction):
+    await interaction.response.send_message(embed=help_embed())
 
 
 @bot.tree.command(name="ask", description="Ask PepeLord something, get a sarcastic answer")
