@@ -285,6 +285,7 @@ transition:color .25s}
 .swcard h3{margin:0 0 6px}.swcard p{color:var(--dim);margin:0 0 18px;font-size:14px}
 .swbar{height:10px;border-radius:99px;background:var(--bg);overflow:hidden}
 .swbar i{display:block;height:100%;width:0;background:var(--bright);border-radius:99px;transition:width .6s}
+.navsec summary{cursor:pointer;padding:16px;font-weight:750;list-style:none}.navsec summary::-webkit-details-marker{display:none}.navsec summary:after{content:'▸';float:right;color:var(--dim)}.navsec[open] summary:after{content:'▾'}
 </style></head><body>
 <div id="app"><div class="loader"><div class="eyes"><i></i><i></i></div><div class="lt">Pepe<b>Lord</b> loading</div></div></div><div id="msg"></div>
 <script>
@@ -583,7 +584,7 @@ seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
 row('Host','One click moves the bot to the other host.',
 `<span class="hostseg"><span class="segwrap"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span><button class="switchbtn" onclick="switchHost(this)"><i></i><b>⇄ Switch</b></button></span>`)+
-row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
+'<details class="navsec"><summary>Navigation bar settings</summary>'+row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
 row('Glass frost','Frosted glass effect on the glass nav bar.',tog('nav_frost',!!st.nav_frost))+
 row('Frost amount','0 is clear, 100 is full frost.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.nav_frost_level||50}" oninput="this.nextElementSibling.textContent=this.value" onchange="set('nav_frost_level',+this.value)"><b>${+st.nav_frost_level||50}</b></span>`)+
 row('Nav shape','Mobile navigation bar corners: full pill, rounded or square.',
@@ -597,7 +598,7 @@ tog('nav_labels',st.nav_labels!==false))+
 row('Nav bar colour','Background of the whole mobile bar.',
 seg('nav_bar',st.nav_bar||'dark',['dark','black','grey']))+
 row('Active icon colour','Colour of the icon on the tab you are on.',
-seg('nav_icon',st.nav_icon||'green',['green','white','cyan','pink']))+
+seg('nav_icon',st.nav_icon||'green',['green','white','cyan','pink']))+'</details>'+
 row('Clear memory','Forget every ongoing chat. Settings stay.',
 '<button class="btn danger" onclick="dangerConfirm(\'clear_memory\',\'Clear memory\',\'Every ongoing chat will be forgotten. This cannot be undone.\')">Clear memory</button>')+
 row('Clear learning','Forget everything learned from watching chat.',
