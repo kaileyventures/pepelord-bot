@@ -334,7 +334,7 @@ function dangerConfirm(action,title,msg){
  +'<div id="dangerErr" style="color:var(--pink);font-size:13px;min-height:18px"></div>'
  +'<div style="display:flex;gap:10px;margin-top:10px">'
  +'<button class="btn" id="dangerCancel" style="flex:1">Cancel</button>'
- +'<button class="btn danger" id="dangerGo" style="flex:1">Yes, delete</button></div></div>';
+ +'<button class="btn danger" id="dangerGo" style="flex:1">'+(action==='switch_host'?'Yes, switch':'Yes, delete')+'</button></div></div>';
  document.body.appendChild(d);
  $('dangerPw').focus();
  $('dangerCancel').onclick=()=>d.remove();
