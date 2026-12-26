@@ -272,16 +272,13 @@ transition:color .25s}
 .loader .lt{font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);animation:lpulse 1.4s ease-in-out infinite}
 .loader .lt b{color:var(--bright)}
 @keyframes lpulse{0%,100%{opacity:.45}50%{opacity:1}}
-.hostgraph{display:flex;align-items:center;gap:0;flex-wrap:wrap}
-.hnode{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:86px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--dim);font-size:13px;font-weight:650}
-.hnode .hdot{width:12px;height:12px;border-radius:50%;background:#3a4358}
-.hnode.on{color:var(--ink);border-color:var(--green)}
-.hnode.on .hdot{background:var(--bright);box-shadow:0 0 0 5px rgba(46,230,107,.16);animation:hpulse 1.8s infinite}
-@keyframes hpulse{50%{box-shadow:0 0 0 9px rgba(46,230,107,.05)}}
-.hnode small{font-weight:500;color:var(--dim)}
-.hlink{flex:1;min-width:34px;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px);position:relative}
-.hlink:after{content:'';position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left-color:var(--dim)}
-.switchbtn{margin-left:14px;border:0;border-radius:999px;padding:11px 20px;font-weight:700;color:#06281a;background:var(--bright);transition:transform .15s,opacity .15s}
+.hostseg{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.segwrap{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+.segwrap span{padding:8px 18px;border-radius:999px;color:var(--dim);font-weight:650;font-size:14px;display:inline-flex;align-items:center;gap:8px}
+.segwrap span i{width:8px;height:8px;border-radius:50%;background:#3a4358}
+.segwrap span.on{background:var(--panel2);color:var(--ink)}
+.segwrap span.on i{background:var(--bright)}
+.switchbtn{border:0;border-radius:999px;padding:11px 20px;font-weight:700;color:#06281a;background:var(--bright);transition:transform .15s,opacity .15s}
 .switchbtn:hover{transform:translateY(-1px)}
 .switchbtn:disabled{opacity:.6;transform:none}
 </style></head><body>
@@ -581,7 +578,7 @@ row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
 row('Host','One click moves the bot to the other host.',
-`<span class="hostgraph"><span class="hnode ${s.host!=='Altare'?'on':''}"><span class="hdot"></span>SillyDev<small>${s.host!=='Altare'?'running':'standby'}</small></span><span class="hlink"></span><span class="hnode ${s.host==='Altare'?'on':''}"><span class="hdot"></span>Altare<small>${s.host==='Altare'?'running':'standby'}</small></span><button class="switchbtn" onclick="switchHost(this)">⇄ Switch</button></span>`)+
+`<span class="hostseg"><span class="segwrap"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span><button class="switchbtn" onclick="switchHost(this)">⇄ Switch</button></span>`)+
 row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
 row('Glass frost','Frosted glass effect on the glass nav bar.',tog('nav_frost',!!st.nav_frost))+
 row('Frost amount','0 is clear, 100 is full frost.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.nav_frost_level||50}" oninput="this.nextElementSibling.textContent=this.value" onchange="set('nav_frost_level',+this.value)"><b>${+st.nav_frost_level||50}</b></span>`)+
