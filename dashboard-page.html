@@ -281,6 +281,11 @@ transition:color .25s}
 .switchbtn{border:0;border-radius:999px;padding:11px 20px;font-weight:700;color:#06281a;background:var(--bright);transition:transform .15s,opacity .15s}
 .switchbtn:hover{transform:translateY(-1px)}
 .switchbtn:disabled{opacity:.6;transform:none}
+.swov{position:fixed;inset:0;background:rgba(5,8,15,.82);display:flex;align-items:center;justify-content:center;z-index:99}
+.swcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 30px;width:min(420px,90vw);text-align:center}
+.swcard h3{margin:0 0 6px}.swcard p{color:var(--dim);margin:0 0 18px;font-size:14px}
+.swbar{height:10px;border-radius:99px;background:var(--bg);overflow:hidden}
+.swbar i{display:block;height:100%;width:0;background:var(--bright);border-radius:99px;transition:width .6s}
 </style></head><body>
 <div id="app"><div class="loader"><div class="eyes"><i></i><i></i></div><div class="lt">Pepe<b>Lord</b> loading</div></div></div><div id="msg"></div>
 <script>
@@ -331,7 +336,7 @@ b.disabled=false;b.textContent='Test brains';
 o.textContent=Object.entries(r.brains||{}).map(([n,v])=>
 n+': '+(v.ok?'OK '+v.ms+'ms':'down ('+v.note+')')).join(' · ')}
 async function act(a){await api('/api/action',{action:a});toast('Done.');load()}
-async function switchHost(btn){btn.disabled=true;btn.textContent='Switching…';const r=await api('/api/action',{action:'switch_host'});btn.textContent=r.ok?'Switching, refresh in a minute':'Switch failed';if(!r.ok){btn.disabled=false;alert(r.error||'Switch failed')}}
+async function switchHost(btn){btn.disabled=true;btn.textContent='Switching…';const ov=document.createElement('div');ov.className='swov';ov.innerHTML='<div class="swcard"><h3>Switching host</h3><p id="swmsg">Starting the other host…</p><div class="swbar"><i id="swfill"></i></div></div>';document.body.appendChild(ov);const fill=ov.querySelector('#swfill'),msg=ov.querySelector('#swmsg');let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){ov.remove();btn.disabled=false;btn.textContent='⇄ Switch';alert(r.error||'Switch failed');return}msg.textContent='Other host is starting, this one will stop…';const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+4);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status')).json();if(s&&s.host&&Date.now()-t0>20000){clearInterval(iv);fill.style.width='100%';msg.textContent='Now running on '+s.host;setTimeout(()=>location.reload(),700)}}catch(e){}if(Date.now()-t0>120000){clearInterval(iv);msg.textContent='Taking longer than usual, refreshing…';setTimeout(()=>location.reload(),800)}},2500)}
 function dangerConfirm(action,title,msg){
  const old=$('dangerModal');if(old)old.remove();
  const d=document.createElement('div');d.id='dangerModal';
