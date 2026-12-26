@@ -568,7 +568,7 @@ row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
 row('Host','Where the bot runs. Switch stops this host and starts the other. Needs host API tokens in variables.',
-`<span class="inline"><b>${s.host||'SillyDev'}</b><button class="btn" onclick=dangerConfirm("switch_host","Switch host","The bot will stop here and start on the other host. Only one host runs at a time.")>Switch host</button></span>`)+
+`<span class="inline"><b>${s.host||'SillyDev'}</b><button class="btn" onclick="dangerConfirm('switch_host','Switch host','The bot will stop here and start on the other host. Only one host runs at a time.')">Switch host</button></span>`)+
 row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
 row('Glass frost','Frosted glass effect on the glass nav bar.',tog('nav_frost',!!st.nav_frost))+
 row('Frost amount','0 is clear, 100 is full frost.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.nav_frost_level||50}" oninput="this.nextElementSibling.textContent=this.value" onchange="set('nav_frost_level',+this.value)"><b>${+st.nav_frost_level||50}</b></span>`)+
@@ -585,9 +585,9 @@ seg('nav_bar',st.nav_bar||'dark',['dark','black','grey']))+
 row('Active icon colour','Colour of the icon on the tab you are on.',
 seg('nav_icon',st.nav_icon||'green',['green','white','cyan','pink']))+
 row('Clear memory','Forget every ongoing chat. Settings stay.',
-'<button class="btn danger" onclick=dangerConfirm("clear_memory","Clear memory","Every ongoing chat will be forgotten. This cannot be undone.")>Clear memory</button>')+
+'<button class="btn danger" onclick="dangerConfirm(\'clear_memory\',\'Clear memory\',\'Every ongoing chat will be forgotten. This cannot be undone.\')">Clear memory</button>')+
 row('Clear learning','Forget everything learned from watching chat.',
-'<button class="btn danger" onclick=dangerConfirm("clear_learning","Clear learning","Everything learned from watching chat will be forgotten. This cannot be undone.")>Clear learning</button>')+
+'<button class="btn danger" onclick="dangerConfirm(\'clear_learning\',\'Clear learning\',\'Everything learned from watching chat will be forgotten. This cannot be undone.\')">Clear learning</button>')+
 row('Sign out','End this dashboard session.',
 '<button class="btn" onclick=act("logout")>Sign out</button>'))}
 <div class="empty" id="empty">No control matches that search.</div>
