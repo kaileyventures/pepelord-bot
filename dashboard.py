@@ -6,13 +6,47 @@ Controls apply live, no restart: sarcasm level, pause, reactions,
 charts, rate limit, memory clear. Settings persist to settings.json.
 """
 
+import asyncio
 import hashlib
 import hmac
 import json
 import os
 import time
 
+import aiohttp
 from aiohttp import web
+
+SILLYDEV_SERVER = "775398fd"
+ALTARE_SERVER = "89f52e40-56d9-43a8-81d5-5bc52fd4c54e"
+
+
+async def _power(host, signal):
+    """Start/stop one host through its panel API. True on success."""
+    async with aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=20)) as s:
+        if host == "SillyDev":
+            token = os.getenv("SILLYDEV_API_TOKEN", "").strip()
+            r = await s.post(
+                "https://sillydev.co.uk/panel/api/client/servers/"
+                f"{SILLYDEV_SERVER}/power",
+                json={"signal": signal},
+                headers={"Authorization": f"Bearer {token}",
+                         "Accept": "application/json"})
+            return r.status in (200, 204)
+        token = os.getenv("ALTARE_API_TOKEN", "").strip()
+        head = {"Authorization": f"Bearer {token}"}
+        r = await s.get("https://console.altare.gg/api/api-tokens/self",
+                        headers=head)
+        if r.status != 200:
+            return False
+        team = ((await r.json()).get("team") or {}).get("id", "")
+        r = await s.post(
+            f"https://console.altare.gg/api/tenants/{team}"
+            f"/servers/{ALTARE_SERVER}/power",
+            json={"signal": signal}, headers=head)
+        return r.status in (200, 201, 202, 204)
+
+
 
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "settings.json")
@@ -241,10 +275,22 @@ def make_app(bot) -> web.Application:
                         {"ok": False,
                          "error": "Host API tokens not set yet. "
                                   "Nothing was switched."}, status=400)
+                here = os.getenv("HOST_NAME", "SillyDev").strip() or "SillyDev"
+                other = "Altare" if here == "SillyDev" else "SillyDev"
+                if not await _power(other, "start"):
+                    return web.json_response(
+                        {"ok": False,
+                         "error": f"Could not start {other}. "
+                                  "Nothing was switched."}, status=502)
+
+                async def _stop_self():
+                    await asyncio.sleep(25)
+                    await _power(here, "stop")
+                asyncio.create_task(_stop_self())
                 return web.json_response(
-                    {"ok": False,
-                     "error": "Host switch API not wired yet. "
-                              "Nothing was switched."}, status=400)
+                    {"ok": True,
+                     "message": f"Switching to {other}. "
+                                "Give it a minute, then refresh."})
         elif data.get("action") == "brain_test":
             results = await bot.brain.health() if bot.brain else {}
             return web.json_response({"ok": True, "brains": results})
