@@ -229,7 +229,7 @@ transition:color .25s}
 .bottomnav.style-liquid button.on svg{color:#0d1a10;transform:translateY(-38px) scale(1.05);position:relative;z-index:2}
 .bottomnav.style-liquid button span{position:absolute;bottom:9px;left:-12px;right:-12px;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--bright);opacity:0;transition:opacity .3s;text-align:center}
 .bottomnav.style-liquid button.on span{opacity:1}
-.bottomnav.style-liquid button.on{color:var(--dim);background:transparent}
+.bottomnav.style-liquid button.on{color:var(--dim);background:transparent;box-shadow:none}
 #msg{bottom:calc(104px + env(safe-area-inset-bottom))}
 }
 @media(max-width:1100px){.stats{grid-template-columns:repeat(2,1fr)}main{padding:24px 22px 64px}}
@@ -526,7 +526,7 @@ row('Sign out','End this dashboard session.',
 '<button class="btn" onclick=act("logout")>Sign out</button>'))}
 <div class="empty" id="empty">No control matches that search.</div>
 </main></div>
-<nav class="${navCls}"><svg class="skin" preserveAspectRatio="none"><path class="skinfill" fill="#1a2033" stroke="rgba(255,255,255,.35)"/></svg><i class="bead"></i><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
+<nav class="${navCls}"><svg class="skin" preserveAspectRatio="none"><path class="skinfill" fill="#1a2033"/></svg><i class="bead"></i><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
 liquidInit();
 const uEl=$('usage');if(uEl){
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
