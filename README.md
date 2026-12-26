@@ -124,19 +124,22 @@ Mobile gets an app-like layout with a floating pill navigation bar and a single 
 
 ## <img src="assets/icons/wallet.svg" width="22" alt=""> How it stays free and online
 
-```text
-Discord mention / DM / slash command
-                |
-                v
-        PepeLord (bot.py)
-                |
-      +---------+---------+
-      v                   v
- Gemini free tier    Groq free tier    OpenRouter free
-   (primary)           (backup)          (third brain)
-      +---------+---------+---------+
-                v
-     all down? canned sarcasm
+```mermaid
+flowchart TD
+    A["Discord mention / DM / slash command"] --> B["PepeLord (bot.py)"]
+    B --> C["Gemini free tier<br/>primary brain"]
+    C -.->|fails or quota out| D["Groq free tier<br/>backup brain"]
+    D -.->|still down| E["OpenRouter free<br/>third brain"]
+    E -.->|all down| F["Canned sarcasm<br/>always answers"]
+    B --> G["Charts: Yahoo forex + indices<br/>TwelveData gold / silver / oil<br/>KuCoin crypto, OKX + Coinbase backup"]
+    B --> H["Private admin dashboard<br/>live controls, no restart"]
+    style B fill:#1e263d,stroke:#2ee66b,color:#edf1f5
+    style C fill:#171d2e,stroke:#26c6da,color:#edf1f5
+    style D fill:#171d2e,stroke:#26c6da,color:#edf1f5
+    style E fill:#171d2e,stroke:#26c6da,color:#edf1f5
+    style F fill:#171d2e,stroke:#e91e63,color:#edf1f5
+    style G fill:#171d2e,stroke:#252e47,color:#edf1f5
+    style H fill:#171d2e,stroke:#252e47,color:#edf1f5
 ```
 
 - **Host:** [SillyDev](https://sillydev.co.uk/discord-bot-hosting) free Python bot hosting, 256 MB, no card, no renewals, crash auto-restart. Railway free is the standby route if the host ever dies. Never run both hosts on the same token, replies will duplicate.
@@ -144,7 +147,7 @@ Discord mention / DM / slash command
 - **Brain 2:** Groq free tier, kicks in automatically when Gemini fails or runs out of quota.
 - **Brain 3:** OpenRouter free model router, third in line.
 - **Fallback:** built-in sarcastic one-liners, so the bot answers even when every provider is down.
-- **Chart data:** TwelveData free spot forex/metals with Yahoo fallback, Yahoo spot indices, KuCoin crypto with OKX and Coinbase backups, all free.
+- **Chart data:** Yahoo forex and basis-shifted index candles at spot price, TwelveData gold, silver and oil, KuCoin crypto with OKX and Coinbase backups, all free.
 - **Calendar:** ForexFactory feed with PipAtlas backup and last-cache fallback.
 
 No free setup can promise literally zero downtime, anyone saying that is selling something. This setup just removes every single point of failure that can be removed for free.
