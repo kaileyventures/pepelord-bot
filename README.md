@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/banner.jpg" alt="PepeLord, Tradingo Discord bot" width="100%">
+  <img src="assets/banner.jpg" alt="Pepe Lord, Tradingo Discord bot" width="100%">
 </p>
 
-<h1 align="center">PepeLord</h1>
+<h1 align="center">Pepe Lord</h1>
 
 <p align="center">
   <b>The sarcastic frog of the Tradingo Discord server.</b><br>
@@ -36,11 +36,11 @@
 
 ## <img src="assets/icons/spark.svg" width="22" alt=""> What is this?
 
-PepeLord is a Discord bot built for **Tradingo**, a forex and crypto trading community. Mention him or DM him and he fires back with a witty, sarcastic reply in casual chat English. No mention, no reply, he stays out of other people's chats. Millennial slang included, book language banned.
+Pepe Lord is a Discord bot built for **Tradingo**, a forex and crypto trading community. Mention him or DM him and he fires back with a witty, sarcastic reply in casual chat English. No mention, no reply, he stays out of other people's chats. Millennial slang included, book language banned.
 
-> **You:** @PepeLord bro gold buy or sell right now?
+> **You:** @Pepe Lord bro gold buy or sell right now?
 >
-> **PepeLord:** testing major support rn, could bounce or break... what timeframe are u looking at?
+> **Pepe Lord:** testing major support rn, could bounce or break... what timeframe are u looking at?
 
 Wit first, useful answer always. He roasts the plan, never the person, stays humble when poked, and never promises profit or gives a sure-shot call. If someone is genuinely upset, he drops the act and behaves like a decent frog.
 
@@ -64,14 +64,13 @@ Wit first, useful answer always. He roasts the plan, never the person, stays hum
 | <img src="assets/icons/spark.svg" width="20" alt=""> | **Relevance first** | A greeting gets a greeting back. Market talk only when you bring up trading |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Weekend market clock** | Knows forex, gold and indices close Friday 5pm to Sunday 5pm New York, only crypto runs 24/7 |
 | <img src="assets/icons/chat.svg" width="20" alt=""> | **Quoted context** | Tag him on someone else's message and he reads that message as the topic |
-| <img src="assets/icons/wallet.svg" width="20" alt=""> | **Totally free** | Free host, free LLM tiers, free data feeds, no credit card, not a single paisa |
 
 ## <img src="assets/icons/command.svg" width="22" alt=""> Commands
 
 | Command | What happens |
 |---|---|
 | `/chart symbol [options]` | Live full HD chart, see Charts below |
-| `/ask question` | Ask PepeLord anything, get a witty answer |
+| `/ask question` | Ask Pepe Lord anything, get a witty answer |
 | `/roast member [topic]` | Roast someone, sarcastically |
 | `/mode level` | Set sarcasm level: `mild`, `full` or `savage` (admin only) |
 | `/reset` | Clear the bot memory for this channel |
@@ -86,10 +85,10 @@ Ask by slash command or just tag him:
 
 ```text
 /chart gold 1h
-@PepeLord chart gold 1h nv w
-@PepeLord chart BTC 15m v r
-@PepeLord chart NAS100 4h e w
-@PepeLord chart EURUSD 1d l ng
+@Pepe Lord chart gold 1h nv w
+@Pepe Lord chart BTC 15m v r
+@Pepe Lord chart NAS100 4h e w
+@Pepe Lord chart EURUSD 1d l ng
 ```
 
 Default chart is clean candles, **no indicator at all**. Short flags in a tagged request:
@@ -114,7 +113,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 | Candles | 50, 90 (default), 150, 200 |
 | Grid | on (default) or off |
 
-Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x PepeLord wordmark in the corner, source name and OHLC in the header, time axis in New York time (UTC-5) at the bottom.
+Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x Pepe Lord wordmark in the corner, source name and OHLC in the header, time axis in New York time (UTC-5) at the bottom.
 
 Forex and metals use live **spot** data from TwelveData with Yahoo as fallback (optional OANDA backup if you set a token), indices use spot index data, crypto uses KuCoin with OKX and Coinbase backups. No futures prices.
 
@@ -124,19 +123,19 @@ Forex and metals use live **spot** data from TwelveData with Yahoo as fallback (
 
 A private, password-gated web dashboard runs inside the bot process. Admins only, nothing opens without the password, search engines are blocked, wrong tries get rate-limited. Every change applies live, no restart, and settings persist.
 
-- **Status:** online state, uptime, Discord latency, remembered chats, servers, replies/charts/reactions/GIFs counters, market sessions (Asia, London, New York), brain and data-feed health, learning stats, hot topics in chat, 14-day usage chart (bars, line or area), and a Test brains button that pings all three brains live
-- **Personality:** sarcasm level, reply length, slang level, humble mode, warmth (chill, normal, warm), emojis in replies, trading focus (SMC, balanced, price action), extra admin instructions, banned words
-- **Behaviour:** self-learning, pause replies, DM replies, reply without tag, reactions and reaction chance, funny GIFs and GIF chance, typing indicator, brain order, rate limit, memory size, ping author, bot status text
+- **Status:** online state, uptime, Discord latency, remembered chats, servers, replies/charts/reactions/GIFs counters, market sessions (Asia, London, New York), brain and data-feed health, learning stats, hot topics in chat, usage chart since launch (bars, line or area), and a Test brains button that pings all three brains live
+- **Personality:** sarcasm level, reply length, slang level, humble mode, warmth, emojis, trading focus, roast target (plan, person or both), admin mode, catchphrase, confidence, question style, language mix, mood of the day, extra admin instructions, banned words
+- **Behaviour:** self-learning, pause replies, DM replies, reply without tag, reactions and reaction chance, GIF mood and chance, reaction type, reply delay, channel lock, quiet hours, muted users, announce box, test reply box, typing indicator, brain order, rate limit, memory size, ping author, bot status text
 - **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain)
-- **Session:** navigation bar shape (pill, rounded, square), sliding pill colour (none, panel, green, cyan, pink), animation (elastic, smooth, none), tab labels, bar colour, active icon colour, clear memory, clear learning, sign out
+- **Session:** one-click host switch between the two hosts with a progress button, collapsible navigation bar settings (glass, liquid and bubble styles, frost, shape, pill colour, animation, labels, bar and icon colours), clear memory and clear learning behind a warning plus password confirmation, sign out
 
-Mobile gets an app-like layout with a floating pill navigation bar and a single sliding pill that slips from tab to tab with an elastic effect. Desktop gets a sidebar. Search filters every control. Favicon, home-screen icon and web manifest included, so it installs like an app.
+Mobile gets an app-like layout with three navigation styles to choose from: glass dock, liquid bead and glass bubble. Desktop gets a sidebar. Search opens the matching section with only the matching controls. One tap saves with an Undo toast. Frog-eyes loading screen, favicon, home-screen icon and web manifest included, so it installs like an app. One private dashboard link follows whichever host is running.
 
 ## <img src="assets/icons/wallet.svg" width="22" alt=""> How it stays free and online
 
 ```mermaid
 flowchart TD
-    A["Discord mention / DM / slash command"] --> B["PepeLord (bot.py)"]
+    A["Discord mention / DM / slash command"] --> B["Pepe Lord (bot.py)"]
     B --> C["Gemini free tier<br/>primary brain"]
     C -.->|fails or quota out| D["Groq free tier<br/>backup brain"]
     D -.->|still down| E["OpenRouter free<br/>third brain"]
@@ -152,7 +151,7 @@ flowchart TD
     style H fill:#171d2e,stroke:#252e47,color:#edf1f5
 ```
 
-- **Host:** [SillyDev](https://sillydev.co.uk/discord-bot-hosting) free Python bot hosting, 256 MB, no card, no renewals, crash auto-restart. Railway free is the standby route if the host ever dies. Never run both hosts on the same token, replies will duplicate.
+- **Hosts:** two hosts, SillyDev primary and Altare standby, both running the same code. The dashboard switches between them in one click: the other host starts first, then the current one stops, so replies never duplicate. Never run both on the same token at once.
 - **Brain 1:** Gemini Flash-Lite free tier via Google AI Studio.
 - **Brain 2:** Groq free tier, kicks in automatically when Gemini fails or runs out of quota.
 - **Brain 3:** OpenRouter free model router, third in line.
@@ -181,14 +180,14 @@ No free setup can promise literally zero downtime, anyone saying that is selling
    | `OANDA_API_TOKEN` | Optional | Broker feed backup where OANDA accepts your country |
    | `TWELVEDATA_API_KEY` | Recommended | Live spot forex/metals chart data, Yahoo fallback without it |
    | `DASHBOARD_PASSWORD` | Recommended | Admin dashboard login password, nobody can log in without it |
-   | `BOT_NAME` | Optional | Defaults to `PepeLord` |
+   | `BOT_NAME` | Optional | Defaults to `Pepe Lord` |
    | `SARCASM_MODE` | Optional | `mild`, `full` (default) or `savage` |
    | `GUILD_ID` | Optional | Slash commands appear instantly in that server |
    | `ALLOWED_CHANNEL_IDS` | Optional | Comma separated, bot only replies in these channels |
    | `GEMINI_MODEL` | Optional | Override if the free model name changes |
    | `GROQ_MODEL` | Optional | Override if the free model name changes |
 
-8. Start the server and look for `Online as PepeLord` in the console. Then go get roasted.
+8. Start the server and look for `Online as Pepe Lord` in the console. Then go get roasted.
 
 ### Run locally
 
@@ -212,12 +211,13 @@ pepelord-bot/
 │   ├── banner.jpg          the frog himself
 │   ├── avatar.jpg          bot display picture and dashboard favicon
 │   ├── icons/              SVG icons used in this README
-│   ├── wordmark-*.png      Tradingo x PepeLord chart logo
+│   ├── wordmark-*.png      Tradingo x Pepe Lord chart logo
 │   └── fonts/
 │       └── Inter.ttf       chart and dashboard font
 ├── bot.py                  replies, reactions, GIFs, learning, charts
 ├── dashboard.py            private admin web dashboard
 ├── dashboard-page.html     dashboard page source
+├── proxy-worker.js         one-link dashboard proxy logic
 ├── run.py                  loads host .env, then starts bot.py
 ├── test_bot.py             unit tests
 ├── requirements.txt        Python dependencies
