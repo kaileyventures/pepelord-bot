@@ -198,7 +198,6 @@ transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.anim-smooth .slider{transition:transform .38s cubic-bezier(.4,0,.2,1)}
 .bottomnav.anim-none .slider{transition:none}
 .bottomnav.pill-none .slider{background:transparent;border:0;box-shadow:none}
-.bottomnav.pill-none .slider::after{content:"";position:absolute;left:50%;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--bright);transform:translateX(-50%)}
 .bottomnav.pill-green .slider{background:rgba(46,230,107,.14);border-color:rgba(46,230,107,.35)}
 .bottomnav.pill-cyan .slider{background:rgba(38,198,218,.16)}
 .bottomnav.pill-pink .slider{background:rgba(233,30,99,.16)}
@@ -252,7 +251,14 @@ return `<div class="row${show?'':' hide'}"><div>
 <div class="lbl">${lbl}</div><div class="hint">${hint}</div></div>${ctl}</div>`}
 let toastT;function toast(t){$('msg').textContent=t;$('msg').classList.add('show');
 clearTimeout(toastT);toastT=setTimeout(()=>$('msg').classList.remove('show'),1900)}
-async function set(key,val){await api('/api/settings',{[key]:val});
+let pendingSet=null,pendingT=null;
+async function set(key,val){
+if(window.innerWidth<760){
+ const id=key+'='+val;
+ if(pendingSet!==id){pendingSet=id;toast('Tap again to confirm this change');
+  clearTimeout(pendingT);pendingT=setTimeout(()=>pendingSet=null,3000);return}
+ pendingSet=null}
+await api('/api/settings',{[key]:val});
 toast('Saved. Applies from the next reply.');load()}
 function setUsage(t){try{localStorage.setItem('usageType',t)}catch(e){}load()}
 async function announce(){const v=$('announce').value.trim();if(!v)return;const r=await api('/api/action',{action:'announce',text:v});alert(r.ok?'Sent to #general-chat':'Could not send');if(r.ok)$('announce').value=''}
