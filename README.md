@@ -10,10 +10,17 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" height="36">
-  <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=flat-square&logo=discord&logoColor=white" alt="discord.py" height="36">
-  <img src="https://img.shields.io/badge/brain-Gemini%20%2B%20Groq%20%2B%20OpenRouter-0FA35C?style=flat-square&logo=googlegemini&logoColor=white" alt="Gemini plus Groq plus OpenRouter" height="36">
-  <img src="https://img.shields.io/badge/charts-SMC%20%2F%20ICT-111521?style=flat-square&logo=tradingview&logoColor=26C6DA" alt="SMC ICT charts" height="36">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" height="40">
+  <img src="https://img.shields.io/badge/discord.py-2.x-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="discord.py" height="40">
+  <img src="https://img.shields.io/badge/Gemini%20%2B%20Groq%20%2B%20OpenRouter-3%20brains-0FA35C?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Three brains" height="40">
+  <img src="https://img.shields.io/badge/Charts-Full%20HD%20SMC%20%2F%20ICT-111521?style=for-the-badge&logo=tradingview&logoColor=26C6DA" alt="Full HD SMC ICT charts" height="40">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Trading-Forex%20%2B%20Gold%20%2B%20Crypto%20%2B%20Indices-E91E63?style=for-the-badge" alt="Forex gold crypto indices" height="40">
+  <img src="https://img.shields.io/badge/Calendar-%2Fnews%20New%20York%20UTC--5-26C6DA?style=for-the-badge" alt="Economic calendar" height="40">
+  <img src="https://img.shields.io/badge/Dashboard-Live%20admin%20control-2EE66B?style=for-the-badge" alt="Admin dashboard" height="40">
+  <img src="https://img.shields.io/badge/Self--learning-Chat%20aware-8E44AD?style=for-the-badge" alt="Self learning" height="40">
 </p>
 
 <p align="center">
@@ -54,6 +61,9 @@ Wit first, useful answer always. He roasts the plan, never the person, stays hum
 | <img src="assets/icons/book.svg" width="20" alt=""> | **Economic calendar** | `/news` or tag him with `news`, today's high and medium impact events in New York UTC-5 |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Rate limit** | Replies per user per minute, dashboard-controlled, spam gets ignored |
 | <img src="assets/icons/sliders.svg" width="20" alt=""> | **Admin dashboard** | Private web dashboard with full live control, see below |
+| <img src="assets/icons/spark.svg" width="20" alt=""> | **Relevance first** | A greeting gets a greeting back. Market talk only when you bring up trading |
+| <img src="assets/icons/gauge.svg" width="20" alt=""> | **Weekend market clock** | Knows forex, gold and indices close Friday 5pm to Sunday 5pm New York, only crypto runs 24/7 |
+| <img src="assets/icons/chat.svg" width="20" alt=""> | **Quoted context** | Tag him on someone else's message and he reads that message as the topic |
 | <img src="assets/icons/wallet.svg" width="20" alt=""> | **Totally free** | Free host, free LLM tiers, free data feeds, no credit card, not a single paisa |
 
 ## <img src="assets/icons/command.svg" width="22" alt=""> Commands
@@ -114,11 +124,11 @@ Forex and metals use live **spot** data from TwelveData with Yahoo as fallback (
 
 A private, password-gated web dashboard runs inside the bot process. Admins only, nothing opens without the password, search engines are blocked, wrong tries get rate-limited. Every change applies live, no restart, and settings persist.
 
-- **Status:** online state, uptime, Discord latency, remembered chats, servers, brain and data-feed health, learning stats
-- **Personality:** sarcasm level, reply length, slang level, humble mode, extra admin instructions, banned words
-- **Behaviour:** self-learning, pause replies, DM replies, reply without tag, reactions, funny GIFs and GIF chance, typing indicator, brain order, rate limit, memory size, bot status text
-- **Charts:** charts on/off, default style, timeframe, candle count, default indicator
-- **Session:** navigation bar shape (pill, rounded, square), sliding pill colour, animation (elastic, smooth, none), tab labels, clear memory, clear learning, sign out
+- **Status:** online state, uptime, Discord latency, remembered chats, servers, replies/charts/reactions/GIFs counters, market sessions (Asia, London, New York), brain and data-feed health, learning stats, hot topics in chat, 14-day usage chart (bars, line or area), and a Test brains button that pings all three brains live
+- **Personality:** sarcasm level, reply length, slang level, humble mode, warmth (chill, normal, warm), emojis in replies, trading focus (SMC, balanced, price action), extra admin instructions, banned words
+- **Behaviour:** self-learning, pause replies, DM replies, reply without tag, reactions and reaction chance, funny GIFs and GIF chance, typing indicator, brain order, rate limit, memory size, ping author, bot status text
+- **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain)
+- **Session:** navigation bar shape (pill, rounded, square), sliding pill colour (none, panel, green, cyan, pink), animation (elastic, smooth, none), tab labels, bar colour, active icon colour, clear memory, clear learning, sign out
 
 Mobile gets an app-like layout with a floating pill navigation bar and a single sliding pill that slips from tab to tab with an elastic effect. Desktop gets a sidebar. Search filters every control. Favicon, home-screen icon and web manifest included, so it installs like an app.
 
