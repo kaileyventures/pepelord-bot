@@ -285,7 +285,19 @@ def make_app(bot) -> web.Application:
                                   "Nothing was switched."}, status=502)
 
                 async def _stop_self():
-                    await asyncio.sleep(25)
+                    url = ("https://pepelord-admin.go.altare.global/"
+                           if other == "Altare" else
+                           "https://pepelord-admin.sillydev.app/")
+                    async with aiohttp.ClientSession(
+                            timeout=aiohttp.ClientTimeout(total=4)) as s:
+                        for _ in range(60):
+                            try:
+                                async with s.get(url) as r:
+                                    if r.status < 500:
+                                        break
+                            except Exception:
+                                pass
+                            await asyncio.sleep(1)
                     await _power(here, "stop")
                 asyncio.create_task(_stop_self())
                 return web.json_response(
