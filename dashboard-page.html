@@ -184,7 +184,7 @@ box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .bottomnav.shape-rounded{border-radius:22px}
 .bottomnav.shape-square{border-radius:10px}
 .bottomnav .slider{position:absolute;top:6px;bottom:6px;left:6px;
-width:calc((100% - 12px)/5);border-radius:999px;background:#2b3242;border:1px solid #39415a;
+width:calc((100% - 12px)/5);border-radius:999px;background:#31363f;border:0;
 transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.shape-rounded .slider{border-radius:16px}
 .bottomnav.shape-square .slider{border-radius:7px}
@@ -199,6 +199,12 @@ display:flex;flex-direction:column;align-items:center;gap:3px;
 transition:color .25s}
 .bottomnav button svg{width:20px;height:20px;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
 .bottomnav button.on{color:var(--ink)}
+.bottomnav button:focus,.bottomnav button:focus-visible{outline:none;box-shadow:none}
+.bottomnav.bar-black{background:rgba(8,10,14,.96)}
+.bottomnav.bar-grey{background:rgba(42,47,56,.96)}
+.bottomnav.icon-white button.on svg{color:#fff}
+.bottomnav.icon-cyan button.on svg{color:var(--cyan)}
+.bottomnav.icon-pink button.on svg{color:var(--pink)}
 .bottomnav button.on svg{color:var(--bright);transform:translateY(-1px) scale(1.12)}
 .bottomnav.labels-off button span{display:none}
 .bottomnav.labels-off button{padding:11px 2px}
@@ -290,7 +296,7 @@ const feed=(n,ok)=>`<div class="feed"><small>${n}</small><b class="${ok?'set':'m
 const navBtns=TABS.map(([k,l])=>
 `<button class="${tab===k&&!query?'on':''}" onclick="go('${k}')">${ICONS[k]}<span>${l}</span></button>`).join('');
 const navCls='bottomnav shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
-+' pill-'+(st.nav_pill||'panel')+(st.nav_labels===false?' labels-off':'');
++' pill-'+(st.nav_pill||'panel')+' bar-'+(st.nav_bar||'dark')+' icon-'+(st.nav_icon||'green')+(st.nav_labels===false?' labels-off':'');
 const navIdx=Math.max(0,TABS.findIndex(x=>x[0]===tab));
 const sec=(k,title,body)=>`<section class="${query||tab===k?'on':''}">
 <h2>${title}</h2><div class="panel">${body}</div></section>`;
@@ -400,6 +406,10 @@ row('Nav animation','How the pill slips from one tab to another.',
 seg('nav_anim',st.nav_anim||'elastic',['elastic','smooth','none']))+
 row('Nav labels','Show tab names under the icons on mobile.',
 tog('nav_labels',st.nav_labels!==false))+
+row('Nav bar colour','Background of the whole mobile bar.',
+seg('nav_bar',st.nav_bar||'dark',['dark','black','grey']))+
+row('Active icon colour','Colour of the icon on the tab you are on.',
+seg('nav_icon',st.nav_icon||'green',['green','white','cyan','pink']))+
 row('Clear memory','Forget every ongoing chat. Settings stay.',
 '<button class="btn danger" onclick=act("clear_memory")>Clear memory</button>')+
 row('Clear learning','Forget everything learned from watching chat.',
