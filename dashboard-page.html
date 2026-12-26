@@ -220,16 +220,16 @@ transition:color .25s}
 .bottomnav.style-glass .slider{background:#232c47}
 .bottomnav.style-glass.min button span{display:none}
 .bottomnav.style-glass.min button{padding:12px 2px}
-.bottomnav.style-liquid{background:transparent;border:0;box-shadow:none;backdrop-filter:none;padding:0 20px;height:76px;border-radius:0}
+.bottomnav.style-liquid{background:transparent;border:0;box-shadow:none;backdrop-filter:none;padding:0 36px;height:76px;border-radius:0}
 .bottomnav.style-liquid .slider{display:none}
-.bottomnav.style-liquid .skin{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
-.bottomnav.style-liquid .bead{display:block;position:absolute;top:0;left:0;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:linear-gradient(168deg,#7dffab,#2ee66b 62%);box-shadow:0 0 0 1px rgba(46,230,107,.5),0 0 26px 2px rgba(46,230,107,.32),0 10px 18px -7px rgba(0,0,0,.68),inset 0 0 0 1px rgba(255,255,255,.42);pointer-events:none;z-index:1}
-.bottomnav.style-liquid button{padding:0;height:76px;justify-content:center}
+.bottomnav.style-liquid .skin{display:block;position:absolute;z-index:0;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+.bottomnav.style-liquid .bead{display:block;position:absolute;top:0;left:0;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:linear-gradient(168deg,#7dffab,#2ee66b 62%);box-shadow:0 0 0 1px rgba(46,230,107,.5),0 0 26px 2px rgba(46,230,107,.32),0 10px 18px -7px rgba(0,0,0,.68),inset 0 0 0 1px rgba(255,255,255,.42);pointer-events:none;z-index:2}
+.bottomnav.style-liquid button{padding:0;height:76px;justify-content:center;z-index:3}
 .bottomnav.style-liquid button svg{transition:transform .45s cubic-bezier(.34,1.4,.5,1),color .3s}
-.bottomnav.style-liquid button.on svg{color:#0d1a10;transform:translateY(-38px) scale(1.05)}
-.bottomnav.style-liquid button span{position:absolute;bottom:9px;left:0;right:0;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--bright);opacity:0;transition:opacity .3s;text-align:center}
+.bottomnav.style-liquid button.on svg{color:#0d1a10;transform:translateY(-38px) scale(1.05);position:relative;z-index:2}
+.bottomnav.style-liquid button span{position:absolute;bottom:9px;left:-12px;right:-12px;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--bright);opacity:0;transition:opacity .3s;text-align:center}
 .bottomnav.style-liquid button.on span{opacity:1}
-.bottomnav.style-liquid button.on{color:var(--dim)}
+.bottomnav.style-liquid button.on{color:var(--dim);background:transparent}
 #msg{bottom:calc(104px + env(safe-area-inset-bottom))}
 }
 @media(max-width:1100px){.stats{grid-template-columns:repeat(2,1fr)}main{padding:24px 22px 64px}}
@@ -387,7 +387,7 @@ const st=s.settings;
 const feed=(n,ok)=>`<div class="feed"><small>${n}</small><b class="${ok?'set':'miss'}">${ok?'Connected':'Missing'}</b></div>`;
 const navBtns=TABS.map(([k,l])=>
 `<button class="${tab===k&&!query?'on':''}" onclick="go('${k}')">${ICONS[k]}<span>${l}</span></button>`).join('');
-const navCls='bottomnav style-'+(st.nav_style||'classic')+' shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
+const navCls='bottomnav style-'+(st.nav_style==='liquid'?'liquid':'glass')+' shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
 +' pill-'+((st.nav_pill==='outline'?'none':st.nav_pill)||'none')+' bar-'+(st.nav_bar||'dark')+' icon-'+(st.nav_icon||'green')+(st.nav_labels===false?' labels-off':'');
 const navIdx=Math.max(0,TABS.findIndex(x=>x[0]===tab));
 const sec=(k,title,body)=>`<section class="${query||tab===k?'on':''}">
@@ -505,7 +505,7 @@ tog('chart_wide',!!st.chart_wide))+
 row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
-row('Nav style','Mobile navigation: classic pill, glass dock that shrinks on scroll, or liquid bead.',seg('nav_style',st.nav_style||'classic',['classic','glass','liquid']))+
+row('Nav style','Mobile navigation: glass dock that shrinks on scroll, or liquid bead.',seg('nav_style',st.nav_style==='liquid'?'liquid':'glass',['glass','liquid']))+
 row('Nav shape','Mobile navigation bar corners: full pill, rounded or square.',
 seg('nav_shape',st.nav_shape||'pill',['pill','rounded','square']))+
 row('Nav pill colour','Colour of the sliding pill behind the active tab.',
