@@ -255,6 +255,8 @@ clearTimeout(toastT);toastT=setTimeout(()=>$('msg').classList.remove('show'),190
 async function set(key,val){await api('/api/settings',{[key]:val});
 toast('Saved. Applies from the next reply.');load()}
 function setUsage(t){try{localStorage.setItem('usageType',t)}catch(e){}load()}
+async function announce(){const v=$('announce').value.trim();if(!v)return;const r=await api('/api/action',{action:'announce',text:v});alert(r.ok?'Sent to #general-chat':'Could not send');if(r.ok)$('announce').value=''}
+async function testReply(){const v=$('testq').value.trim();if(!v)return;$('testout').textContent='Thinking…';const r=await api('/api/action',{action:'test_reply',text:v});$('testout').textContent=r.reply||'No reply'}
 async function brainTest(){const b=$('braintest'),o=$('brainout');
 b.disabled=true;b.textContent='Testing…';o.textContent='';
 const r=await api('/api/action',{action:'brain_test'});
@@ -389,6 +391,14 @@ row('Reaction chance','How often a tagged message gets an emoji reaction.',
 seg('reaction_chance',st.reaction_chance??100,[25,50,75,100]))+
 row('Ping author','Ping the person when replying, so they get a notification.',
 tog('ping_author',!!st.ping_author))+
+row('Reply delay','Wait before answering, feels human. Seconds.',seg('reply_delay',st.reply_delay??0,[0,2,5]))+
+row('GIF mood','All moods, or funny GIFs only.',seg('gif_mood',st.gif_mood||'all',['all','funny']))+
+row('Reaction type','Emoji reaction, GIF under reply, or both.',seg('reaction_type',st.reaction_type||'emoji',['emoji','gif','both']))+
+row('Channel lock','Only reply in #general-chat, ignore other channels.',tog('channel_lock',!!st.channel_lock))+
+row('Quiet hours','Night: no replies midnight to 6am New York.',seg('quiet_hours',st.quiet_hours||'off',['off','night']))+
+row('Muted users','Names or IDs the bot ignores, comma separated.',txt('muted_users','muted',st.muted_users,300,'name1, name2'))+
+row('Announce','Send a message to #general-chat as the bot.','<span class="inline"><input id="announce" maxlength="1500" placeholder="message to send"><button class="btn" onclick="announce()">Send</button></span>')+
+row('Test reply','See what the bot would answer, without Discord.','<span class="inline"><input id="testq" maxlength="500" placeholder="ask something"><button class="btn" onclick="testReply()">Test</button></span><div id="testout" class="legend"></div>')+
 row('Status text','Shown under the bot name as Listening to …',
 txt('presence','pres',st.presence,60,'your bad takes')))}
 ${sec('charts','Charts',

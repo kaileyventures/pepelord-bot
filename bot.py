@@ -209,8 +209,12 @@ GIF_POOLS = {
               "https://tenor.com/view/doge-meme-doge-coin-doge-to-the-moon-wow-gif-20155791",
               "https://tenor.com/view/to-the-moon-venom-stonks-stocks-get-money-gif-21859231",],
 }
-def pick_gif(text, avoid=()):
+def pick_gif(text, avoid=(), mood="all"):
     t = text.lower()
+    if mood == "funny":
+        pool = GIF_POOLS["funny"]
+        recent = list(avoid)[-(len(pool) - 1):] if len(pool) > 1 else []
+        return random.choice([g for g in pool if g not in recent] or pool)
     if any(w in t for w in ("rekt","liquidat","loss","lost","dump","crash","red","sad","cry")):
         pool = GIF_POOLS["rekt"]
     elif any(w in t for w in ("profit","win","won","green","moon","pump","rich","gain")):
@@ -1326,6 +1330,19 @@ class PepeLordBot(discord.Client):
             return
         if self.settings["paused"]:
             return
+        muted = [m.strip().lower() for m in str(
+            self.settings.get("muted_users", "")).split(",") if m.strip()]
+        if muted and (str(message.author.id) in muted
+                      or message.author.display_name.lower() in muted):
+            return
+        if (self.settings.get("channel_lock") and not is_dm
+                and message.channel.id != 784491310433828895):
+            return
+        if self.settings.get("quiet_hours") == "night":
+            from datetime import datetime, timezone, timedelta
+            ny_hour = (datetime.now(timezone.utc) - timedelta(hours=5)).hour
+            if ny_hour < 6:
+                return
         prompt = message.content.replace(f"<@{self.user.id}>", "") \
                                 .replace(f"<@!{self.user.id}>", "").strip()
         if not prompt:
@@ -1335,7 +1352,9 @@ class PepeLordBot(discord.Client):
                                 "I am not going anywhere.", mention_author=False)
             return
         try:
-            if not self.settings["reactions"] or random.random() * 100 >= int(self.settings.get("reaction_chance", 100)):
+            if (not self.settings["reactions"]
+                    or self.settings.get("reaction_type", "emoji") == "gif"
+                    or random.random() * 100 >= int(self.settings.get("reaction_chance", 100))):
                 raise discord.HTTPException(None, "reactions off")
             emoji = pick_reaction(prompt, avoid=self.recent_reactions[message.channel.id])
             self.recent_reactions[message.channel.id].append(emoji)
@@ -1393,6 +1412,9 @@ class PepeLordBot(discord.Client):
                     f"{ref.author.display_name}'s message saying: \"{quoted}\". "
                     f"That quoted message is what they want you to comment on, "
                     f"not their own words.] " + prompt)
+        delay = int(self.settings.get("reply_delay", 0) or 0)
+        if delay:
+            await asyncio.sleep(delay)
         async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
             reply = await self.reply_to(
                 message.channel.id,
@@ -1401,9 +1423,11 @@ class PepeLordBot(discord.Client):
         if (self.settings.get("gifs", True)
                 and not any(w in (prompt + reply).lower() for w in
                             ("sad", "cry", "help me", "serious", "sorry", "died", "sick"))
-                and random.random() < int(self.settings.get("gif_chance", 20)) / 100):
+                and (self.settings.get("reaction_type", "emoji") in ("gif", "both")
+                     or random.random() < int(self.settings.get("gif_chance", 20)) / 100)):
             gif = pick_gif(prompt + " " + reply,
-                           avoid=self.recent_gifs[message.channel.id])
+                           avoid=self.recent_gifs[message.channel.id],
+                           mood=self.settings.get("gif_mood", "all"))
             self.recent_gifs[message.channel.id].append(gif)
             try:
                 pathlib.Path("gif_history.json").write_text(json.dumps(
