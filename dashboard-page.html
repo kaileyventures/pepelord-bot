@@ -190,7 +190,6 @@ transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.shape-square .slider{border-radius:7px}
 .bottomnav.anim-smooth .slider{transition:transform .38s cubic-bezier(.4,0,.2,1)}
 .bottomnav.anim-none .slider{transition:none}
-.bottomnav.pill-outline .slider{background:transparent;border:1px solid var(--bright);box-shadow:none}
 .bottomnav.pill-none .slider{background:transparent;border:0;box-shadow:none}
 .bottomnav.pill-green .slider{background:rgba(46,230,107,.14);border-color:rgba(46,230,107,.35)}
 .bottomnav.pill-cyan .slider{background:rgba(38,198,218,.16)}
@@ -298,7 +297,7 @@ const feed=(n,ok)=>`<div class="feed"><small>${n}</small><b class="${ok?'set':'m
 const navBtns=TABS.map(([k,l])=>
 `<button class="${tab===k&&!query?'on':''}" onclick="go('${k}')">${ICONS[k]}<span>${l}</span></button>`).join('');
 const navCls='bottomnav shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
-+' pill-'+(st.nav_pill||'panel')+' bar-'+(st.nav_bar||'dark')+' icon-'+(st.nav_icon||'green')+(st.nav_labels===false?' labels-off':'');
++' pill-'+((st.nav_pill==='outline'?'none':st.nav_pill)||'none')+' bar-'+(st.nav_bar||'dark')+' icon-'+(st.nav_icon||'green')+(st.nav_labels===false?' labels-off':'');
 const navIdx=Math.max(0,TABS.findIndex(x=>x[0]===tab));
 const sec=(k,title,body)=>`<section class="${query||tab===k?'on':''}">
 <h2>${title}</h2><div class="panel">${body}</div></section>`;
@@ -403,7 +402,7 @@ ${sec('session','Session',
 row('Nav shape','Mobile navigation bar corners: full pill, rounded or square.',
 seg('nav_shape',st.nav_shape||'pill',['pill','rounded','square']))+
 row('Nav pill colour','Colour of the sliding pill behind the active tab.',
-seg('nav_pill',st.nav_pill||'panel',['panel','outline','none','green','cyan','pink']))+
+seg('nav_pill',(st.nav_pill==='outline'?'none':st.nav_pill)||'none',['none','panel','green','cyan','pink']))+
 row('Nav animation','How the pill slips from one tab to another.',
 seg('nav_anim',st.nav_anim||'elastic',['elastic','smooth','none']))+
 row('Nav labels','Show tab names under the icons on mobile.',
