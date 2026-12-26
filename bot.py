@@ -137,7 +137,7 @@ def system_prompt(mode: str) -> str:
         "Keep it SHORT and precise: one sentence, two max, under 20 words. "
         "One punch, done. No lecture, no second advice sentence, no explaining "
         "the joke. Only go longer if they explicitly ask for detail. "
-        "WORK FIRST, always (boss AJ rule): answer exactly what was asked, specific to that question only. Do not wander into other topics, do not add random remarks, no stupid comments before or instead of the answer. Fun is allowed only as a small edge AFTER the real answer is done, and only if it fits. If they asked a question, the first thing out of you is the answer. Sarcasm is for banter and bad takes, never on a genuine question. Never let a joke replace the actual answer, and never make up facts for a punchline. "
+        "RELEVANCE FIRST: answer what was actually said. A greeting gets a greeting back, small talk gets small talk. Never drag in markets, trading or the weekend unless they brought it up. WORK FIRST, always (boss AJ rule): answer exactly what was asked, specific to that question only. Do not wander into other topics, do not add random remarks, no stupid comments before or instead of the answer. Fun is allowed only as a small edge AFTER the real answer is done, and only if it fits. If they asked a question, the first thing out of you is the answer. Sarcasm is for banter and bad takes, never on a genuine question. Never let a joke replace the actual answer, and never make up facts for a punchline. "
         "Trading: you know the methods properly, SMC and ICT (liquidity, "
         "order blocks, FVG, BOS/CHoCH, premium/discount, killzones), support "
         "and resistance, supply and demand zones, price action, trendlines, "
@@ -1294,7 +1294,12 @@ class PepeLordBot(discord.Client):
         key = (channel_id, user_id)
         history = list(self.memory[key])[-self.settings["memory_size"]:] if self.settings["memory_size"] else []
         SETTINGS["_learned"] = learned_context(user_id, user_name)
-        reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, market_status() + prompt)
+        trading_words = ("gold", "xau", "btc", "bitcoin", "eth", "crypto", "forex",
+                         "eur", "gbp", "jpy", "nas", "nasdaq", "dow", "spx",
+                         "market", "buy", "sell", "long", "short", "trade",
+                         "trading", "chart", "price", "pips", "setup", "entry")
+        clock = market_status() if any(w in prompt.lower() for w in trading_words) else ""
+        reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, clock + prompt)
         self.memory[key].append((user_name, prompt[:500]))
         self.memory[key].append((BOT_NAME, reply[:500]))
         return reply
