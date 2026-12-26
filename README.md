@@ -195,19 +195,21 @@ python -m unittest test_bot
 
 ```text
 pepelord-bot/
-  assets/
-    banner.jpg       the frog himself
-    avatar.jpg       bot display picture and dashboard favicon
-    icons/           SVG icons used in this README
-    wordmark-*.png   Tradingo x PepeLord chart logo
-    fonts/Inter.ttf  chart and dashboard font
-  bot.py             the bot: replies, reactions, GIFs, learning, charts
-  dashboard.py       private admin web dashboard
-  run.py             loads host .env, then starts bot.py
-  test_bot.py        unit tests
-  requirements.txt
-  Procfile
-  .env.example       variable names, no real values
+├── assets/
+│   ├── banner.jpg          the frog himself
+│   ├── avatar.jpg          bot display picture and dashboard favicon
+│   ├── icons/              SVG icons used in this README
+│   ├── wordmark-*.png      Tradingo x PepeLord chart logo
+│   └── fonts/
+│       └── Inter.ttf       chart and dashboard font
+├── bot.py                  replies, reactions, GIFs, learning, charts
+├── dashboard.py            private admin web dashboard
+├── dashboard-page.html     dashboard page source
+├── run.py                  loads host .env, then starts bot.py
+├── test_bot.py             unit tests
+├── requirements.txt        Python dependencies
+├── Procfile                host start command
+└── .env.example            variable names, no real values
 ```
 
 ## <img src="assets/icons/book.svg" width="22" alt=""> Rules he lives by
