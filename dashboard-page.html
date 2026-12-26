@@ -184,13 +184,15 @@ box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .bottomnav.shape-rounded{border-radius:22px}
 .bottomnav.shape-square{border-radius:10px}
 .bottomnav .slider{position:absolute;top:6px;bottom:6px;left:6px;
-width:calc((100% - 12px)/5);border-radius:999px;background:#31363f;border:0;
+width:calc((100% - 12px)/5);border-radius:999px;background:#1e263d;border:1px solid #2c3752;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
 transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.shape-rounded .slider{border-radius:16px}
 .bottomnav.shape-square .slider{border-radius:7px}
 .bottomnav.anim-smooth .slider{transition:transform .38s cubic-bezier(.4,0,.2,1)}
 .bottomnav.anim-none .slider{transition:none}
-.bottomnav.pill-green .slider{background:rgba(46,230,107,.16)}
+.bottomnav.pill-outline .slider{background:transparent;border:1px solid var(--bright);box-shadow:none}
+.bottomnav.pill-none .slider{background:transparent;border:0;box-shadow:none}
+.bottomnav.pill-green .slider{background:rgba(46,230,107,.14);border-color:rgba(46,230,107,.35)}
 .bottomnav.pill-cyan .slider{background:rgba(38,198,218,.16)}
 .bottomnav.pill-pink .slider{background:rgba(233,30,99,.16)}
 .bottomnav button{position:relative;z-index:1;flex:1;background:transparent;border:0;color:var(--dim);
@@ -401,7 +403,7 @@ ${sec('session','Session',
 row('Nav shape','Mobile navigation bar corners: full pill, rounded or square.',
 seg('nav_shape',st.nav_shape||'pill',['pill','rounded','square']))+
 row('Nav pill colour','Colour of the sliding pill behind the active tab.',
-seg('nav_pill',st.nav_pill||'panel',['panel','green','cyan','pink']))+
+seg('nav_pill',st.nav_pill||'panel',['panel','outline','none','green','cyan','pink']))+
 row('Nav animation','How the pill slips from one tab to another.',
 seg('nav_anim',st.nav_anim||'elastic',['elastic','smooth','none']))+
 row('Nav labels','Show tab names under the icons on mobile.',
