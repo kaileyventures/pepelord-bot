@@ -366,6 +366,13 @@ row('Emojis in replies','How often an emoji rides along with a reply.',
 seg('emoji',st.emoji||'sometimes',['none','sometimes','often']))+
 row('Trading focus','Which method he leans on first in trading answers.',
 seg('trading_focus',st.trading_focus||'balanced',['smc','balanced','priceaction']))+
+row('Roast target','Roast the plan only, the person lightly, or both.',seg('roast_target',st.roast_target||'plan',['plan','person','both']))+
+row('Admin mode','AJ and Crowley both get extra respect, no roasting them.',tog('admin_mode',st.admin_mode!==false))+
+row('Catchphrase','End replies with gg / skill issue style lines.',seg('catchphrase',st.catchphrase||'sometimes',['never','sometimes','often']))+
+row('Confidence','Careful hedges, sure sounds direct. Never promises profit.',seg('confidence',st.confidence||'balanced',['careful','balanced','sure']))+
+row('Question style','Direct answer, or ask timeframe/style first on trading questions.',seg('question_style',st.question_style||'direct',['direct','ask']))+
+row('Language mix','English only, or a little desi slang mixed in.',seg('language_mix',st.language_mix||'english',['english','desi']))+
+row('Mood of day','Set his mood: normal, happy, tired or savage.',seg('mood',st.mood||'normal',['normal','happy','tired','savage']))+
 row('Extra instructions','Anything else the bot must always follow, in your words.',
 txt('extra_instructions','extra',st.extra_instructions,300,'e.g. call everyone trader'))+
 row('Banned words','Words the bot must never use, comma separated.',

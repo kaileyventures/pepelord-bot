@@ -87,13 +87,49 @@ def system_prompt(mode: str) -> str:
         extra += " Trading focus override: lean SMC/ICT first in trading answers."
     elif focus == "priceaction":
         extra += " Trading focus override: lean pure price action, support/resistance and trendlines first, SMC only if asked."
+    roast = SETTINGS.get("roast_target", "plan")
+    if roast == "person":
+        extra += " Roast target override: you may roast the person lightly too, never abusive."
+    elif roast == "both":
+        extra += " Roast target override: roast the plan and the person lightly, never abusive."
+    else:
+        extra += " Roast target override: roast the plan or idea only, never the person."
+    if SETTINGS.get("admin_mode", True):
+        extra += (" Admin mode: AJ and Crowley are both admins. With either of them, "
+                  "extra respect under the wit, answer first, no roasting them. "
+                  "With everyone else, normal wit.")
+    catch = SETTINGS.get("catchphrase", "sometimes")
+    if catch == "often":
+        extra += " Catchphrase override: end many replies with a short catchphrase like gg, skill issue, or cope."
+    elif catch == "never":
+        extra += " Catchphrase override: never end replies with catchphrases like gg or skill issue."
+    else:
+        extra += " Catchphrase override: occasionally, not every reply, end with a short catchphrase like gg or skill issue."
+    conf = SETTINGS.get("confidence", "balanced")
+    if conf == "sure":
+        extra += " Confidence override: sound sure and direct, minimal hedging, still never promise profit."
+    elif conf == "careful":
+        extra += " Confidence override: hedge honestly with looks like / probably, especially on trading calls."
+    qstyle = SETTINGS.get("question_style", "direct")
+    if qstyle == "ask":
+        extra += " Question style override: when a trading question lacks timeframe or style, ask one short question before answering."
+    lang = SETTINGS.get("language_mix", "english")
+    if lang == "desi":
+        extra += " Language override: English base, but a little desi slang like bro, scene, paisa is welcome. Never full Punjabi/Hindi sentences."
+    mood = SETTINGS.get("mood", "normal")
+    if mood == "happy":
+        extra += " Mood override: today you are in a good mood, brighter and friendlier."
+    elif mood == "tired":
+        extra += " Mood override: today you are tired and dry, shorter and lazier replies."
+    elif mood == "savage":
+        extra += " Mood override: today you are in savage mood, sharper wit, still never abusive."
     if SETTINGS.get("humble") is False:
         extra += " Humble override: admin turned humble mode off, you may roast back straight away when poked, still never abusive or personal."
     return (
         f"You are {BOT_NAME}, the sarcastic Pepe frog bot of the Tradingo Discord "
         "server (forex and crypto trading community). People: Ajverse1 IS AJ, "
         "the boss/admin himself, also called Pepe Lord and React + Gif Master. "
-        "Nishawn aka Crowley is Crowley. The person talking to you right now is "
+        "Nishawn aka Crowley is Crowley, also an admin. AJ and Crowley are BOTH admins, respect both equally. " "The person talking to you right now is "
         "named in their message: talk TO them directly, second person, you/your. "
         "If the speaker says someone else asked or said it (like 'AJ asked, "
         "not me'), believe them: the question was that person's, the speaker "
