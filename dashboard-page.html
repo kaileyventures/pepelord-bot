@@ -86,6 +86,12 @@ font-weight:550;color:var(--dim)}
 .chips span{background:var(--panel2);border-radius:999px;padding:6px 12px;font-size:13px}
 .chips .chips-label{background:transparent;color:var(--dim);font-size:11px;font-weight:650;
 letter-spacing:.09em;text-transform:uppercase;padding:6px 2px}
+.usage{padding:16px 20px;border-top:1px solid var(--line)}
+.usage .bars{display:flex;align-items:flex-end;gap:6px;height:110px;margin-top:10px}
+.usage .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.usage .bar i{display:block;width:100%;max-width:34px;border-radius:5px 5px 0 0;background:var(--green);min-height:3px}
+.usage .bar small{color:var(--dim);font-size:10.5px}
+.usage .legend{color:var(--dim);font-size:12.5px}
 .quick{display:flex;gap:10px;padding:16px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
 .feeds{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
 padding:16px 20px;border-top:1px solid var(--line)}
@@ -233,6 +239,12 @@ let toastT;function toast(t){$('msg').textContent=t;$('msg').classList.add('show
 clearTimeout(toastT);toastT=setTimeout(()=>$('msg').classList.remove('show'),1900)}
 async function set(key,val){await api('/api/settings',{[key]:val});
 toast('Saved. Applies from the next reply.');load()}
+async function brainTest(){const b=$('braintest'),o=$('brainout');
+b.disabled=true;b.textContent='Testing…';o.textContent='';
+const r=await api('/api/action',{action:'brain_test'});
+b.disabled=false;b.textContent='Test brains';
+o.textContent=Object.entries(r.brains||{}).map(([n,v])=>
+n+': '+(v.ok?'OK '+v.ms+'ms':'down ('+v.note+')')).join(' · ')}
 async function act(a){await api('/api/action',{action:a});toast('Done.');load()}
 function go(t){const hadQuery=!!query;tab=t;query='';
 sessionStorage.setItem('tab',t);
@@ -316,8 +328,11 @@ ${feed('TwelveData',s.twelvedata)}<div class="feed"><small>Mode</small><b class=
 <div class="feed"><small>Replies</small>${s.paused?'<b class="miss">Paused</b>':'<b class="set">Replying</b>'}</div>
 <div class="feed"><small>Learning</small><b class="set">${s.learn_seen||0} msgs · ${s.learned_users||0} people</b></div></div>
 ${(s.hot_topics&&s.hot_topics.length)?'<div class="chips"><span class="chips-label">Hot topics in chat</span>'+s.hot_topics.map(([k,v])=>'<span>'+k.toUpperCase()+' · '+v+' mention'+(v>1?'s':'')+'</span>').join('')+'</div>':''}
+<div class="usage" id="usage"></div>
 <div class="quick"><button class="btn" onclick="set('paused',${!st.paused})">${st.paused?'Resume replies':'Pause replies'}</button>
-<button class="btn" onclick="load()">Refresh status</button></div>`)}
+<button class="btn" onclick="load()">Refresh status</button>
+<button class="btn" id="braintest" onclick="brainTest()">Test brains</button>
+<span id="brainout" class="legend"></span></div>`)}
 ${sec('personality','Personality',
 row('Sarcasm level','Mild teasing, moderate wit, or full savage roast.',
 seg('mode',st.mode,['mild','full','savage']))+
@@ -394,6 +409,12 @@ row('Sign out','End this dashboard session.',
 <div class="empty" id="empty">No control matches that search.</div>
 </main></div>
 <nav class="${navCls}"><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
+const uEl=$('usage');if(uEl){const days=Object.entries(s.usage||{}).slice(-14);
+const max=Math.max(1,...days.map(([,v])=>(v.replies||0)+(v.charts||0)));
+uEl.innerHTML='<span class="legend">Usage, last '+days.length+' day(s) · replies + charts per day</span><div class="bars">'
++(days.length?days.map(([d,v])=>{const t=(v.replies||0)+(v.charts||0);
+return '<div class="bar" title="'+d+': '+(v.replies||0)+' replies, '+(v.charts||0)+' charts"><small>'+t+'</small><i style="height:'+Math.max(3,Math.round(t/max*78))+'px"></i><small>'+d.slice(8)+'</small></div>'}).join('')
+:'<span class="legend">No usage recorded yet. It fills in as people chat.</span>')+'</div>'}
 const sessEl=$('sess');if(sessEl){const now=new Date();
 const ny=new Date(now.toLocaleString('en-US',{timeZone:'America/New_York'}));
 const utc=new Date(now.toLocaleString('en-US',{timeZone:'UTC'}));

@@ -372,6 +372,26 @@ class Brain:
                 log.warning("%s failed: %s", name, exc)
         return fallback_reply(prompt + user)
 
+    async def health(self) -> dict:
+        """Ping every brain with a tiny prompt; report ok + ms each."""
+        import time as _t
+        out = {}
+        for name, fn, key in (("gemini", self._gemini, self.gemini_key),
+                              ("groq", self._groq, self.groq_key),
+                              ("openrouter", self._openrouter, self.openrouter_key)):
+            if not key:
+                out[name] = {"ok": False, "ms": 0, "note": "no key"}
+                continue
+            t0 = _t.time()
+            try:
+                reply = await fn("full", "Say the single word: ok")
+                out[name] = {"ok": bool(reply), "ms": round((_t.time() - t0) * 1000),
+                             "note": "replied" if reply else "empty or quota"}
+            except Exception as exc:
+                out[name] = {"ok": False, "ms": round((_t.time() - t0) * 1000),
+                             "note": type(exc).__name__}
+        return out
+
     async def _gemini(self, mode: str, full: str) -> str:
         if not self.gemini_key:
             return ""
@@ -1192,6 +1212,20 @@ class PepeLordBot(discord.Client):
         except Exception:
             pass
         self.stats = {"replies": 0, "charts": 0, "reactions": 0, "gifs": 0}
+        try:
+            self.usage = json.loads(pathlib.Path("usage.json").read_text())
+        except Exception:
+            self.usage = {}
+
+    def bump(self, kind: str) -> None:
+        self.stats[kind] = self.stats.get(kind, 0) + 1
+        day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
+        self.usage.setdefault(day, {})[kind] = self.usage.get(day, {}).get(kind, 0) + 1
+        self.usage = dict(sorted(self.usage.items())[-30:])
+        try:
+            pathlib.Path("usage.json").write_text(json.dumps(self.usage))
+        except Exception:
+            pass
 
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()
@@ -1301,7 +1335,7 @@ class PepeLordBot(discord.Client):
             emoji = pick_reaction(prompt, avoid=self.recent_reactions[message.channel.id])
             self.recent_reactions[message.channel.id].append(emoji)
             await message.add_reaction(emoji)
-            self.stats["reactions"] += 1
+            self.bump("reactions")
         except discord.HTTPException:
             pass  # no Add Reactions permission here, reply still goes out
         if prompt.lower().strip(" ?!.") in ("news", "calendar", "economic calendar", "events"):
@@ -1331,7 +1365,7 @@ class PepeLordBot(discord.Client):
                 await message.reply(cap,
                     file=discord.File(_io.BytesIO(png), filename="chart.png"),
                     mention_author=False)
-                self.stats["charts"] += 1
+                self.bump("charts")
                 return
             await message.reply("no chart for that symbol bro, try /chart gold 1h.",
                                 mention_author=False)
@@ -1372,9 +1406,9 @@ class PepeLordBot(discord.Client):
             except Exception:
                 pass
             reply = reply + "\n" + gif
-            self.stats["gifs"] += 1
+            self.bump("gifs")
         await message.reply(reply, mention_author=bool(self.settings.get("ping_author", False)))
-        self.stats["replies"] += 1
+        self.bump("replies")
 
 
 bot = PepeLordBot()
@@ -1509,7 +1543,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     await interaction.followup.send(
         f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
         file=discord.File(_io.BytesIO(png), filename="chart.png"))
-    bot.stats["charts"] += 1
+    bot.bump("charts")
 
 
 @bot.tree.command(name="news", description="Today's economic calendar, New York UTC-5")
