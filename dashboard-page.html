@@ -461,7 +461,7 @@ const labels=days.map((d,i)=>{const x=type==='bars'?L+(i+0.5)*(PW/days.length):L
 return '<text x="'+x+'" y="'+(H-12)+'" fill="#98a3b3" font-size="10.5" text-anchor="middle">'+d.label+'</text>'}).join('');
 const totR=days.reduce((a,d)=>a+d.replies,0),totC=days.reduce((a,d)=>a+d.charts,0);
 uEl.innerHTML='<div class="uhead"><span class="legend">Usage, last 14 days · '+totR+' replies · '+totC+' charts</span>'
-+'<span class="useg">'+['bars','line','area'].map(t=>'<button class="'+(type===t?'on':'')+'" onclick="setUsage('+t+')">'+t[0].toUpperCase()+t.slice(1)+'</button>').join('')+'</span></div>'
++'<span class="useg">'+['bars','line','area'].map(t=>'<button class="'+(type===t?'on':'')+'" onclick="setUsage(\''+t+'\')">'+t[0].toUpperCase()+t.slice(1)+'</button>').join('')+'</span></div>'
 +'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Usage chart">'+grid+body+labels+'</svg>'
 +'<div class="ulegend"><span><i style="background:#0fa35c"></i>Replies</span><span><i style="background:#26c6da"></i>Charts</span></div>'}
 const sessEl=$('sess');if(sessEl){const now=new Date();
