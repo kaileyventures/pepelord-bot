@@ -260,7 +260,7 @@ transition:color .25s}
 #msg{bottom:calc(104px + env(safe-area-inset-bottom))}
 }
 @media(max-width:1100px){.stats{grid-template-columns:repeat(2,1fr)}main{padding:24px 22px 64px}}
-@media(max-width:860px){main{padding:16px 16px calc(140px + env(safe-area-inset-bottom))}}
+@media(max-width:860px){main{padding:16px 16px calc(176px + env(safe-area-inset-bottom))}}
 @media(max-width:520px){.stats{gap:10px;padding:12px}.stat{padding:14px}.stat b{font-size:20px}
 .hero h1{font-size:23px}.feeds{grid-template-columns:1fr 1fr}}
 @media(min-width:861px){.hero .top{display:none}}
@@ -342,7 +342,7 @@ function dangerConfirm(action,title,msg){
  $('dangerGo').onclick=async()=>{
   const r=await api('/api/action',{action,password:$('dangerPw').value});
   if(r.ok){d.remove();toast('Done.');load()}
-  else{$('dangerErr').textContent='Wrong password. Nothing was deleted.';$('dangerPw').select()}};
+  else{$('dangerErr').textContent=r.error||'Wrong password. Nothing was deleted.';$('dangerPw').select()}};
  $('dangerPw').onkeydown=e=>{if(e.key==='Enter')$('dangerGo').click()}}
 function go(t){const hadQuery=!!query;tab=t;query='';
 sessionStorage.setItem('tab',t);
@@ -567,6 +567,8 @@ tog('chart_wide',!!st.chart_wide))+
 row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
+row('Host','Where the bot runs. Switch stops this host and starts the other. Needs host API tokens in variables.',
+`<span class="inline"><b>${s.host||'SillyDev'}</b><button class="btn" onclick=dangerConfirm("switch_host","Switch host","The bot will stop here and start on the other host. Only one host runs at a time.")>Switch host</button></span>`)+
 row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
 row('Glass frost','Frosted glass effect on the glass nav bar.',tog('nav_frost',!!st.nav_frost))+
 row('Frost amount','0 is clear, 100 is full frost.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.nav_frost_level||50}" oninput="this.nextElementSibling.textContent=this.value" onchange="set('nav_frost_level',+this.value)"><b>${+st.nav_frost_level||50}</b></span>`)+
