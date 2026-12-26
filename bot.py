@@ -1125,6 +1125,24 @@ def format_calendar(events, now=None):
         "\nRed is high impact. Size down around it, trust me bro."
 
 
+
+def market_status() -> str:
+    """Forex/metals/indices close Fri 5pm NY to Sun 5pm NY. Crypto 24/7."""
+    import datetime as _dt
+    ny = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=-5)))
+    wd, mins = ny.weekday(), ny.hour * 60 + ny.minute  # Mon=0 .. Sun=6
+    forex_open = not (wd == 5 or (wd == 6 and mins < 17 * 60)
+                      or (wd == 4 and mins >= 17 * 60))
+    when = ny.strftime("%a %d %b %H:%M") + " New York"
+    if forex_open:
+        return (f"[market clock: {when}. Forex, gold and indices are OPEN. "
+                f"Crypto trades 24/7.] ")
+    return (f"[market clock: {when}. Forex, gold and indices are CLOSED "
+            f"for the weekend, they reopen Sunday 5pm New York. Only "
+            f"crypto trades 24/7. If asked about forex/gold/indices now, "
+            f"say market is closed, last price is Friday close, no live "
+            f"move happening. Never talk like forex is moving right now.] ")
+
 class PepeLordBot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
@@ -1216,7 +1234,7 @@ class PepeLordBot(discord.Client):
         key = (channel_id, user_id)
         history = list(self.memory[key])[-self.settings["memory_size"]:] if self.settings["memory_size"] else []
         SETTINGS["_learned"] = learned_context(user_id, user_name)
-        reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, prompt)
+        reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, market_status() + prompt)
         self.memory[key].append((user_name, prompt[:500]))
         self.memory[key].append((BOT_NAME, reply[:500]))
         return reply
