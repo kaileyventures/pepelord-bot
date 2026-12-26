@@ -202,7 +202,11 @@ def pick_gif(text, avoid=()):
         pool = GIF_POOLS["profit"]
     else:
         pool = GIF_POOLS["funny"]
-    choices = [g for g in pool if g not in avoid] or pool
+    # Never repeat until the whole pool has cycled: avoid the recent ones,
+    # but a pool smaller than the avoid list must still exclude at least
+    # the last few, or it repeats back to back (owner caught it).
+    recent = list(avoid)[-(len(pool) - 1):] if len(pool) > 1 else []
+    choices = [g for g in pool if g not in recent] or pool
     return random.choice(choices)
 
 
@@ -260,7 +264,8 @@ class RateLimiter:
 
 
 # --- Self-learning: watches server chat, learns people + server vibe ---
-import json as _json
+import json
+import pathlib
 import re as _re
 LEARN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "learn.json")
 TOPIC_WORDS = ("gold xauusd btc eth nas100 us30 spx eurusd gbpusd oil silver "
@@ -271,7 +276,7 @@ SLANG_WORDS = ("lol lmao bro dude nah gg rekt cooked cope salty moon lambo "
 def _load_learn():
     try:
         with open(LEARN_FILE, encoding="utf-8") as fh:
-            return _json.load(fh)
+            return json.load(fh)
     except Exception:
         return {"users": {}, "server": {"topics": {}, "slang": {}}, "seen": 0}
 LEARN = _load_learn()
@@ -296,7 +301,7 @@ def learn_observe(user_id, user_name, text):
         _learn_dirty[0] = 0
         try:
             with open(LEARN_FILE, "w", encoding="utf-8") as fh:
-                _json.dump(LEARN, fh)
+                json.dump(LEARN, fh)
         except Exception:
             pass
 def learned_context(user_id, user_name):
@@ -1165,6 +1170,12 @@ class PepeLordBot(discord.Client):
             lambda: collections.deque(maxlen=3))
         self.recent_gifs: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=20))
+        try:  # GIF memory must survive restarts or repeats come back
+            for cid, gifs in json.loads(
+                    pathlib.Path("gif_history.json").read_text()).items():
+                self.recent_gifs[int(cid)].extend(gifs[-20:])
+        except Exception:
+            pass
         self.stats = {"replies": 0, "charts": 0, "reactions": 0, "gifs": 0}
 
     async def setup_hook(self):
@@ -1220,7 +1231,7 @@ class PepeLordBot(discord.Client):
         LEARN.clear(); LEARN.update({"users": {}, "server": {"topics": {}, "slang": {}}, "seen": 0})
         try:
             with open(LEARN_FILE, "w", encoding="utf-8") as fh:
-                _json.dump(LEARN, fh)
+                json.dump(LEARN, fh)
         except Exception:
             pass
 
@@ -1338,6 +1349,11 @@ class PepeLordBot(discord.Client):
             gif = pick_gif(prompt + " " + reply,
                            avoid=self.recent_gifs[message.channel.id])
             self.recent_gifs[message.channel.id].append(gif)
+            try:
+                pathlib.Path("gif_history.json").write_text(json.dumps(
+                    {str(k): list(v) for k, v in self.recent_gifs.items()}))
+            except Exception:
+                pass
             reply = reply + "\n" + gif
             self.stats["gifs"] += 1
         await message.reply(reply, mention_author=False)
