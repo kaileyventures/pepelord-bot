@@ -216,6 +216,20 @@ transition:color .25s}
 .bottomnav button.on svg{color:var(--bright);transform:translateY(-1px) scale(1.12)}
 .bottomnav.labels-off button span{display:none}
 .bottomnav.labels-off button{padding:11px 2px}
+.bottomnav .bead,.bottomnav .skin{display:none}
+.bottomnav.style-glass .slider{background:#232c47}
+.bottomnav.style-glass.min button span{display:none}
+.bottomnav.style-glass.min button{padding:12px 2px}
+.bottomnav.style-liquid{background:transparent;border:0;box-shadow:none;backdrop-filter:none;padding:0 20px;height:76px;border-radius:0}
+.bottomnav.style-liquid .slider{display:none}
+.bottomnav.style-liquid .skin{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+.bottomnav.style-liquid .bead{display:block;position:absolute;top:0;left:0;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:linear-gradient(168deg,#7dffab,#2ee66b 62%);box-shadow:0 0 0 1px rgba(46,230,107,.5),0 0 26px 2px rgba(46,230,107,.32),0 10px 18px -7px rgba(0,0,0,.68),inset 0 0 0 1px rgba(255,255,255,.42);pointer-events:none;z-index:1}
+.bottomnav.style-liquid button{padding:0;height:76px;justify-content:center}
+.bottomnav.style-liquid button svg{transition:transform .45s cubic-bezier(.34,1.4,.5,1),color .3s}
+.bottomnav.style-liquid button.on svg{color:#0d1a10;transform:translateY(-38px) scale(1.05)}
+.bottomnav.style-liquid button span{position:absolute;bottom:9px;left:0;right:0;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--bright);opacity:0;transition:opacity .3s;text-align:center}
+.bottomnav.style-liquid button.on span{opacity:1}
+.bottomnav.style-liquid button.on{color:var(--dim)}
 #msg{bottom:calc(104px + env(safe-area-inset-bottom))}
 }
 @media(max-width:1100px){.stats{grid-template-columns:repeat(2,1fr)}main{padding:24px 22px 64px}}
@@ -277,6 +291,9 @@ if(nav&&!hadQuery){
 const i=TABS.findIndex(x=>x[0]===t);
 const sl=nav.querySelector('.slider');
 if(sl)sl.style.transform='translateX('+(i*100)+'%)';
+if(nav.classList.contains('style-liquid')){liquidPaint(nav);
+if(liq.slots){liq.target=liq.slots[i];liquidRun(nav)}}
+nav.classList.remove('min');
 document.querySelectorAll('nav button').forEach((b,j)=>
 b.classList.toggle('on',TABS[j%5][0]===t));
 document.querySelectorAll('section').forEach((s,j)=>
@@ -289,6 +306,63 @@ const brand=`<div class="brand"><img src="/avatar.jpg" alt="PepeLord">
 <div><div class="word">Tradingo <span class="x">×</span>
 <span class="pl">PepeLord</span></div>
 <div class="tag">Admin dashboard</div></div></div>`;
+
+let liq={x:0,v:0,target:0,raf:0,last:0};
+function liquidPaint(nav){
+ const r=nav.getBoundingClientRect(),W=Math.round(r.width),H=Math.round(r.height);
+ if(W<40)return;
+ const btns=[...nav.querySelectorAll('button')];
+ const slots=btns.map(b=>{const bb=b.getBoundingClientRect();return bb.left-r.left+bb.width/2});
+ const skin=nav.querySelector('.skin');skin.setAttribute('viewBox','0 0 '+W+' '+H);
+ const q=Math.max(-1,Math.min(1,liq.v/1100)),mag=Math.abs(q),S=12;
+ const sL=Math.max(S*.55,Math.min(S*2.1,S*(1+.06*mag+.4*q)));
+ const sR=Math.max(S*.55,Math.min(S*2.1,S*(1+.06*mag-.4*q)));
+ const R=18,rb=33,bx=liq.x;
+ const reach=s=>Math.sqrt(Math.max((s+rb)**2-s*s,1));
+ const wing=(s,side)=>{const L=s+rb,sx=bx+side*reach(s);
+  return{sx,tx:sx+((bx-sx)/L)*s,ty:s+((0-s)/L)*s}};
+ const A=wing(sL,-1),B=wing(sR,1),n=v=>v.toFixed(2);
+ const cl=v=>Math.max(R,Math.min(W-R,v));
+ let sweep=((Math.atan2(A.ty,A.tx-bx)-Math.atan2(B.ty,B.tx-bx))*180)/Math.PI;
+ while(sweep<0)sweep+=360;
+ nav.querySelector('.skinfill').setAttribute('d',
+  'M0 '+R+'A'+R+' '+R+' 0 0 1 '+R+' 0L'+n(cl(A.sx))+' 0'+
+  'A'+n(sL)+' '+n(sL)+' 0 0 1 '+n(A.tx)+' '+n(A.ty)+
+  'A'+rb+' '+rb+' 0 '+(sweep>180?1:0)+' 0 '+n(B.tx)+' '+n(B.ty)+
+  'A'+n(sR)+' '+n(sR)+' 0 0 1 '+n(cl(B.sx))+' 0L'+(W-R)+' 0'+
+  'A'+R+' '+R+' 0 0 1 '+W+' '+R+'L'+W+' '+(H-R)+'A'+R+' '+R+' 0 0 1 '+(W-R)+' '+H+
+  'L'+R+' '+H+'A'+R+' '+R+' 0 0 1 0 '+(H-R)+'Z');
+ const sx=1+.07*mag;
+ nav.querySelector('.bead').style.transform=
+  'translate3d('+bx+'px,0,0) scale('+sx+','+(1/sx)+')';
+ liq.slots=slots}
+function liquidRun(nav){
+ if(liq.raf)return;liq.last=performance.now();
+ const loop=now=>{liq.raf=0;
+  const dt=Math.min((now-liq.last)/1000,1/30);liq.last=now;
+  let step=dt;while(step>0){const hh=Math.min(step,1/240);
+   liq.v+=(-142*(liq.x-liq.target)-19.3*liq.v)*hh;liq.x+=liq.v*hh;step-=hh}
+  liquidPaint(nav);
+  if(Math.abs(liq.x-liq.target)>.05||Math.abs(liq.v)>.6)
+   liq.raf=requestAnimationFrame(loop);
+  else{liq.x=liq.target;liq.v=0;liquidPaint(nav)}};
+ liq.raf=requestAnimationFrame(loop)}
+function liquidInit(){
+ const nav=document.querySelector('.bottomnav.style-liquid');
+ if(!nav)return;
+ const i=Math.max(0,TABS.findIndex(x=>x[0]===tab));
+ liquidPaint(nav);
+ if(liq.slots){liq.x=liq.target=liq.slots[i];liq.v=0;liquidPaint(nav)}}
+let lastScroll=0;
+addEventListener('scroll',()=>{
+ const nav=document.querySelector('.bottomnav.style-glass');
+ if(!nav)return;
+ const y=scrollY,d=y-lastScroll;
+ if(y<=8)nav.classList.remove('min');
+ else if(d>6)nav.classList.add('min');
+ else if(d<-6)nav.classList.remove('min');
+ if(Math.abs(d)>6||y<=8)lastScroll=y},{passive:true});
+
 async function load(keepFocus){const s=await api('/api/status');
 if(s.login){$('app').innerHTML=`<div class="loginwrap"><div class="login">
 ${brand}<div class="candles"><i style="height:12px;background:#26c6da"></i><i style="height:18px;background:#26c6da"></i><i style="height:10px;background:#e91e63"></i><i style="height:22px;background:#26c6da"></i><i style="height:15px;background:#e91e63"></i><i style="height:26px;background:#26c6da"></i><i style="height:19px;background:#26c6da"></i><i style="height:13px;background:#e91e63"></i><i style="height:28px;background:#26c6da"></i></div>
@@ -313,7 +387,7 @@ const st=s.settings;
 const feed=(n,ok)=>`<div class="feed"><small>${n}</small><b class="${ok?'set':'miss'}">${ok?'Connected':'Missing'}</b></div>`;
 const navBtns=TABS.map(([k,l])=>
 `<button class="${tab===k&&!query?'on':''}" onclick="go('${k}')">${ICONS[k]}<span>${l}</span></button>`).join('');
-const navCls='bottomnav shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
+const navCls='bottomnav style-'+(st.nav_style||'classic')+' shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
 +' pill-'+((st.nav_pill==='outline'?'none':st.nav_pill)||'none')+' bar-'+(st.nav_bar||'dark')+' icon-'+(st.nav_icon||'green')+(st.nav_labels===false?' labels-off':'');
 const navIdx=Math.max(0,TABS.findIndex(x=>x[0]===tab));
 const sec=(k,title,body)=>`<section class="${query||tab===k?'on':''}">
@@ -431,6 +505,7 @@ tog('chart_wide',!!st.chart_wide))+
 row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
+row('Nav style','Mobile navigation: classic pill, glass dock that shrinks on scroll, or liquid bead.',seg('nav_style',st.nav_style||'classic',['classic','glass','liquid']))+
 row('Nav shape','Mobile navigation bar corners: full pill, rounded or square.',
 seg('nav_shape',st.nav_shape||'pill',['pill','rounded','square']))+
 row('Nav pill colour','Colour of the sliding pill behind the active tab.',
@@ -451,7 +526,8 @@ row('Sign out','End this dashboard session.',
 '<button class="btn" onclick=act("logout")>Sign out</button>'))}
 <div class="empty" id="empty">No control matches that search.</div>
 </main></div>
-<nav class="${navCls}"><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
+<nav class="${navCls}"><svg class="skin" preserveAspectRatio="none"><path class="skinfill" fill="#1a2033" stroke="rgba(255,255,255,.35)"/></svg><i class="bead"></i><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
+liquidInit();
 const uEl=$('usage');if(uEl){
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const days=[];const today=new Date();
