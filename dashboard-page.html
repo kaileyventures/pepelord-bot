@@ -277,15 +277,17 @@ return `<div class="row${show?'':' hide'}"><div>
 <div class="lbl">${lbl}</div><div class="hint">${hint}</div></div>${ctl}</div>`}
 let toastT;function toast(t){$('msg').textContent=t;$('msg').classList.add('show');
 clearTimeout(toastT);toastT=setTimeout(()=>$('msg').classList.remove('show'),1900)}
-let pendingSet=null,pendingT=null;
 async function set(key,val){
-if(window.innerWidth<760){
- const id=key+'='+val;
- if(pendingSet!==id){pendingSet=id;toast('Tap again to confirm this change');
-  clearTimeout(pendingT);pendingT=setTimeout(()=>pendingSet=null,3000);return}
- pendingSet=null}
+const prev=window._st?window._st[key]:undefined;
 await api('/api/settings',{[key]:val});
-toast('Saved. Applies from the next reply.');load()}
+if(prev!==undefined&&prev!==val){
+ const m=$('msg');m.innerHTML='Saved. <button id="undoBtn" style="background:none;border:0;color:#2ee66b;font:inherit;font-weight:800;cursor:pointer;padding:0 2px">Undo</button>';
+ m.classList.add('show');clearTimeout(toastT);
+ toastT=setTimeout(()=>m.classList.remove('show'),4000);
+ $('undoBtn').onclick=async()=>{await api('/api/settings',{[key]:prev});
+  toast('Undone.');load()}}
+else toast('Saved. Applies from the next reply.');
+load()}
 function setUsage(t){try{localStorage.setItem('usageType',t)}catch(e){}load()}
 async function announce(){const v=$('announce').value.trim();if(!v)return;const r=await api('/api/action',{action:'announce',text:v});alert(r.ok?'Sent to #general-chat':'Could not send');if(r.ok)$('announce').value=''}
 async function testReply(){const v=$('testq').value.trim();if(!v)return;$('testout').textContent='Thinking…';const r=await api('/api/action',{action:'test_reply',text:v});$('testout').textContent=r.reply||'No reply'}
@@ -397,7 +399,7 @@ eye.addEventListener('pointerdown',e=>{e.preventDefault();show(true)});
 pw.addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 pw.addEventListener('input',()=>$('err').classList.remove('show'));
 pw.focus();return}
-const st=s.settings;
+const st=s.settings;window._st=st;
 const feed=(n,ok)=>`<div class="feed"><small>${n}</small><b class="${ok?'set':'miss'}">${ok?'Connected':'Missing'}</b></div>`;
 const navBtns=TABS.map(([k,l])=>
 `<button class="${tab===k&&!query?'on':''}" onclick="go('${k}')">${ICONS[k]}<span>${l}</span></button>`).join('');
