@@ -198,6 +198,7 @@ transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.anim-smooth .slider{transition:transform .38s cubic-bezier(.4,0,.2,1)}
 .bottomnav.anim-none .slider{transition:none}
 .bottomnav.pill-none .slider{background:transparent;border:0;box-shadow:none}
+.bottomnav.pill-none .slider::after{content:"";position:absolute;left:50%;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--bright);transform:translateX(-50%)}
 .bottomnav.pill-green .slider{background:rgba(46,230,107,.14);border-color:rgba(46,230,107,.35)}
 .bottomnav.pill-cyan .slider{background:rgba(38,198,218,.16)}
 .bottomnav.pill-pink .slider{background:rgba(233,30,99,.16)}
