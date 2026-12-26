@@ -278,9 +278,11 @@ transition:color .25s}
 .segwrap span i{width:8px;height:8px;border-radius:50%;background:#3a4358}
 .segwrap span.on{background:var(--panel2);color:var(--ink)}
 .segwrap span.on i{background:var(--bright)}
-.switchbtn{border:0;border-radius:999px;padding:11px 20px;font-weight:700;color:#06281a;background:var(--bright);transition:transform .15s,opacity .15s}
+.switchbtn{position:relative;overflow:hidden;border:0;border-radius:999px;padding:11px 20px;font-weight:700;color:#06281a;background:var(--bright);transition:transform .15s,opacity .15s}
 .switchbtn:hover{transform:translateY(-1px)}
-.switchbtn:disabled{opacity:.6;transform:none}
+.switchbtn:disabled{opacity:1;transform:none}
+.switchbtn i{position:absolute;inset:0;width:0;background:rgba(255,255,255,.45);transition:width .6s}
+.switchbtn b{position:relative}
 .swov{position:fixed;inset:0;background:rgba(5,8,15,.82);display:flex;align-items:center;justify-content:center;z-index:99}
 .swcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 30px;width:min(420px,90vw);text-align:center}
 .swcard h3{margin:0 0 6px}.swcard p{color:var(--dim);margin:0 0 18px;font-size:14px}
@@ -336,7 +338,7 @@ b.disabled=false;b.textContent='Test brains';
 o.textContent=Object.entries(r.brains||{}).map(([n,v])=>
 n+': '+(v.ok?'OK '+v.ms+'ms':'down ('+v.note+')')).join(' · ')}
 async function act(a){await api('/api/action',{action:a});toast('Done.');load()}
-async function switchHost(btn){btn.disabled=true;btn.textContent='Switching…';const ov=document.createElement('div');ov.className='swov';ov.innerHTML='<div class="swcard"><h3>Switching host</h3><p id="swmsg">Starting the other host…</p><div class="swbar"><i id="swfill"></i></div></div>';document.body.appendChild(ov);const fill=ov.querySelector('#swfill'),msg=ov.querySelector('#swmsg');let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){ov.remove();btn.disabled=false;btn.textContent='⇄ Switch';alert(r.error||'Switch failed');return}msg.textContent='Other host is starting, this one will stop…';const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+4);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status')).json();if(s&&s.host&&Date.now()-t0>20000){clearInterval(iv);fill.style.width='100%';msg.textContent='Now running on '+s.host;setTimeout(()=>location.reload(),700)}}catch(e){}if(Date.now()-t0>120000){clearInterval(iv);msg.textContent='Taking longer than usual, refreshing…';setTimeout(()=>location.reload(),800)}},2500)}
+async function switchHost(btn){btn.disabled=true;const label=btn.querySelector('b'),fill=btn.querySelector('i');label.textContent='Switching…';let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){fill.style.width='0';btn.disabled=false;label.textContent='⇄ Switch';alert(r.error||'Switch failed');return}const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+4);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status')).json();if(s&&s.host&&Date.now()-t0>20000){clearInterval(iv);fill.style.width='100%';label.textContent='On '+s.host;setTimeout(()=>location.reload(),700)}}catch(e){}if(Date.now()-t0>120000){clearInterval(iv);fill.style.width='100%';setTimeout(()=>location.reload(),800)}},2500)}
 function dangerConfirm(action,title,msg){
  const old=$('dangerModal');if(old)old.remove();
  const d=document.createElement('div');d.id='dangerModal';
@@ -583,7 +585,7 @@ row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
 row('Host','One click moves the bot to the other host.',
-`<span class="hostseg"><span class="segwrap"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span><button class="switchbtn" onclick="switchHost(this)">⇄ Switch</button></span>`)+
+`<span class="hostseg"><span class="segwrap"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span><button class="switchbtn" onclick="switchHost(this)"><i></i><b>⇄ Switch</b></button></span>`)+
 row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
 row('Glass frost','Frosted glass effect on the glass nav bar.',tog('nav_frost',!!st.nav_frost))+
 row('Frost amount','0 is clear, 100 is full frost.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.nav_frost_level||50}" oninput="this.nextElementSibling.textContent=this.value" onchange="set('nav_frost_level',+this.value)"><b>${+st.nav_frost_level||50}</b></span>`)+
