@@ -14,7 +14,7 @@
 @font-face{font-family:Inter;src:url(/font.ttf) format("truetype");font-weight:100 900;font-display:swap}
 :root{--bg:#111521;--panel:#171d2e;--panel2:#1e263d;--line:#252e47;
 --ink:#edf1f5;--dim:#98a3b3;--green:#0fa35c;--bright:#2ee66b;--cyan:#26c6da;--pink:#e91e63;--r:16px}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;outline:none!important}
 body{margin:0;color:var(--ink);
 background:var(--bg);
 font:15px/1.5 Inter,system-ui,sans-serif;overscroll-behavior-y:none}
@@ -184,7 +184,7 @@ box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .bottomnav.shape-rounded{border-radius:22px}
 .bottomnav.shape-square{border-radius:10px}
 .bottomnav .slider{position:absolute;top:6px;bottom:6px;left:6px;
-width:calc((100% - 12px)/5);border-radius:999px;background:#1e263d;border:1px solid #2c3752;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+width:calc((100% - 12px)/5);border-radius:999px;background:#232b3f;border:0;box-shadow:none;outline:none;
 transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.shape-rounded .slider{border-radius:16px}
 .bottomnav.shape-square .slider{border-radius:7px}
