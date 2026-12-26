@@ -240,19 +240,15 @@ transition:color .25s}
 .hero h1{font-size:23px}.feeds{grid-template-columns:1fr 1fr}}
 @media(min-width:861px){.hero .top{display:none}}
 .loader{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
-.loader .candles{display:flex;align-items:flex-end;gap:7px;height:54px}
-.loader .candles i{width:11px;border-radius:4px;animation:candle 1s ease-in-out infinite}
-.loader .candles i:nth-child(1){height:22px;background:#26c6da}
-.loader .candles i:nth-child(2){height:38px;background:#2ee66b;animation-delay:.12s}
-.loader .candles i:nth-child(3){height:28px;background:#e91e63;animation-delay:.24s}
-.loader .candles i:nth-child(4){height:46px;background:#26c6da;animation-delay:.36s}
-.loader .candles i:nth-child(5){height:32px;background:#2ee66b;animation-delay:.48s}
-@keyframes candle{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
+.loader .eyes{display:flex;gap:20px}
+.loader .eyes i{width:40px;height:40px;border-radius:50%;background:#2ee66b;position:relative;animation:blink 2.2s infinite;box-shadow:0 0 24px rgba(46,230,107,.35)}
+.loader .eyes i::after{content:"";position:absolute;left:50%;top:50%;width:15px;height:15px;border-radius:50%;background:#0d1a10;transform:translate(-50%,-50%)}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.12)}}
 .loader .lt{font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);animation:lpulse 1.4s ease-in-out infinite}
 .loader .lt b{color:var(--bright)}
 @keyframes lpulse{0%,100%{opacity:.45}50%{opacity:1}}
 </style></head><body>
-<div id="app"><div class="loader"><div class="candles"><i></i><i></i><i></i><i></i><i></i></div><div class="lt">Pepe<b>Lord</b> loading</div></div></div><div id="msg"></div>
+<div id="app"><div class="loader"><div class="eyes"><i></i><i></i></div><div class="lt">Pepe<b>Lord</b> loading</div></div></div><div id="msg"></div>
 <script>
 const $=id=>document.getElementById(id);
 const ICONS={
