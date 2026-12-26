@@ -1401,6 +1401,15 @@ class PepeLordBot(discord.Client):
         if prompt.lower().strip(" ?!.") in ("help", "commands", "menu"):
             await message.reply(embed=help_embed(), mention_author=False)
             return
+        if prompt.lower().strip(" ?!.") in ("heatmap", "heat map"):
+            try:
+                png = await make_heatmap()
+                await message.reply("heatmap, green up red down. deeper = bigger move.",
+                    file=discord.File(_io.BytesIO(png), filename="heatmap.png"),
+                    mention_author=False)
+            except Exception:
+                await message.reply("heatmap feed is down rn bro, try again in a bit.", mention_author=False)
+            return
         if prompt.lower().strip(" ?!.") in ("news", "calendar", "economic calendar", "events"):
             try:
                 events = await fetch_calendar(self.session)
@@ -1479,12 +1488,66 @@ class PepeLordBot(discord.Client):
         self.bump("replies")
 
 
+_HEAT_PAIRS = ["EURUSD","GBPUSD","USDJPY","USDCHF","AUDUSD","USDCAD",
+               "NZDUSD","EURGBP","EURJPY","GBPJPY","XAUUSD","BTCUSD"]
+
+async def make_heatmap():
+    import asyncio as _a
+    async def one(sym):
+        try:
+            disp, src, code = resolve_symbol(sym)
+            candles = await fetch_candles(src, code, "1d", 5)
+            if len(candles) < 2:
+                return sym, None, None
+            last, prev = candles[-1][4], candles[-2][4]
+            return sym, last, (last - prev) / prev * 100
+        except Exception:
+            return sym, None, None
+    rows = await _a.gather(*[one(s) for s in _HEAT_PAIRS])
+    from PIL import Image, ImageDraw, ImageFont
+    W, H = 1920, 1080
+    img = Image.new("RGB", (W, H), (17, 21, 33))
+    d = ImageDraw.Draw(img)
+    def font(size, bold=False):
+        try:
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
+            try: f.set_variation_by_axes([14, 750 if bold else 500])
+            except Exception: pass
+            return f
+        except Exception:
+            return ImageFont.load_default()
+    d.text((40, 30), "Forex heatmap", font=font(34, True), fill=(240,248,243))
+    d.text((40, 92), "today % change - Yahoo Finance - Tradingo x Pepe Lord",
+           font=font(17), fill=(150,165,185))
+    cols, rows_n, gap, top = 4, 3, 18, 150
+    tw = (W - 80 - gap * (cols - 1)) // cols
+    th = (H - top - 40 - gap * (rows_n - 1)) // rows_n
+    for i, (sym, last, pct) in enumerate(rows):
+        x = 40 + (i % cols) * (tw + gap); y = top + (i // cols) * (th + gap)
+        if pct is None:
+            fill = (35, 42, 60)
+        elif pct >= 0:
+            k = min(abs(pct) / 1.5, 1); fill = (int(20+30*k), int(90+110*k), int(60+40*k))
+        else:
+            k = min(abs(pct) / 1.5, 1); fill = (int(110+110*k), int(35+10*k), int(55+20*k))
+        d.rounded_rectangle([x, y, x + tw, y + th], 22, fill=fill)
+        d.text((x + 26, y + 22), sym, font=font(24, True), fill=(255,255,255))
+        d.text((x + 26, y + th // 2 - 10),
+               "no data" if pct is None else f"{pct:+.2f}%",
+               font=font(38, True), fill=(255,255,255))
+        if last is not None:
+            d.text((x + 26, y + th - 52), f"{last:,.5g}", font=font(18),
+                   fill=(230,238,245))
+    buf = _io.BytesIO(); img.save(buf, "PNG"); return buf.getvalue()
+
+
 def help_embed():
     e = discord.Embed(title="Pepe Lord help",
         description="Tag me or DM me and just talk. Commands below if u want the fancy way.",
         color=0x2EE66B)
     e.add_field(name="/chart symbol timeframe", inline=False,
         value="Live Full HD chart. Examples: `/chart gold 1h`, `/chart BTC 15m`, `/chart NAS100 4h`\nTag me instead: `@Pepe Lord chart gold 1h nv w` (nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid)")
+    e.add_field(name="/heatmap", inline=False, value="Forex heatmap, today % change per pair. Or tag me with `heatmap`.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
     e.add_field(name="/ask question", inline=False, value="Ask anything, get a witty answer. Tagging me works the same.")
@@ -1504,6 +1567,17 @@ bot = PepeLordBot()
 @bot.tree.command(name="help", description="All commands and how to use them")
 async def help_cmd(interaction: discord.Interaction):
     await interaction.response.send_message(embed=help_embed())
+
+
+@bot.tree.command(name="heatmap", description="Forex heatmap, today % change")
+async def heatmap_cmd(interaction: discord.Interaction):
+    await interaction.response.defer()
+    try:
+        png = await make_heatmap()
+        await interaction.followup.send("heatmap, green up red down. deeper = bigger move.",
+            file=discord.File(_io.BytesIO(png), filename="heatmap.png"))
+    except Exception:
+        await interaction.followup.send("heatmap feed is down rn bro, try again in a bit.")
 
 
 @bot.tree.command(name="ask", description="Ask PepeLord something, get a sarcastic answer")
