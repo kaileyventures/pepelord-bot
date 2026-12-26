@@ -84,6 +84,8 @@ font-weight:550;color:var(--dim)}
 .sess span.open::before{background:var(--bright);box-shadow:0 0 0 3px rgba(46,230,107,.18)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;padding:16px 20px;border-top:1px solid var(--line)}
 .chips span{background:var(--panel2);border-radius:999px;padding:6px 12px;font-size:13px}
+.chips .chips-label{background:transparent;color:var(--dim);font-size:11px;font-weight:650;
+letter-spacing:.09em;text-transform:uppercase;padding:6px 2px}
 .quick{display:flex;gap:10px;padding:16px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
 .feeds{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
 padding:16px 20px;border-top:1px solid var(--line)}
@@ -291,6 +293,7 @@ $('app').innerHTML=`<div class="layout">
 <aside class="side">${brand}<nav>${navBtns}</nav>
 <div class="foot"><span class="pill"><span class="dot${s.online?'':' off'}"></span>
 ${s.online?'Bot online':'Bot offline'}</span><br><br>Up ${s.uptime} · ${s.latency} ms
+<div class="credit">Developed by <a href="https://yallahhabibi.is-a.dev/" target="_blank" rel="noopener">Yallah Habibi</a></div>
 </div></aside>
 <main><div class="hero"><div class="top">${brand}</div>
 <div><h1>Bot controls</h1>
@@ -309,10 +312,10 @@ ${sec('status','Status',`<div class="stats">
 <div class="stat"><b>${(s.stats||{}).gifs||0}</b><span>GIFs dropped</span></div></div>
 <div class="sess" id="sess"></div>
 <div class="feeds">${feed('Gemini',s.gemini)}${feed('Groq backup',s.groq)}${feed('OpenRouter backup',s.openrouter)}
-${feed('TwelveData',s.twelvedata)}${feed('OANDA backup',s.oanda)}<div class="feed"><small>Mode</small><b class="set">${s.mode||st.mode}</b></div>
+${feed('TwelveData',s.twelvedata)}<div class="feed"><small>Mode</small><b class="set">${s.mode||st.mode}</b></div>
 <div class="feed"><small>Replies</small>${s.paused?'<b class="miss">Paused</b>':'<b class="set">Replying</b>'}</div>
 <div class="feed"><small>Learning</small><b class="set">${s.learn_seen||0} msgs · ${s.learned_users||0} people</b></div></div>
-${(s.hot_topics&&s.hot_topics.length)?'<div class="chips">'+s.hot_topics.map(([k,v])=>'<span>'+k+' · '+v+'</span>').join('')+'</div>':''}
+${(s.hot_topics&&s.hot_topics.length)?'<div class="chips"><span class="chips-label">Hot topics in chat</span>'+s.hot_topics.map(([k,v])=>'<span>'+k.toUpperCase()+' · '+v+' mention'+(v>1?'s':'')+'</span>').join('')+'</div>':''}
 <div class="quick"><button class="btn" onclick="set('paused',${!st.paused})">${st.paused?'Resume replies':'Pause replies'}</button>
 <button class="btn" onclick="load()">Refresh status</button></div>`)}
 ${sec('personality','Personality',
@@ -373,7 +376,6 @@ row('Clear learning','Forget everything learned from watching chat.',
 row('Sign out','End this dashboard session.',
 '<button class="btn" onclick=act("logout")>Sign out</button>'))}
 <div class="empty" id="empty">No control matches that search.</div>
-<div class="credit">Developed by <a href="https://yallahhabibi.is-a.dev/" target="_blank" rel="noopener">Yallah Habibi</a></div>
 </main></div>
 <nav class="${navCls}"><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
 const sessEl=$('sess');if(sessEl){const now=new Date();
