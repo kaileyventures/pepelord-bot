@@ -223,6 +223,11 @@ transition:color .25s}
 .bottomnav.style-glass button span{max-height:16px;overflow:hidden;transition:opacity .3s,max-height .45s cubic-bezier(.34,1.3,.5,1)}
 .bottomnav.style-glass.min button span{opacity:0;max-height:0}
 .bottomnav.style-glass.min button{padding:13px 2px}
+.bottomnav.style-bubble{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.bottomnav.style-bubble .slider{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(6px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.25);transition:transform .6s cubic-bezier(.34,1.45,.5,1)}
+.bottomnav.style-bubble button{color:rgba(255,255,255,.75)}
+.bottomnav.style-bubble button.on{color:#fff}
+.bottomnav.style-bubble button.on svg{color:#fff}
 .bottomnav.style-liquid{background:transparent;border:0;box-shadow:none;backdrop-filter:none;padding:0 36px;height:76px;border-radius:0}
 .bottomnav.style-liquid .slider{display:none}
 .bottomnav.style-liquid .skin{display:block;position:absolute;z-index:0;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
@@ -403,7 +408,7 @@ const st=s.settings;window._st=st;
 const feed=(n,ok)=>`<div class="feed"><small>${n}</small><b class="${ok?'set':'miss'}">${ok?'Connected':'Missing'}</b></div>`;
 const navBtns=TABS.map(([k,l])=>
 `<button class="${tab===k&&!query?'on':''}" onclick="go('${k}')">${ICONS[k]}<span>${l}</span></button>`).join('');
-const navCls='bottomnav style-'+(st.nav_style==='liquid'?'liquid':'glass')+' shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
+const navCls='bottomnav style-'+(['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass')+' shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
 +' pill-'+((st.nav_pill==='outline'?'none':st.nav_pill)||'none')+' bar-'+(st.nav_bar||'dark')+' icon-'+(st.nav_icon||'green')+(st.nav_labels===false?' labels-off':'');
 const navIdx=Math.max(0,TABS.findIndex(x=>x[0]===tab));
 const sec=(k,title,body)=>`<section class="${query||tab===k?'on':''}">
@@ -521,7 +526,7 @@ tog('chart_wide',!!st.chart_wide))+
 row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
 ${sec('session','Session',
-row('Nav style','Mobile navigation: glass dock that shrinks on scroll, or liquid bead.',seg('nav_style',st.nav_style==='liquid'?'liquid':'glass',['glass','liquid']))+
+row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
 row('Glass frost','Frosted glass effect on the glass nav bar.',tog('nav_frost',!!st.nav_frost))+
 row('Frost amount','0 is clear, 100 is full frost.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.nav_frost_level||50}" oninput="this.nextElementSibling.textContent=this.value" onchange="set('nav_frost_level',+this.value)"><b>${+st.nav_frost_level||50}</b></span>`)+
 row('Nav shape','Mobile navigation bar corners: full pill, rounded or square.',
