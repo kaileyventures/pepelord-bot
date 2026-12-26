@@ -365,6 +365,8 @@ function liquidInit(){
  const i=Math.max(0,TABS.findIndex(x=>x[0]===tab));
  liquidPaint(nav);
  if(liq.slots){liq.x=liq.target=liq.slots[i];liq.v=0;liquidPaint(nav)}}
+let resizeT;addEventListener('resize',()=>{clearTimeout(resizeT);
+resizeT=setTimeout(liquidInit,120)});
 let lastScroll=0;
 addEventListener('scroll',()=>{
  const nav=document.querySelector('.bottomnav.style-glass');
