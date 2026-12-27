@@ -1206,18 +1206,14 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     # Nishant caught it). Yahoo forex candles are clean: use Yahoo first
     # for currency pairs, TwelveData stays for gold/silver/oil.
     is_forex = len(display) == 6 and display[:3] in _FOREX_CCYS and display[3:] in _FOREX_CCYS
-    if is_forex:
+    if is_forex or display in _OANDA_SYMBOLS:
         candles = await fetch_oanda(display, tf, count)
         if len(candles) >= 5:
             src_name = "OANDA"
-    if source == "yahoo" and not is_forex:
+    if source == "yahoo" and not is_forex and len(candles) < 5:
         candles = await fetch_twelvedata(display, tf, count)
         if len(candles) >= 5:
             src_name = "TwelveData"
-        else:
-            candles = await fetch_oanda(display, tf, count)
-            if len(candles) >= 5:
-                src_name = "OANDA"
     if len(candles) < 5 and display in _INDEX_FUTURES:
         # Broker index CFDs (Capital.com US Tech 100 etc.) run ~23h like
         # futures but price near spot. Spot index alone has no overnight
