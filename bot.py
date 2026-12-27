@@ -894,7 +894,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         from PIL import Image as _LI
         _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
         if source in _map:
-            _logo = _LI.open(f"assets/logos/{_map[source]}.png").convert("RGBA")
+            _logo = _LI.open(f"assets/logos/{_map[source]}{'' if dark or source!='OANDA' else '-light'}.png").convert("RGBA")
             _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
             img.paste(_logo, (int(24+tw+16), 14), _logo)
             d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=accent)
