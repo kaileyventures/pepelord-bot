@@ -56,7 +56,7 @@ padding:16px 20px;margin-bottom:18px}
 .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);
 width:17px;height:17px;color:var(--dim);pointer-events:none}
 .search input{width:100%;padding-left:37px;border-radius:12px}
-section{display:none;animation:fade .28s ease}
+section{display:none}
 section.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 section>h2{font-size:17px;font-weight:700;color:var(--ink);margin:0 0 10px}
@@ -198,14 +198,14 @@ main{padding:16px 16px calc(132px + env(safe-area-inset-bottom))}
 .feeds{padding:14px 16px}
 .bottomnav{display:flex;flex-direction:row;position:fixed;left:14px;right:14px;
 bottom:calc(14px + env(safe-area-inset-bottom));z-index:15;
-background:rgba(23,29,46,.94);backdrop-filter:blur(16px);
+background:rgba(23,29,46,.97);transform:translateZ(0);will-change:transform;transition:transform .35s cubic-bezier(.32,.72,.24,1);
 border:1px solid var(--line);border-radius:999px;padding:6px;
 box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .bottomnav.shape-rounded{border-radius:22px}
 .bottomnav.shape-square{border-radius:10px}
 .bottomnav .slider{position:absolute;top:6px;bottom:6px;left:6px;
 width:calc((100% - 12px)/5);border-radius:999px;background:#232b3f;border:0;box-shadow:none;outline:none;
-transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
+transition:transform .42s cubic-bezier(.32,.72,.24,1);will-change:transform}
 .bottomnav.shape-rounded .slider{border-radius:16px}
 .bottomnav.shape-square .slider{border-radius:7px}
 .bottomnav.anim-smooth .slider{transition:transform .38s cubic-bezier(.4,0,.2,1)}
@@ -231,12 +231,11 @@ transition:color .25s}
 .bottomnav .bead,.bottomnav .skin{display:none}
 .bottomnav.style-glass .slider{background:rgba(46,230,107,.22);border:1px solid rgba(46,230,107,.45)}
 
-.bottomnav.style-glass button{transition:color .25s,padding .45s cubic-bezier(.34,1.3,.5,1)}
-.bottomnav.style-glass button span{max-height:16px;overflow:hidden;transition:opacity .3s,max-height .45s cubic-bezier(.34,1.3,.5,1)}
-.bottomnav.style-glass.min button span{opacity:0;max-height:0}
-.bottomnav.style-glass.min button{padding:13px 2px}
-.bottomnav.style-bubble{padding:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
-.bottomnav.style-bubble .slider{top:8px;bottom:8px;left:8px;width:calc((100% - 16px)/5);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(6px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.25);transition:transform .6s cubic-bezier(.34,1.45,.5,1)}
+.bottomnav.style-glass button span{transition:opacity .25s}
+.bottomnav.style-glass.min{transform:translateY(8px) scale(.96)}
+.bottomnav.style-glass.min button span{opacity:0}
+.bottomnav.style-bubble{padding:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px);box-shadow:0 16px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.bottomnav.style-bubble .slider{top:8px;bottom:8px;left:8px;width:calc((100% - 16px)/5);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 16px rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.25);transition:transform .45s cubic-bezier(.32,.72,.24,1)}
 .bottomnav.style-bubble button{color:rgba(255,255,255,.75);padding:8px 4px 7px;overflow:hidden}
 .bottomnav.style-bubble button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bottomnav.style-bubble button.on{color:#fff}
@@ -259,7 +258,7 @@ transition:color .25s}
 .bottomnav.style-bubble.icon-pink button.on svg{color:#e91e63}
 .bottomnav.style-liquid{background:transparent!important;backdrop-filter:none!important;border:0;box-shadow:none;padding:0 36px;height:76px;border-radius:0}
 .bottomnav.style-liquid .slider{display:none!important}
-.bottomnav.style-liquid .skin{opacity:1;display:block;position:absolute;z-index:0;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.bottomnav.style-liquid .skin{opacity:1;display:block;position:absolute;z-index:0;inset:0;width:100%;height:100%;overflow:visible}
 .bottomnav.style-liquid .bead{display:block;position:absolute;top:0;left:0;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:linear-gradient(168deg,#7dffab,#2ee66b 62%);box-shadow:0 0 0 1px rgba(46,230,107,.5),0 10px 18px -7px rgba(0,0,0,.68),inset 0 0 0 1px rgba(255,255,255,.42);pointer-events:none;z-index:2}
 .bottomnav.style-liquid button{padding:0;height:76px;justify-content:center;z-index:3}
 .bottomnav.style-liquid button svg{transition:transform .45s cubic-bezier(.34,1.4,.5,1),color .3s}
@@ -357,7 +356,11 @@ if(prev!==undefined&&prev!==val){
  $('undoBtn').onclick=async()=>{await api('/api/settings',{[key]:prev});
   toast('Undone.');load()}}
 else toast('Saved. Applies from the next reply.');
-clearTimeout(window._setT);window._setT=setTimeout(load,360)}
+if(window._st)window._st[key]=val;
+// Rebuilding the whole page after every tap is what made it feel laggy.
+// Only nav look and pause change what is on screen, so only those reload.
+if(key.startsWith('nav_')||key==='paused'){
+ clearTimeout(window._setT);window._setT=setTimeout(load,380)}}
 function setUsage(t,el){try{localStorage.setItem('usageType',t)}catch(e){}
 const seg=el&&el.parentElement;if(!seg){load();return}
 seg.style.setProperty('--i',['bars','line','area'].indexOf(t));
@@ -395,10 +398,13 @@ function dangerConfirm(action,title,msg){
   if(r.ok){d.remove();toast('Done.');load()}
   else{$('dangerErr').textContent=r.error||'Wrong password. Nothing was deleted.';$('dangerPw').select()}};
  $('dangerPw').onkeydown=e=>{if(e.key==='Enter')$('dangerGo').click()}}
-function go(t){const hadQuery=!!query;tab=t;query='';
+function go(t){tab=t;query='';
 sessionStorage.setItem('tab',t);
+document.querySelectorAll('.row.hide').forEach(r=>r.classList.remove('hide'));
+document.querySelectorAll('.grp').forEach(g=>g.style.display='');
+const em=$('empty');if(em)em.style.display='none';
 const nav=document.querySelector('.bottomnav');
-if(nav&&!hadQuery){
+if(nav){
 const i=TABS.findIndex(x=>x[0]===t);
 const sl=nav.querySelector('.slider');
 if(sl)sl.style.transform='translateX('+(i*100)+'%)';
@@ -410,9 +416,26 @@ b.classList.toggle('on',TABS[j%5][0]===t));
 document.querySelectorAll('section').forEach((s,j)=>
 s.classList.toggle('on',TABS[j][0]===t));
 const q=$('q');if(q)q.value='';
-window.scrollTo({top:0,behavior:'smooth'});return}
-load();window.scrollTo({top:0,behavior:'smooth'})}
-function find(q){query=q.trim().toLowerCase();load(true)}
+window.scrollTo(0,0);return}
+load();window.scrollTo(0,0)}
+let findT;function find(q){clearTimeout(findT);findT=setTimeout(()=>{
+query=q.trim().toLowerCase();
+document.querySelectorAll('.grp').forEach(g=>g.style.display=query?'none':'');
+document.querySelectorAll('details.navsec').forEach(d=>{
+ if(query)d.open=true;
+ else if(d.classList.contains('danger'))d.open=false;
+ else d.open=sessionStorage.getItem('navsec')==='1'});
+let any=false;
+document.querySelectorAll('.row').forEach(r=>{
+ const show=!query||r.textContent.toLowerCase().includes(query);
+ r.classList.toggle('hide',!show);if(show)any=true});
+document.querySelectorAll('section').forEach((sec,j)=>{
+ sec.classList.toggle('on',query?!!sec.querySelector('.row:not(.hide)')
+  :TABS[j][0]===tab)});
+document.querySelectorAll('.bottomnav button').forEach((b,j)=>
+ b.classList.toggle('on',!query&&TABS[j][0]===tab));
+const em=$('empty');if(em)em.style.display=query&&!any?'block':'none';
+if(query)window.scrollTo(0,0)},120)}
 const brand=`<div class="brand"><img src="/avatar.jpg" alt="PepeLord">
 <div><div class="word">Tradingo <span class="x">×</span>
 <span class="pl">PepeLord</span></div>
@@ -420,10 +443,8 @@ const brand=`<div class="brand"><img src="/avatar.jpg" alt="PepeLord">
 
 let liq={x:0,v:0,target:0,raf:0,last:0};
 function liquidPaint(nav){
- const r=nav.getBoundingClientRect(),W=Math.round(r.width),H=Math.round(r.height);
- if(W<40)return;
- const btns=[...nav.querySelectorAll('button')];
- const slots=btns.map(b=>{const bb=b.getBoundingClientRect();return bb.left-r.left+bb.width/2});
+ if(!liq.W)return;
+ const W=liq.W,H=liq.H,slots=liq.slots;
  const skin=nav.querySelector('.skin');skin.setAttribute('viewBox','0 0 '+W+' '+H);
  const q=Math.max(-1,Math.min(1,liq.v/1100)),mag=Math.abs(q),S=12;
  const sL=Math.max(S*.55,Math.min(S*2.1,S*(1+.06*mag+.4*q)));
@@ -445,8 +466,7 @@ function liquidPaint(nav){
   'L'+R+' '+H+'A'+R+' '+R+' 0 0 1 0 '+(H-R)+'Z');
  const sx=1+.07*mag;
  nav.querySelector('.bead').style.transform=
-  'translate3d('+bx+'px,0,0) scale('+sx+','+(1/sx)+')';
- liq.slots=slots}
+  'translate3d('+bx+'px,0,0) scale('+sx+','+(1/sx)+')'}
 function liquidRun(nav){
  if(liq.raf)return;liq.last=performance.now();
  const loop=now=>{liq.raf=0;
@@ -461,20 +481,26 @@ function liquidRun(nav){
 function liquidInit(){
  const nav=document.querySelector('.bottomnav.style-liquid');
  if(!nav)return;
+ const r=nav.getBoundingClientRect();
+ liq.W=Math.round(r.width);liq.H=Math.round(r.height);
+ liq.slots=[...nav.querySelectorAll('button')].map(b=>{
+  const bb=b.getBoundingClientRect();return bb.left-r.left+bb.width/2});
  const i=Math.max(0,TABS.findIndex(x=>x[0]===tab));
  liquidPaint(nav);
  if(liq.slots){liq.x=liq.target=liq.slots[i];liq.v=0;liquidPaint(nav)}}
 let resizeT;addEventListener('resize',()=>{clearTimeout(resizeT);
 resizeT=setTimeout(liquidInit,120)});
-let lastScroll=0;
+let lastScroll=0,scrollTick=false;
 addEventListener('scroll',()=>{
- const nav=document.querySelector('.bottomnav.style-glass');
- if(!nav)return;
- const y=scrollY,d=y-lastScroll;
- if(y<=8)nav.classList.remove('min');
- else if(d>6)nav.classList.add('min');
- else if(d<-6)nav.classList.remove('min');
- if(Math.abs(d)>6||y<=8)lastScroll=y},{passive:true});
+ if(scrollTick)return;scrollTick=true;
+ requestAnimationFrame(()=>{scrollTick=false;
+  const nav=document.querySelector('.bottomnav.style-glass');
+  if(!nav)return;
+  const y=scrollY,d=y-lastScroll;
+  if(y<=8)nav.classList.remove('min');
+  else if(d>6)nav.classList.add('min');
+  else if(d<-6)nav.classList.remove('min');
+  if(Math.abs(d)>6||y<=8)lastScroll=y})},{passive:true});
 
 async function load(keepFocus){const s=await api('/api/status');
 if(s.login){$('app').innerHTML=`<div class="loginwrap"><div class="login">
@@ -661,7 +687,7 @@ row('Sign out','End this dashboard session.',
 '<button class="btn qtest" onclick=act("logout")>Sign out</button>')+`</div><div class="credit" style="text-align:center;padding:4px">Developed by <a href="https://yallahhabibi.is-a.dev/" target="_blank" rel="noopener">Yallah Habibi</a></div></div></section>`}
 <div class="empty" id="empty">No control matches that search.</div>
 </main></div>
-<nav class="${navCls}"${st.nav_frost?` style="--frost:${(.12+(+st.nav_frost_level||50)/100*.88).toFixed(2)};background:rgba(35,44,71,${(.08+(+st.nav_frost_level||50)/100*.92).toFixed(2)});backdrop-filter:blur(${((+st.nav_frost_level||50)/100*30).toFixed(0)}px) saturate(1.4)"`:''}><svg class="skin" preserveAspectRatio="none"><path class="skinfill" fill="#232c47"/></svg><i class="bead"></i><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
+<nav class="${navCls}"${st.nav_frost?` style="--frost:${(.12+(+st.nav_frost_level||50)/100*.88).toFixed(2)};background:rgba(35,44,71,${(.08+(+st.nav_frost_level||50)/100*.92).toFixed(2)});backdrop-filter:blur(${((+st.nav_frost_level||50)/100*14).toFixed(0)}px)"`:''}><svg class="skin" preserveAspectRatio="none"><path class="skinfill" fill="#232c47"/></svg><i class="bead"></i><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
 if(query)document.querySelectorAll('section').forEach(s=>{if(!s.querySelector('.row:not(.hide)'))s.classList.remove('on')});
 liquidInit();
 const uEl=$('usage');if(uEl){
