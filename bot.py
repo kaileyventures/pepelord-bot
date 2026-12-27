@@ -1325,11 +1325,11 @@ class PepeLordBot(discord.Client):
                 self.recent_gifs[int(cid)].extend(gifs[-20:])
         except Exception:
             pass
-        self.stats = {"replies": 0, "charts": 0, "reactions": 0, "gifs": 0}
         try:
             self.usage = json.loads(pathlib.Path("usage.json").read_text())
         except Exception:
             self.usage = {}
+        self.stats = {k: sum(d.get(k,0) for d in self.usage.values()) for k in ("replies","charts","reactions","gifs")}
 
     async def chart_opts(self, display=""):
         import datetime as _dt2
