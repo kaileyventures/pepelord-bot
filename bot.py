@@ -414,15 +414,18 @@ class PepeLordBot(discord.Client):
         if self.settings["charts"] and (" vs " in low_prompt or "grid" in low_prompt):
             tf_m = _re.search(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)
             tf = tf_m.group(1) if tf_m else "1h"
+            all_tfs = _re.findall(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)
             toks = [t for t in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", prompt)
                     if t.lower() not in ("chart", "grid", "vs", "compare", "send", "show", "bro", "please", "the", "me")
                     and resolve_symbol(t, loose=True)]
             async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
-                if "grid" in low_prompt and len(toks) >= 2:
-                    made = await make_grid(toks[:4], tf, opts=await self.chart_opts(toks[0]))
+                if "grid" in low_prompt and len(toks) >= 1 and (len(toks) >= 2 or len(all_tfs) >= 2):
+                    items = ([(toks[0], t) for t in all_tfs[:4]]
+                             if len(toks) == 1 else toks[:4])
+                    made = await make_grid(items, tf, opts=await self.chart_opts(toks[0]))
                     if made:
                         names, png = made
-                        await message.reply(f"{' · '.join(names)} {tf}, one screen bro.",
+                        await message.reply(f"{' · '.join(names)}, one screen bro.",
                             file=discord.File(_io.BytesIO(png), filename="grid.png"), mention_author=False)
                         self.bump("charts"); return
                 elif " vs " in low_prompt and len(toks) >= 2:

@@ -783,11 +783,13 @@ async def make_compare(raw_a: str, raw_b: str, tf: str):
 
 
 async def make_grid(raw_symbols, tf: str, opts=None):
-    """Up to 4 charts in one image, 2x2 (2 symbols = side by side)."""
+    """Up to 4 charts in one image, 2x2. Items can be (symbol, tf) pairs
+    for one symbol across timeframes, or plain symbols at one tf."""
     from PIL import Image
     made = []
     for raw in raw_symbols[:4]:
-        chart = await make_chart(raw, tf, count=90, opts=opts)
+        symbol, item_tf = raw if isinstance(raw, tuple) else (raw, tf)
+        chart = await make_chart(symbol, item_tf, count=90, opts=opts)
         if chart:
             made.append(chart)
     if len(made) < 2:
@@ -800,4 +802,4 @@ async def make_grid(raw_symbols, tf: str, opts=None):
         im = Image.open(_io.BytesIO(chart[2])).resize((cell_w - 4, cell_h - 4))
         grid.paste(im, ((idx % cols) * cell_w + 2, (idx // cols) * cell_h + 2))
     buf = _io.BytesIO(); grid.save(buf, "PNG")
-    return [c[0] for c in made], buf.getvalue()
+    return [f"{c[0]} {c[1]}" for c in made], buf.getvalue()
