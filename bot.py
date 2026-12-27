@@ -915,7 +915,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
         d.text((right + 12, yy), f"{p:,.5g}", font=font(16),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
-    step = (right - left) / (len(candles) + 16)  # empty space after last candle
+    step = (right - left) / (len(candles) + 28)  # empty space after last candle
     body_w = max(2, int(step * 0.62))
     if opts.get("chart_sessions"):
         import datetime as _dt
