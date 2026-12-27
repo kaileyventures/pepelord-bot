@@ -1574,7 +1574,7 @@ class PepeLordBot(discord.Client):
             except Exception:
                 await message.reply("heatmap feed is down rn bro, try again in a bit.", mention_author=False)
             return
-        if prompt.lower().strip(" ?!.") in ("news", "calendar", "economic calendar", "events"):
+        if any(k in prompt.lower() for k in ("economic calendar","calendar headlines","calendar this week","news headlines")):
             try:
                 events = await fetch_calendar(self.session)
                 await message.reply(format_calendar(events), mention_author=False)
