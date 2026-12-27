@@ -303,7 +303,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     try:
         from PIL import Image as _LI
         _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
-        if source in _map:
+        if source in _map and not opts.get("_no_broker"):
             _logo = _LI.open(f"assets/logos/{_map[source]}{'' if dark or source!='OANDA' else '-light'}.png").convert("RGBA")
             _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
             img.paste(_logo, (int(24+tw+16), 18), _logo)
@@ -792,9 +792,11 @@ async def make_grid(raw_symbols, tf: str, opts=None):
     cell = (960, 1080) if len(items) == 2 else (960, 540)
     cell_opts = dict(opts or {}, _wh=cell, _clean=True)
     made = []
-    for raw in items:
+    for idx, raw in enumerate(items):
         symbol, item_tf = raw if isinstance(raw, tuple) else (raw, tf)
-        chart = await make_chart(symbol, item_tf, count=90, opts=cell_opts)
+        # broker name once, on the first chart only
+        opts_i = cell_opts if idx == 0 else dict(cell_opts, _no_broker=True)
+        chart = await make_chart(symbol, item_tf, count=90, opts=opts_i)
         if chart:
             made.append(chart)
     if len(made) < 2:
