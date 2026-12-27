@@ -585,7 +585,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d.line(pts, fill=(46, 230, 107), width=2)
         d.text((left + 660, top - 36), "SUPERTREND", font=font(18, True),
                fill=(46, 230, 107))
-    if "fib" in indicators:
+    if "fib" in indicators or "ict" in indicators:
         # auto fibonacci, Nishant's levels: 0, 0.5, 0.62, 0.705, 0.79,
         # 0.886, 1, 1.1 on the last big swing (last 60 candles)
         # smart swing: last real leg from fractal swings, not the
@@ -609,6 +609,23 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             else:
                 swings.append(pt)
         legs = [(swings[i], swings[i+1]) for i in range(len(swings) - 1)]
+        if "ict" in indicators and legs:
+            # ICT: fib only on the leg that shifted structure, the
+            # last leg whose end broke the swing before it
+            chosen = None
+            for i in range(1, len(legs)):
+                a, b = legs[i]
+                prev = legs[i-1][0]
+                if b[2] > 0 and b[1] > prev[1] and prev[2] > 0:
+                    chosen = (a, b)
+                elif b[2] < 0 and b[1] < prev[1] and prev[2] < 0:
+                    chosen = (a, b)
+            if chosen:
+                a, b = chosen
+                hi_p, lo_p = max(a[1], b[1]), min(a[1], b[1])
+                up = b[1] > a[1]
+                x0 = left + step * (base + a[0] + 0.5)
+                legs = []
         if legs:
             biggest = max(abs(b[1] - a[1]) for a, b in legs) or 1
             good = [(a, b) for a, b in legs
@@ -645,7 +662,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             label = f"{r:g} ({fmt_price(price)})"
             d.text((x1 + 8, yy), label, font=font(18), fill=col,
                    anchor="lm")
-        d.text((left + 830, top - 36), "FIB", font=font(18, True),
+        d.text((left + 830, top - 36), "ICT Fib" if "ict" in indicators else "FIB", font=font(18, True),
                fill=(41, 121, 255))
     panel_y = bottom + 10
     if "volume" in indicators:
