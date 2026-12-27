@@ -787,9 +787,9 @@ async def make_grid(raw_symbols, tf: str, opts=None):
     """Up to 4 charts in one image, 2x2. Items can be (symbol, tf) pairs
     for one symbol across timeframes, or plain symbols at one tf."""
     from PIL import Image
-    items = raw_symbols[:4]
+    items = raw_symbols[:6]
     # render each chart at its cell size, never squeeze a full chart
-    cell = (960, 1080) if len(items) == 2 else (960, 540)
+    cell = (960, 1080) if len(items) == 2 else (640, 540) if len(items) > 4 else (960, 540)
     cell_opts = dict(opts or {}, _wh=cell, _clean=True)
     made = []
     for idx, raw in enumerate(items):
@@ -801,9 +801,9 @@ async def make_grid(raw_symbols, tf: str, opts=None):
             made.append(chart)
     if len(made) < 2:
         return None
-    cols = 2
-    rows = (len(made) + 1) // 2
-    cell_w, cell_h = 960, 1080 // rows
+    cols = 3 if len(made) > 4 else 2
+    rows = (len(made) + cols - 1) // cols
+    cell_w, cell_h = 1920 // cols, 1080 // rows
     grid = Image.new("RGB", (1920, 1080), (17, 21, 33))
     for idx, chart in enumerate(made):
         im = Image.open(_io.BytesIO(chart[2])).resize((cell_w - 4, cell_h - 4))

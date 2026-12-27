@@ -432,8 +432,8 @@ class PepeLordBot(discord.Client):
                     and resolve_symbol(t, loose=True)]
             async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
                 if "grid" in low_prompt and len(toks) >= 1 and (len(toks) >= 2 or len(all_tfs) >= 2):
-                    items = ([(toks[0], t) for t in all_tfs[:4]]
-                             if len(toks) == 1 else toks[:4])
+                    items = ([(toks[0], t) for t in all_tfs[:6]]
+                             if len(toks) == 1 else toks[:6])
                     made = await make_grid(items, tf, opts=await self.chart_opts(toks[0]))
                     if made:
                         names, png = made
