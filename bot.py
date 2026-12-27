@@ -867,7 +867,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
         try:
-            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3 * H / 1080))
             try:
                 f.set_variation_by_axes([14, 750 if bold else 500])
             except Exception:
@@ -895,7 +895,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
         if source in _map:
             _logo = _LI.open(f"assets/logos/{_map[source]}{'' if dark or source!='OANDA' else '-light'}.png").convert("RGBA")
-            _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
+            _lh=int(32*H/1080); _logo=_logo.resize((int(_logo.width*_lh/_logo.height),_lh))
             img.paste(_logo, (int(24+tw+16), 18), _logo)
             if source != "OANDA":
                 d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=(240,248,243) if dark else (20,35,28))
@@ -1739,7 +1739,7 @@ async def make_heatmap():
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
         try:
-            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3 * H / 1080))
             try: f.set_variation_by_axes([14, 750 if bold else 500])
             except Exception: pass
             return f
