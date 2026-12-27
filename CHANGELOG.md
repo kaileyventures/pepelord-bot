@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Sessions are a New York day timeline now, now marker and next session line below
 - Market clock follows New York winter/summer time on its own, Christmas and New Year closed
 - Session cards: New York time card dropped, only the three sessions
 - Status stats are one scoreboard strip now, remembered chats tile dropped
