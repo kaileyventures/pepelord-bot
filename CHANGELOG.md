@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Added
+- ICT zones fully editable in a dashboard popup: background, outline and text colour, each opacity, text size, show/hide, extend candles, max zones, labels on/off, Reset. Modern dropdown and thin scrollbar; slider and tick box kept original
 - Killzone box only as tall as the session high to low, H/L dashed lines marked, zones lighter and capped
 - ICT killzones fully editable in a dashboard popup: name, New York time, colour picker (presets, square, hue slider, hex), opacity, show/hide, tint opacity, names on/off, Reset and trade-only buttons
 - Price alerts: tag the bot, get a DM when price hits

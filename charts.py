@@ -762,26 +762,57 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                         end = i
                         break
                 obs.append((ob, ob_lo, ob_hi, up, end, False, ob))
+        def _rgb(h):
+            return tuple(int(h.lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
+        def _zone(key, dflt):
+            # bg|bgop|outline|outop|textsize|textcolor|textop|show
+            try:
+                a = str(opts.get(key) or dflt).split("|")
+                if len(a) < 8:  # old hex|op|show
+                    a = [a[0], a[1], a[0], "45", "16", a[0], "100",
+                         a[2] if len(a) > 2 else "1"]
+                return (_rgb(a[0]), max(0, min(100, int(a[1]))) * 255 // 100,
+                        _rgb(a[2]), max(0, min(100, int(a[3]))) * 255 // 100,
+                        max(8, min(40, int(a[4]))), _rgb(a[5]),
+                        max(0, min(100, int(a[6]))) * 255 // 100, a[7] != "0")
+            except Exception:
+                return _zone(key, dflt) if opts.get(key) else (
+                    _rgb("#ffffff"), 13, _rgb("#ffffff"), 115, 16,
+                    _rgb("#ffffff"), 255, True)
+        _zcfg = {"Bu-OB": _zone("ict_buob", "#2ee66b|5|#2ee66b|45|16|#2ee66b|100|1"),
+                 "Be-OB": _zone("ict_beob", "#ff5252|5|#ff5252|45|16|#ff5252|100|1"),
+                 "Bu-BB": _zone("ict_bubb", "#00bfa5|5|#00bfa5|45|16|#00bfa5|100|1"),
+                 "Be-BB": _zone("ict_bebb", "#ff9100|5|#ff9100|45|16|#ff9100|100|1"),
+                 "FVG": _zone("ict_fvg", "#ffffff|6|#ffffff|0|12|#ffffff|100|1")}
+        try:
+            _extend = max(0, min(60, int(opts.get("ict_extend") or 20)))
+        except Exception:
+            _extend = 20
+        try:
+            _zmax = max(1, min(20, int(opts.get("ict_max") or 6)))
+        except Exception:
+            _zmax = 6
+        _zlabels = str(opts.get("ict_labels", 1)) != "0"
         # old unmitigated zones stay, recent ones too, cap for clutter
         _unmit = [it for it in obs if it[4] >= len(candles) - 1]
         _recent = {}
         for item in obs:
             _recent[(item[3], item[5])] = item
-        picked = {id(it): it for it in _unmit[-6:]}
+        picked = {id(it): it for it in _unmit[-_zmax:]}
         for it in _recent.values():
             picked[id(it)] = it
         for ob, ob_lo, ob_hi, up, end, is_bb, start in picked.values():
-            if is_bb:
-                col = (0, 191, 165) if up else (255, 145, 0)
-                name = "Bu-BB" if up else "Be-BB"
-            else:
-                col = (46, 230, 107) if up else (255, 82, 82)
-                name = "Bu-OB" if up else "Be-OB"
-            zend = len(candles) - 1 + 20 if end >= len(candles) - 1 else end
+            name = ("Bu-BB" if up else "Be-BB") if is_bb else ("Bu-OB" if up else "Be-OB")
+            _bg, _zop, _out, _oop, _tsz, _tcol, _top, _zshow = _zcfg[name]
+            if not _zshow:
+                continue
+            zend = len(candles) - 1 + _extend if end >= len(candles) - 1 else end
             od.rectangle([SX(start), y(ob_hi), SX(zend), y(ob_lo)],
-                         fill=col + (12,), outline=col + (110,), width=1)
-            labels.append((SX(zend) - 10, (y(ob_hi)+y(ob_lo))/2,
-                           name, col, 16))
+                         fill=_bg + (_zop,),
+                         outline=_out + (_oop,) if _oop else None, width=1)
+            if _zlabels:
+                labels.append((SX(zend) - 10, (y(ob_hi)+y(ob_lo))/2,
+                               name, _tcol, _tsz, _top))
         # ICT FVG: 3-candle imbalance, zone runs right until filled
         fvgs = []
         for i in range(2, len(candles)):
@@ -805,12 +836,15 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     break
             if end == len(candles) - 1:  # still unfilled, only valid ones
                 fvgs.append((i, gap, end))
-        for i, (f_lo, f_hi, side), end in fvgs[-5:]:
-            col = (255, 255, 255)
-            zend = len(candles) - 1 + 20
+        _bg, _zop, _out, _oop, _tsz, _tcol, _top, _zshow = _zcfg["FVG"]
+        for i, (f_lo, f_hi, side), end in (fvgs[-_zmax:] if _zshow else []):
+            zend = len(candles) - 1 + _extend
             od.rectangle([SX(i-1), y(f_hi), SX(zend), y(f_lo)],
-                         fill=col + (14,))
-            labels.append((SX(zend) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col, 12))
+                         fill=_bg + (_zop,),
+                         outline=_out + (_oop,) if _oop else None, width=1)
+            if _zlabels:
+                labels.append((SX(zend) - 8, (y(f_hi) + y(f_lo)) / 2,
+                               "FVG", _tcol, _tsz, _top))
         kz_overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
         kd = ImageDraw.Draw(kz_overlay)
         # ICT killzones: box behind candles, name inside the box.
@@ -885,8 +919,16 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         img.paste(Image.alpha_composite(img.convert("RGBA"), overlay)
                   .convert("RGB"), (0, 0))
         d = ImageDraw.Draw(img)
-        for lx, ly, text, col, fsz in labels:
-            d.text((lx, ly), text, font=font(fsz, True), fill=col, anchor="rm")
+        _lov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        _ld = ImageDraw.Draw(_lov)
+        for _lab in labels:
+            lx, ly, text, col, fsz = _lab[:5]
+            _la = _lab[5] if len(_lab) > 5 else 255
+            _ld.text((lx, ly), text, font=font(fsz, True),
+                     fill=col + (_la,), anchor="rm")
+        img.paste(Image.alpha_composite(img.convert("RGBA"), _lov)
+                  .convert("RGB"), (0, 0))
+        d = ImageDraw.Draw(img)
         for _lx, _name, _col, _ly in _kz_labels:
             d.text((_lx, _ly), _name, font=font(13, True), fill=_col, anchor="mm")
         d.text((left + 830, top - 36), "ICT", font=font(18, True),

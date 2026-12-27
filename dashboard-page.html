@@ -312,7 +312,22 @@ transition:color .25s}
 .grp:first-child{padding-top:18px}
 .btn.savebtn{border-color:var(--green);color:var(--bright)}
 .btn.danger{border-color:rgba(233,30,99,.55);background:rgba(233,30,99,.08)}
-.save{background:#2ee66b;color:#062b14;border:0;border-radius:999px;width:44px;height:44px;font-size:20px}</style></head><body>
+.save{background:#2ee66b;color:#062b14;border:0;border-radius:999px;width:44px;height:44px;font-size:20px}
+/* modern controls: tick, choose, slider, scrollbar */
+*{scrollbar-width:thin;scrollbar-color:#2c3a5c transparent}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2c3a5c;border-radius:99px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:#3a4c78}
+select{appearance:none;-webkit-appearance:none;background:var(--panel2);color:var(--ink);
+border:1px solid var(--line);border-radius:10px;padding:7px 32px 7px 11px;font:inherit;cursor:pointer;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2398a3b3' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+background-repeat:no-repeat;background-position:right 11px center}
+select:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+input[type=number],input[type=text],input[type=time]{background:var(--panel2);color:var(--ink);
+border:1px solid var(--line);border-radius:10px}
+input[type=number]:focus,input[type=text]:focus,input[type=time]:focus{outline:2px solid var(--cyan);outline-offset:0;border-color:transparent}
+</style></head><body>
 <div id="app"><div class="loader"><div class="eyes"><i></i><i></i></div><div class="lt">Pepe<b>Lord</b> loading</div></div></div><div id="msg"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -413,7 +428,7 @@ function kzPalette(key){
  +presets.map(c=>'<button type="button" title="'+c+'" onclick="kzPick(&quot;'+key+'&quot;,&quot;'+c+'&quot;,1);kzPalette(&quot;'+key+'&quot;);kzPalette(&quot;'+key+'&quot;)" style="width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:2px solid var(--line);background:'+c+';padding:0;cursor:pointer"></button>').join('')
  +'</div><div id="'+key+'sq" style="position:relative;width:100%;height:120px;border-radius:12px;cursor:crosshair;touch-action:none;'
  +'background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl('+init.h+',100%,50%))">'
- +'<span id="'+key+'cur" style="position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0008;transform:translate(-50%,-50%);left:'+(init.s*100)+'%;top:'+((1-init.v)*100)+'%;pointer-events:none"></span></div>'
+ +'<span id="'+key+'cur" style="position:absolute;width:9px;height:9px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0008;transform:translate(-50%,-50%);left:'+(init.s*100)+'%;top:'+((1-init.v)*100)+'%;pointer-events:none"></span></div>'
  +'<input type="range" min="0" max="360" value="'+init.h+'" id="'+key+'hue" style="width:100%;margin-top:10px;accent-color:var(--green)" oninput="kzHue(&quot;'+key+'&quot;)">'
  +'<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span style="color:var(--dim);font-size:13px">Opacity</span>'
  +'<input type="range" min="0" max="100" value="'+$(key+'o').value+'" style="flex:1;accent-color:var(--green)" oninput="document.getElementById(&quot;'+key+'o&quot;).value=this.value">'
@@ -483,12 +498,80 @@ function kzModal(){
  +'<div style="display:flex;gap:6px;align-items:center;padding:12px 0 2px;flex-wrap:wrap"><span style="color:var(--dim);font-size:13px;flex:1">Tint opacity</span>'
  +[0,2,4,7,12,20].map(v=>'<button class="btn" onclick="set(&quot;kz_tint&quot;,'+v+')">'+v+'</button>').join('')
  +'</div><button class="btn savebtn" id="kzSaveAll" style="width:100%;margin-top:12px">Save all</button></div>';
- document.body.appendChild(d);
+ document.body.appendChild(d);fillSliders(d);
  d.onclick=e=>{if(e.target===d)d.remove()};
  $('kzSaveAll').onclick=async()=>{
   for(const [key] of defs){
    await set(key,[$(''+key+'n').value,$(''+key+'s').value,$(''+key+'e').value,$(''+key+'h').value,$(''+key+'o').value,$(''+key+'v').checked?'1':'0'].join('|'))}
   d.remove();toast('Killzones saved.');load()}}
+const ICT_DEFS=[['ict_buob','Bu-OB','#2ee66b|5|#2ee66b|45|16|#2ee66b|100|1'],
+['ict_beob','Be-OB','#ff5252|5|#ff5252|45|16|#ff5252|100|1'],
+['ict_bubb','Bu-BB','#00bfa5|5|#00bfa5|45|16|#00bfa5|100|1'],
+['ict_bebb','Be-BB','#ff9100|5|#ff9100|45|16|#ff9100|100|1'],
+['ict_fvg','FVG','#ffffff|6|#ffffff|0|12|#ffffff|100|1']];
+function ictParse(v,dflt){let a=String(v||dflt).split('|');
+ if(a.length<8)a=[a[0],a[1],a[0],45,16,a[0],100,a[2]||1];return a}
+function ictReset(){ICT_DEFS.forEach(([k,,v])=>{const a=v.split('|');
+ [[k,a[0]],[k+'x',a[2]],[k+'t',a[5]]].forEach(([id,c])=>{$(id+'h').value=c;$(id+'c').style.background=c});
+ $(k+'bo').value=a[1];$(k+'bov').textContent=a[1];$(k+'oo').value=a[3];$(k+'oov').textContent=a[3];
+ $(k+'ts').value=a[4];$(k+'tsv').textContent=a[4];$(k+'to').value=a[6];$(k+'tov').textContent=a[6];
+ $(k+'v').checked=true});
+ $('ict_extend').value=20;$('ict_max').value=6;toast('Default bhar dita, Save dabao.')}
+async function ictLabels(){const st=(window._st&&window._st.settings)||{};
+ await set('ict_labels',String(st.ict_labels)==='0'?1:0);ictModal()}
+function ictColourRow(id,label,hex){
+ return '<div style="display:flex;align-items:center;gap:7px;padding:5px 0">'
+ +'<button type="button" id="'+id+'c" title="'+label+' colour" onclick="kzPalette(&quot;'+id+'&quot;)" style="width:26px;height:26px;flex:0 0 26px;border-radius:50%;border:2px solid var(--line);background:'+hex+';padding:0;cursor:pointer"></button>'
+ +'<span style="width:62px;font-size:13px;color:var(--dim)">'+label+'</span>'
+ +'<input type="text" id="'+id+'h" value="'+hex+'" maxlength="7" title="Hex" style="width:64px;padding:4px 6px;font-size:12px" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))document.getElementById(&quot;'+id+'c&quot;).style.background=this.value">'
+ +'<span id="'+id+'pal" style="display:none;flex-wrap:wrap;gap:6px"></span></div>'}
+function ictSlider(id,label,val,max){
+ return '<div style="display:flex;align-items:center;gap:7px;padding:3px 0">'
+ +'<span style="width:95px;font-size:13px;color:var(--dim)">'+label+'</span>'
+ +'<input type="range" id="'+id+'" min="0" max="'+max+'" value="'+val+'" style="flex:1;accent-color:var(--green)" oninput="document.getElementById(&quot;'+id+'v&quot;).textContent=this.value">'
+ +'<span id="'+id+'v" style="width:26px;text-align:right;font-size:13px;color:var(--dim)">'+val+'</span></div>'}
+function fillSliders(root){(root||document).querySelectorAll('input[type=range]').forEach(r=>{
+ const upd=()=>r.style.setProperty('--fill',((r.value-r.min)/(r.max-r.min)*100)+'%');
+ r.addEventListener('input',upd);upd()})}
+function ictModal(){
+ const st=(window._st&&window._st.settings)||{};
+ const old=$('ictModal');if(old)old.remove();
+ const d=document.createElement('div');d.id='ictModal';
+ d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;padding:14px';
+ let rows='';
+ ICT_DEFS.forEach(([key,label,dflt])=>{
+  const a=ictParse(st[key],dflt);
+  rows+='<div style="border-bottom:1px solid var(--line)">'
+  +'<div style="display:flex;align-items:center;gap:8px;padding:9px 0;cursor:pointer" onclick="const e=document.getElementById(&quot;'+key+'body&quot;);e.style.display=e.style.display==&quot;none&quot;?&quot;block&quot;:&quot;none&quot;">'
+  +'<span style="width:14px;height:14px;border-radius:50%;background:'+a[0]+';flex:0 0 14px"></span>'
+  +'<b style="flex:1;font-size:14px">'+label+'</b><span style="color:var(--dim);font-size:12px">edit</span>'
+  +'<label style="color:var(--dim);font-size:12px;cursor:pointer" onclick="event.stopPropagation()"><input type="checkbox" id="'+key+'v" '+(a[7]!=='0'?'checked':'')+' style="accent-color:var(--green)"> Show</label></div>'
+  +'<div id="'+key+'body" style="display:none;padding:0 0 10px 22px">'
+  +ictColourRow(key,'Background',a[0])+ictSlider(key+'bo','BG opacity',a[1],100)
+  +ictColourRow(key+'x','Outline',a[2])+ictSlider(key+'oo','Outline opacity',a[3],100)
+  +ictColourRow(key+'t','Text',a[5])+ictSlider(key+'to','Text opacity',a[6],100)
+  +ictSlider(key+'ts','Text size',a[4],40)
+  +'</div></div>'});
+ d.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto">'
+ +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">ICT zones</b>'
+ +'<button class="btn" onclick="document.getElementById(&quot;ictModal&quot;).remove()">Close</button></div>'
+ +'<p style="color:var(--dim);font-size:12px;margin:4px 0 6px">Zone te tap, sab edit. Unmitigated purane rehnge.</p>'
+ +rows
+ +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:12px">'
+ +'<label style="color:var(--dim);font-size:13px">Agge <input type="number" id="ict_extend" min="0" max="60" value="'+(st.ict_extend||20)+'" style="width:52px;padding:5px 6px"></label>'
+ +'<label style="color:var(--dim);font-size:13px">Max <input type="number" id="ict_max" min="1" max="20" value="'+(st.ict_max||6)+'" style="width:48px;padding:5px 6px"></label>'
+ +'<button class="btn" onclick="ictLabels()">Label '+(String(st.ict_labels)==='0'?'off':'on')+'</button>'
+ +'<button class="btn" onclick="ictReset()">Reset</button>'
+ +'<button class="btn savebtn" id="ictSaveAll" style="flex:1">Save</button></div></div>';
+ document.body.appendChild(d);fillSliders(d);
+ d.onclick=e=>{if(e.target===d)d.remove()};
+ $('ictSaveAll').onclick=async()=>{
+  for(const [key] of ICT_DEFS){
+   await set(key,[$(''+key+'h').value,$(''+key+'bo').value,$(''+key+'xh').value,$(''+key+'oo').value,
+    $(''+key+'ts').value,$(''+key+'th').value,$(''+key+'to').value,$(''+key+'v').checked?'1':'0'].join('|'))}
+  await set('ict_extend',$('ict_extend').value);await set('ict_max',$('ict_max').value);
+  d.remove();toast('ICT zones saved.');load()}}
+
 function go(t){tab=t;query='';
 sessionStorage.setItem('tab',t);
 document.querySelectorAll('.row.hide').forEach(r=>r.classList.remove('hide'));
@@ -762,6 +845,7 @@ row('Session shading','Asia, London and New York colour behind candles.',tog('ch
 row('Chart size','HD, Full HD or 4K image.',seg('chart_size',st.chart_size||'fhd',['hd','fhd','4k']))+
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+
 grp('Fibonacci')+row('Fib levels','Comma separated, used by chart gold 1h fib.',txt('fib_levels','fiblevels',st.fib_levels||'0,0.5,0.62,0.705,0.79,0.886,1,1.1',80,'0,0.5,0.62,0.79,1'))+
+grp('ICT zones')+row('OB / BB / FVG','Colour, opacity, show or hide, labels, extend candles, max zones. Unmitigated old zones stay.','<button class="btn savebtn" onclick="ictModal()">Open</button>')+
 grp('ICT killzones')+row('Killzones','Asian, London, NY AM, London close, NY PM. Name, time, colour, opacity, show or hide.','<button class="btn savebtn" onclick="kzModal()">Open</button>')+
 grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
 row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
