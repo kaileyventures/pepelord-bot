@@ -863,7 +863,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     _sz = {"hd": (1280, 720), "fhd": (1920, 1080), "4k": (3840, 2160)}.get(opts.get("chart_size", "fhd"), (1920, 1080))
     W, H = (int(_sz[0] * 4 / 3), _sz[1]) if wide else _sz
     dark = style != "light"
-    img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (250, 252, 250))
+    img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (255, 255, 255))
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
         try:
@@ -886,7 +886,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     last, first = closes[-1], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
     up = change >= 0
-    accent = (38, 198, 218) if up else (233, 30, 99)
+    accent = ((38, 198, 218) if up else (233, 30, 99)) if dark else ((0,121,107) if up else (211,47,47))
     title = f"{display}  {tf}"
     d.text((24, 16), title, font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     tw = d.textlength(title, font=font(25, True))
@@ -1065,10 +1065,14 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d = ImageDraw.Draw(img)
     for i, (ts, o, h, l, c, v) in enumerate(candles):
         x = left + step * (i + 0.5)
-        col = (38, 198, 218) if c >= o else (233, 30, 99)
-        d.line([(x, y(h)), (x, y(l))], fill=col, width=2)
+        if dark:
+            col = (38, 198, 218) if c >= o else (233, 30, 99); bord = col
+        else:
+            col = (77,182,172) if c >= o else (239,83,80)
+            bord = (0,121,107) if c >= o else (211,47,47)
+        d.line([(x, y(h)), (x, y(l))], fill=bord, width=2)
         y1, y2 = y(max(o, c)), y(min(o, c))
-        d.rectangle([x - body_w / 2, y1, x + body_w / 2, max(y2, y1 + 2)], fill=col)
+        d.rectangle([x - body_w / 2, y1, x + body_w / 2, max(y2, y1 + 2)], fill=col, outline=bord, width=2)
     if kind == "line":
         pts = [(left + step * (i + 0.5), y(c[4])) for i, c in enumerate(candles)]
         d.line(pts, fill=accent, width=3)
