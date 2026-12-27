@@ -559,7 +559,7 @@ _YAHOO_TF = {"1m": ("1m", "1d"), "5m": ("5m", "5d"), "15m": ("15m", "5d"),
              "1d": ("1d", "6mo"), "1w": ("1wk", "2y")}
 _YAHOO_SYMBOLS = {"GOLD": "GC=F", "XAUUSD": "GC=F", "XAU": "GC=F",
                   "SILVER": "SI=F", "XAGUSD": "SI=F", "OIL": "CL=F",
-                  "USOIL": "CL=F", "WTI": "CL=F", "NAS100": "^NDX",
+                  "USOIL": "CL=F", "WTI": "CL=F", "NAS100": "^NDX", "NAS": "^NDX",
                   "NASDAQ": "^NDX", "US30": "^DJI", "DOW": "^DJI",
                   "SPX": "^GSPC", "SP500": "^GSPC", "US500": "^GSPC",
                   "DXY": "DX-Y.NYB", "BTCUSD": "BTC-USD", "ETHUSD": "ETH-USD"}
@@ -720,7 +720,7 @@ async def fetch_twelvedata(display: str, tf: str, limit: int = 90):
 _OANDA_SYMBOLS = {"GOLD": "XAU_USD", "XAUUSD": "XAU_USD", "XAU": "XAU_USD",
                   "SILVER": "XAG_USD", "XAGUSD": "XAG_USD",
                   "OIL": "WTICO_USD", "USOIL": "WTICO_USD", "WTI": "WTICO_USD",
-                  "NAS100": "NAS100_USD", "NASDAQ": "NAS100_USD",
+                  "NAS100": "NAS100_USD", "NASDAQ": "NAS100_USD", "NAS": "NAS100_USD",
                   "US30": "US30_USD", "DOW": "US30_USD",
                   "SPX": "SPX500_USD", "SP500": "SPX500_USD", "US500": "SPX500_USD"}
 _OANDA_TF = {"1m": "M1", "5m": "M5", "15m": "M15", "30m": "M30",
