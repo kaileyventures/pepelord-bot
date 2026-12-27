@@ -3,12 +3,22 @@
 import random
 import re as _re
 
-TIMEFRAMES = ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]
-_KUCOIN_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
-              "1h": "1hour", "4h": "4hour", "1d": "1day", "1w": "1week"}
-_YAHOO_TF = {"1m": ("1m", "1d"), "5m": ("5m", "5d"), "15m": ("15m", "5d"),
-             "30m": ("30m", "1mo"), "1h": ("60m", "1mo"), "4h": ("60m", "3mo"),
-             "1d": ("1d", "6mo"), "1w": ("1wk", "2y")}
+TIMEFRAMES = ["1m", "3m", "5m", "10m", "15m", "30m", "45m", "1h", "2h",
+              "3h", "4h", "6h", "12h", "1d", "1w", "1mo"]
+_KUCOIN_TF = {"1m": "1min", "3m": "3min", "5m": "5min", "15m": "15min",
+              "30m": "30min", "1h": "1hour", "2h": "2hour", "4h": "4hour",
+              "6h": "6hour", "12h": "12hour", "1d": "1day", "1w": "1week",
+              "1mo": "1month"}
+# (yahoo interval, range, fold) fold>1: yahoo has no such candle, fold
+# smaller ones together (3m from 1m, 45m from 15m, 6h from 1h...)
+_YAHOO_TF = {"1m": ("1m", "1d", 1), "3m": ("1m", "2d", 3),
+             "5m": ("5m", "5d", 1), "10m": ("5m", "5d", 2),
+             "15m": ("15m", "5d", 1), "30m": ("30m", "1mo", 1),
+             "45m": ("15m", "1mo", 3), "1h": ("60m", "1mo", 1),
+             "2h": ("60m", "3mo", 2), "3h": ("60m", "3mo", 3),
+             "4h": ("60m", "3mo", 4), "6h": ("60m", "6mo", 6),
+             "12h": ("60m", "1y", 12), "1d": ("1d", "6mo", 1),
+             "1w": ("1wk", "2y", 1), "1mo": ("1mo", "10y", 1)}
 _YAHOO_SYMBOLS = {"GOLD": "GC=F", "XAUUSD": "GC=F", "XAU": "GC=F",
                   "SILVER": "SI=F", "XAGUSD": "SI=F", "OIL": "CL=F",
                   "USOIL": "CL=F", "WTI": "CL=F", "NAS100": "^NDX", "NAS": "^NDX",
@@ -182,16 +192,18 @@ def is_crypto_symbol(raw: str) -> bool:
 def parse_chart_request(text: str):
     """'chart bhej gold 1h' / 'send BTC chart 15m' -> (symbol, tf) or None."""
     low = (text or "").lower()
-    if "chart" not in low and not _re.search(r"\b(\d+m|\d+h|1d|1w|nv|ng)\b", low):
+    if "chart" not in low and not _re.search(r"\b(\d+m|\d+h|1d|1w|1mo|monthly|nv|ng)\b", low):
         # bare symbol like "audusd" also means chart
         if not any(resolve_symbol(tok) for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text)):
             return None
     tf = "1h"
     m = _re.search(r"\b(\d+)(m|h)+\b", low)
-    if m:
+    if _re.search(r"\b(1mo|monthly|month)\b", low):
+        tf = "1mo"
+    elif m:
         n, u = int(m.group(1)), m.group(2)
         mins = n if u == "m" else n * 60
-        tf = min(TIMEFRAMES[:-2], key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
+        tf = min(TIMEFRAMES[:-3], key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
     elif _re.search(r"\b1d\b", low):
         tf = "1d"
     elif _re.search(r"\b1w\b", low):
@@ -216,7 +228,7 @@ def parse_chart_request(text: str):
     light = "l" in words  # l = light style
     grid = "ng" not in words  # ng = no grid
     explicit = "chart" in low or bool(
-        _re.search(r"\b(\d+(m|h)+|1d|1w)\b", low))
+        _re.search(r"\b(\d+(m|h)+|1d|1w|1mo|monthly)\b", low))
     for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
                            "please", "pls", "bro", "me", "of", "for",

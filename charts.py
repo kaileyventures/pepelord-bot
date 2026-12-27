@@ -9,11 +9,26 @@ from config import NY_TZ
 from symbols import (_FOREX_CCYS, _INDEX_FUTURES, _KUCOIN_TF, _YAHOO_TF,
                      TIMEFRAMES, fmt_price, resolve_symbol)
 
+def _fold(candles, n):
+    """Fold n small candles into one big candle."""
+    if n <= 1:
+        return candles
+    out = []
+    for i in range(0, len(candles) - n + 1, n):
+        grp = candles[i:i + n]
+        out.append((grp[0][0], grp[0][1], max(g[2] for g in grp),
+                    min(g[3] for g in grp), grp[-1][4],
+                    sum(g[5] if len(g) > 5 else 0 for g in grp)))
+    return out
+
+
 async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
     """Return list of (ts, open, high, low, close) oldest first."""
     timeout = aiohttp.ClientTimeout(total=15)
     async with aiohttp.ClientSession(timeout=timeout) as session:
         if source == "kucoin":
+            if tf not in _KUCOIN_TF:
+                return []
             url = ("https://api.kucoin.com/api/v1/market/candles"
                    f"?type={_KUCOIN_TF[tf]}&symbol={symbol}")
             async with session.get(url) as r:
@@ -22,7 +37,7 @@ async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
             candles = [(int(x[0]), float(x[1]), float(x[3]), float(x[4]),
                         float(x[2]), float(x[5])) for x in rows]
             return sorted(candles)[-limit:]
-        interval, rng = _YAHOO_TF[tf]
+        interval, rng, fold = _YAHOO_TF[tf]
         url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
                f"?interval={interval}&range={rng}")
         async with session.get(url, headers={"User-Agent": "Mozilla/5.0"}) as r:
@@ -39,20 +54,15 @@ async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
             if None in (o, h, l, c):
                 continue
             candles.append((int(ts), float(o), float(h), float(l), float(c), float(v or 0)))
-        if tf == "4h":  # Yahoo has no 4h, fold 1h candles into 4h
-            folded = []
-            for i in range(0, len(candles) - 3, 4):
-                grp = candles[i:i + 4]
-                folded.append((grp[0][0], grp[0][1], max(g[2] for g in grp),
-                               min(g[3] for g in grp), grp[-1][4], sum(g[5] for g in grp)))
-            candles = folded
+        candles = _fold(candles, fold)
         return candles[-limit:]
 
 _TD_SYMBOLS = {"GOLD": "XAU/USD", "XAUUSD": "XAU/USD", "XAU": "XAU/USD",
                "SILVER": "XAG/USD", "XAGUSD": "XAG/USD", "OIL": "WTI/USD",
                "USOIL": "WTI/USD", "WTI": "WTI/USD"}
 _TD_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
-          "1h": "1h", "4h": "4h", "1d": "1day", "1w": "1week"}
+          "45m": "45min", "1h": "1h", "2h": "2h", "4h": "4h",
+          "1d": "1day", "1w": "1week", "1mo": "1month"}
 
 
 def _td_symbol(display: str):
@@ -67,7 +77,7 @@ async def fetch_twelvedata(display: str, tf: str, limit: int = 90):
     """Broker-grade forex/gold candles, or [] without key/on error."""
     key = os.environ.get("TWELVEDATA_API_KEY", "").strip()
     sym = _td_symbol(display)
-    if not key or not sym:
+    if not key or not sym or tf not in _TD_TF:
         return []
     import datetime as _dt
     url = ("https://api.twelvedata.com/time_series"
@@ -100,8 +110,11 @@ _OANDA_SYMBOLS = {"GOLD": "XAU_USD", "XAUUSD": "XAU_USD", "XAU": "XAU_USD",
                   "NAS100": "NAS100_USD", "NASDAQ": "NAS100_USD", "NAS": "NAS100_USD",
                   "US30": "US30_USD", "DOW": "US30_USD",
                   "SPX": "SPX500_USD", "SP500": "SPX500_USD", "US500": "SPX500_USD", "SPX500": "SPX500_USD"}
-_OANDA_TF = {"1m": "M1", "5m": "M5", "15m": "M15", "30m": "M30",
-             "1h": "H1", "4h": "H4", "1d": "D", "1w": "W"}
+_OANDA_TF = {"1m": "M1", "5m": "M5", "10m": "M10", "15m": "M15",
+             "30m": "M30", "1h": "H1", "2h": "H2", "3h": "H3", "4h": "H4",
+             "6h": "H6", "12h": "H12", "1d": "D", "1w": "W", "1mo": "M"}
+# OANDA has no 3m/45m: fold 1m/15m candles
+_OANDA_FOLD = {"3m": ("1m", 3), "45m": ("15m", 3)}
 
 
 def _oanda_symbol(display: str):
@@ -134,6 +147,9 @@ async def fetch_oanda(display: str, tf: str, limit: int = 90):
     sym = _oanda_symbol(display)
     if not token or not sym:
         return []
+    if tf in _OANDA_FOLD:
+        base, n = _OANDA_FOLD[tf]
+        return _fold(await fetch_oanda(display, base, limit * n), n)[-limit:]
     host = os.environ.get("OANDA_HOST", "https://api-fxpractice.oanda.com").strip()
     url = (f"{host}/v3/instruments/{sym}/candles"
            f"?granularity={_OANDA_TF[tf]}&count={limit}&price=M")
@@ -147,14 +163,17 @@ async def fetch_oanda(display: str, tf: str, limit: int = 90):
     except Exception:
         return []
 
-_OKX_TF = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m",
-           "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W"}
+_OKX_TF = {"1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m",
+           "1h": "1H", "2h": "2H", "4h": "4H", "6h": "6H", "12h": "12H",
+           "1d": "1D", "1w": "1W", "1mo": "1M"}
 _COINBASE_TF = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800,
                 "1h": 3600, "4h": 21600, "1d": 86400}
 
 
 async def fetch_okx(symbol: str, tf: str, limit: int = 90):
     """OKX public candles backup, no key. symbol like BTC-USDT."""
+    if tf not in _OKX_TF:
+        return []
     try:
         timeout = aiohttp.ClientTimeout(total=15)
         url = ("https://www.okx.com/api/v5/market/candles"
@@ -189,10 +208,17 @@ async def fetch_coinbase(symbol: str, tf: str, limit: int = 90):
         return []
 
 
+_BINANCE_FOLD = {"10m": ("5m", 2), "45m": ("15m", 3), "3h": ("1h", 3)}
+
+
 async def fetch_binance(symbol: str, tf: str, limit: int = 90):
+    if tf in _BINANCE_FOLD:
+        base, n = _BINANCE_FOLD[tf]
+        return _fold(await fetch_binance(symbol, base, limit * n), n)[-limit:]
     try:
         pair = symbol.replace("-", "")
-        url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={tf}&limit={limit}"
+        interval = "1M" if tf == "1mo" else tf
+        url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={interval}&limit={limit}"
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
             async with session.get(url) as r:
                 rows = await r.json()

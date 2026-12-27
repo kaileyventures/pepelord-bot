@@ -412,15 +412,15 @@ class PepeLordBot(discord.Client):
             return
         low_prompt = prompt.lower()
         if self.settings["charts"] and (" vs " in low_prompt or "grid" in low_prompt):
-            tf_m = _re.search(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)
+            tf_m = _re.search(r"\b(\d+(?:m|h)|1d|1w|1mo)\b", low_prompt)
             tf = tf_m.group(1) if tf_m else "1h"
             found = [(m.start(), m.group(1))
-                     for m in _re.finditer(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)]
+                     for m in _re.finditer(r"\b(\d+(?:m|h)|1d|1w|1mo)\b", low_prompt)]
             if "grid" in low_prompt:
                 # bare numbers in a grid are minutes: eu 15 1h grid = 15m + 1h
                 for m in _re.finditer(r"(?<![\w.])(\d{1,3})(?![\w.])", low_prompt):
-                    tf_guess = {1:"1m",3:"3m",5:"5m",15:"15m",30:"30m",45:"45m",
-                                60:"1h",120:"2h",240:"4h"}.get(int(m.group(1)))
+                    tf_guess = {1:"1m",3:"3m",5:"5m",10:"10m",15:"15m",30:"30m",45:"45m",
+                                60:"1h",120:"2h",180:"3h",240:"4h",360:"6h",720:"12h"}.get(int(m.group(1)))
                     if tf_guess:
                         found.append((m.start(), tf_guess))
             all_tfs = []
