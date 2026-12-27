@@ -717,3 +717,87 @@ async def last_price(raw_symbol: str):
     """Latest close for price alerts, same feeds as charts."""
     made = await make_chart(raw_symbol, "1m", count=5)
     return made[3] if made else None
+
+
+async def _candles_for(raw_symbol: str, tf: str, count=120):
+    """(display, candles) via the same main feeds as make_chart."""
+    resolved = resolve_symbol(raw_symbol, loose=True)
+    if not resolved:
+        return None, []
+    display, source, symbol = resolved
+    candles = []
+    if display in _OANDA_SYMBOLS or (len(display) == 6 and display[:3] in _FOREX_CCYS):
+        candles = await fetch_oanda(display, tf, count)
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_binance(symbol, tf, count)
+    if len(candles) < 5 and source == "yahoo":
+        candles = await fetch_twelvedata(display, tf, count)
+    if len(candles) < 5:
+        candles = await fetch_candles(source, symbol, tf, count)
+    return display, sorted(candles, key=lambda c: c[0])
+
+
+def render_compare_png(name_a, candles_a, name_b, candles_b, tf) -> bytes:
+    """Two symbols, one chart, both lines as % change from the start."""
+    from PIL import Image, ImageDraw
+    W, H = 1920, 1080
+    img = Image.new("RGB", (W, H), (17, 21, 33))
+    d = ImageDraw.Draw(img)
+    font = chart_font
+    series = []
+    for candles in (candles_a, candles_b):
+        base = candles[0][4]
+        series.append([(c[4] - base) / base * 100 for c in candles])
+    hi = max(max(s) for s in series); lo = min(min(s) for s in series)
+    pad = (hi - lo) * 0.1 or 0.1
+    hi, lo = hi + pad, lo - pad
+    left, right, top, bottom = 24, W - 140, 130, H - 70
+    def y(v):
+        return top + (hi - v) / (hi - lo) * (bottom - top)
+    for i in range(5):
+        v = lo + (hi - lo) * i / 4
+        d.line([(left, y(v)), (right, y(v))], fill=(38, 46, 66), width=1)
+        d.text((right + 12, y(v)), f"{v:+.2f}%", font=font(20),
+               fill=(150, 175, 160), anchor="lm")
+    d.line([(left, y(0)), (right, y(0))], fill=(90, 100, 130), width=2)
+    d.text((24, 16), f"{name_a} vs {name_b}  {tf}", font=font(25, True),
+           fill=(240, 248, 243))
+    for (name, s), col, x in zip(((name_a, series[0]), (name_b, series[1])),
+                                 ((255, 193, 7), (38, 198, 218)), (24, 360)):
+        d.text((x, 58), f"{name} {s[-1]:+.2f}%", font=font(21, True), fill=col)
+        pts = [(left + i * (right - left) / max(len(s) - 1, 1), y(v))
+               for i, v in enumerate(s)]
+        d.line(pts, fill=col, width=3)
+    d.text((24, H - 44), "both lines = % change from chart start",
+           font=font(18), fill=(150, 175, 160))
+    buf = _io.BytesIO(); img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+async def make_compare(raw_a: str, raw_b: str, tf: str):
+    name_a, candles_a = await _candles_for(raw_a, tf)
+    name_b, candles_b = await _candles_for(raw_b, tf)
+    if len(candles_a) < 5 or len(candles_b) < 5:
+        return None
+    return name_a, name_b, render_compare_png(name_a, candles_a, name_b, candles_b, tf)
+
+
+async def make_grid(raw_symbols, tf: str, opts=None):
+    """Up to 4 charts in one image, 2x2 (2 symbols = side by side)."""
+    from PIL import Image
+    made = []
+    for raw in raw_symbols[:4]:
+        chart = await make_chart(raw, tf, count=90, opts=opts)
+        if chart:
+            made.append(chart)
+    if len(made) < 2:
+        return None
+    cols = 2
+    rows = (len(made) + 1) // 2
+    cell_w, cell_h = 960, 1080 // rows
+    grid = Image.new("RGB", (1920, 1080), (17, 21, 33))
+    for idx, chart in enumerate(made):
+        im = Image.open(_io.BytesIO(chart[2])).resize((cell_w - 4, cell_h - 4))
+        grid.paste(im, ((idx % cols) * cell_w + 2, (idx // cols) * cell_h + 2))
+    buf = _io.BytesIO(); grid.save(buf, "PNG")
+    return [c[0] for c in made], buf.getvalue()

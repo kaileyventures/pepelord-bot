@@ -241,6 +241,12 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(bot.SESSION_POSTS[8][1], ["XAUUSD", "NAS100", "EURUSD"])
         self.assertIn("USDJPY", bot.SESSION_POSTS[19][1])
 
+    def test_compare_render(self):
+        a = [(i, 100, 101, 99, 100 + i * 0.1, 1) for i in range(60)]
+        b = [(i, 100, 101, 99, 100 - i * 0.1, 1) for i in range(60)]
+        png = bot.render_compare_png("DXY", a, "EURUSD", b, "1h")
+        self.assertTrue(png.startswith(b"\x89PNG"))
+
     def test_render(self):
         candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
         png = bot.render_chart_png("TEST", "1h", candles)

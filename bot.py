@@ -25,7 +25,7 @@ import dashboard
 from brain import (  # noqa: F401
     admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
 from charts import (  # noqa: F401
-    fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price)
+    fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price, make_compare, make_grid, render_compare_png)
 from config import (  # noqa: F401
     log, BOT_NAME, NY_TZ, GEMINI_MODEL, GROQ_MODEL, DEFAULT_MODE, ALLOWED_CHANNELS, GUILD_ID, MODES, FALLBACKS, SETTINGS)
 from learn import (  # noqa: F401
@@ -410,6 +410,30 @@ class PepeLordBot(discord.Client):
             except Exception:
                 await message.reply("calendar feed is down rn bro, try again in a bit.", mention_author=False)
             return
+        low_prompt = prompt.lower()
+        if self.settings["charts"] and (" vs " in low_prompt or "grid" in low_prompt):
+            tf_m = _re.search(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)
+            tf = tf_m.group(1) if tf_m else "1h"
+            toks = [t for t in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", prompt)
+                    if t.lower() not in ("chart", "grid", "vs", "compare", "send", "show", "bro", "please", "the", "me")
+                    and resolve_symbol(t, loose=True)]
+            async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
+                if "grid" in low_prompt and len(toks) >= 2:
+                    made = await make_grid(toks[:4], tf, opts=await self.chart_opts(toks[0]))
+                    if made:
+                        names, png = made
+                        await message.reply(f"{' · '.join(names)} {tf}, one screen bro.",
+                            file=discord.File(_io.BytesIO(png), filename="grid.png"), mention_author=False)
+                        self.bump("charts"); return
+                elif " vs " in low_prompt and len(toks) >= 2:
+                    made = await make_compare(toks[0], toks[1], tf)
+                    if made:
+                        name_a, name_b, png = made
+                        await message.reply(f"{name_a} vs {name_b} {tf}, % change both lines bro.",
+                            file=discord.File(_io.BytesIO(png), filename="compare.png"), mention_author=False)
+                        self.bump("charts"); return
+            await message.reply("compare/grid nahi banya bro, try: chart dxy vs eurusd 1h, or chart grid gold eurusd nas100 btc 1h.", mention_author=False)
+            return
         if "alert" in prompt.lower() and self.settings.get("price_alerts", True):
             low = prompt.lower()
             mine = [a for a in load_alerts() if a["user"] == message.author.id]
@@ -584,7 +608,7 @@ def help_embed():
     e.add_field(name="/chart symbol timeframe", inline=False,
         value="Live Full HD chart. Examples: `/chart gold 1h`, `/chart BTC 15m`, `/chart NAS100 4h`\nTag me instead: `@Pepe Lord chart gold 1h nv w` (nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid)")
     e.add_field(name="Price alerts", inline=False,
-        value="Tag me: `alert gold 3650` and i DM u when price hits. `my alerts` lists them, `remove alerts` clears them. Indicators by name too: `chart gold 1h vwap`, `supertrend`, `stoch`.")
+        value="Compare: `chart dxy vs eurusd 1h`. Grid: `chart grid gold eurusd nas100 btc 1h`. Alerts: `alert gold 3650` and i DM u when price hits. `my alerts` lists them, `remove alerts` clears them. Indicators by name too: `chart gold 1h vwap`, `supertrend`, `stoch`.")
     e.add_field(name="/heatmap", inline=False, value="Forex heatmap, today % change per pair. Or tag me with `heatmap`.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
