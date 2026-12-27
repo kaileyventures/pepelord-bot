@@ -590,12 +590,20 @@ def resolve_symbol(raw: str):
 def parse_chart_request(text: str):
     """'chart bhej gold 1h' / 'send BTC chart 15m' -> (symbol, tf) or None."""
     low = (text or "").lower()
-    if "chart" not in low and not _re.search(r"\b(1m|5m|15m|30m|1h|4h|1d|1w|nv|ng)\b", low):
-        return None
+    if "chart" not in low and not _re.search(r"\b(\d+m|\d+h|1d|1w|nv|ng)\b", low):
+        # bare symbol like "audusd" also means chart
+        if not any(resolve_symbol(tok) for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{2,9}", text)):
+            return None
     tf = "1h"
-    m = _re.search(r"\b(1m|5m|15m|30m|1h|4h|1d|1w)\b", low)
+    m = _re.search(r"\b(\d+)(m|h)\b", low)
     if m:
-        tf = m.group(1)
+        n, u = int(m.group(1)), m.group(2)
+        mins = n if u == "m" else n * 60
+        tf = min(TIMEFRAMES[:-2], key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
+    elif _re.search(r"\b1d\b", low):
+        tf = "1d"
+    elif _re.search(r"\b1w\b", low):
+        tf = "1w"
     inds = []
     for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict"):
         if name in low:
