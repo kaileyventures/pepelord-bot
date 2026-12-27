@@ -184,7 +184,7 @@ main{padding:16px 16px calc(132px + env(safe-area-inset-bottom))}
 .hero .top{display:flex;align-items:center;gap:12px}
 .search{width:100%}.search input{width:100%}
 .score b{font-size:19px}.score{padding:16px 8px 4px}
-.sess{padding:10px 12px 12px}.cardhead{padding:14px 12px 0}.cardwhy{padding:2px 12px 0}.usage{padding:10px 12px 12px}.quick{padding:12px}
+.sess{padding:10px 12px 12px}.cardhead{padding:14px 16px 8px}.usage{padding:10px 12px 12px}.qarow{margin:0 16px}.hostbox{padding:0 16px 14px}
 .row{flex-direction:column;align-items:stretch;gap:12px;padding:16px;min-height:0}
 .row .qtest{align-self:flex-end}
 .panel .grp{padding-left:16px;padding-right:16px}
@@ -536,7 +536,7 @@ ${(s.hot_topics&&s.hot_topics.length)?'<div class="chips"><span class="chips-lab
 <button class="psw${st.paused?' on':''}" role="switch" aria-checked="${!!st.paused}" aria-label="Pause replies" onclick="set('paused',${!st.paused})"><i></i></button></div>
 <div class="qarow"><div class="qat"><b>Test brains</b><p>Gemini, Groq and OpenRouter</p></div>
 <button class="btn qtest" id="braintest" onclick="brainTest()">Test</button></div>
-<div id="brainout" class="legend" style="padding:0 20px 14px"></div></div>
+<div id="brainout" class="legend" style="padding:0 16px 14px"></div></div>
 </div></section>`}
 ${sec('personality','Personality',grp('How he talks')+
 row('Sarcasm level','Mild teasing, moderate wit, or full savage roast.',
