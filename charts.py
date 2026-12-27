@@ -647,6 +647,56 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    anchor="lm")
         d.text((left + 830, top - 36), "FIB", font=font(18, True),
                fill=(41, 121, 255))
+    if "swing" in indicators:
+        pts = []
+        for i in range(2, len(candles) - 2):
+            if candles[i][2] == max(c[2] for c in candles[i-2:i+3]):
+                pts.append((i, candles[i][2], 1))
+            if candles[i][3] == min(c[3] for c in candles[i-2:i+3]):
+                pts.append((i, candles[i][3], -1))
+        pts.sort()
+        swings = []
+        for pt in pts:
+            if swings and swings[-1][2] == pt[2]:
+                if (pt[2] > 0 and pt[1] > swings[-1][1]) or \
+                   (pt[2] < 0 and pt[1] < swings[-1][1]):
+                    swings[-1] = pt
+            else:
+                swings.append(pt)
+        # drop tiny swings, keep legs worth naming
+        rng = (max(c[2] for c in candles) - min(c[3] for c in candles)) or 1
+        swings = [sw for j, sw in enumerate(swings)
+                  if j == 0 or abs(sw[1] - swings[j-1][1]) > rng * 0.04]
+        def SX(i): return left + step * (i + 0.5)
+        if True:
+            d.line([(SX(i), y(p)) for i, p, _ in swings],
+                   fill=(150, 160, 175), width=2)
+        prev = {}
+        for i, p, side in swings:
+            if side > 0:
+                label = "H" if 1 not in prev else "HH" if p > prev[1] else "LH"
+                col = (46, 230, 107) if label in ("H", "HH") else (255, 138, 101)
+                d.text((SX(i), y(p) - 26), label, font=font(19, True),
+                       fill=col, anchor="mm")
+            else:
+                label = "L" if -1 not in prev else "HL" if p > prev[-1] else "LL"
+                col = (38, 198, 218) if label in ("L", "HL") else (233, 30, 99)
+                d.text((SX(i), y(p) + 26), label, font=font(19, True),
+                       fill=col, anchor="mm")
+            prev[side] = p
+        if True:
+            # mark where a swing broke the one before it
+            for j in range(2, len(swings)):
+                i, p, side = swings[j]
+                pp = swings[j-2][1]
+                if (side > 0 and p > pp) or (side < 0 and p < pp):
+                    for x in range(int(SX(swings[j-2][0])), int(SX(i)), 12):
+                        d.line([(x, y(pp)), (x+7, y(pp))],
+                               fill=(255, 193, 7), width=2)
+                    d.text(((SX(swings[j-2][0])+SX(i))/2, y(pp)-20), "BOS",
+                           font=font(16, True), fill=(255, 193, 7), anchor="mm")
+        d.text((left + 830, top - 36), "SWING", font=font(18, True),
+               fill=(150, 160, 175))
     panel_y = bottom + 10
     if "volume" in indicators:
         vmax = max((c[5] for c in candles), default=0) or 1
