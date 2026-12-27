@@ -861,13 +861,13 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     opts = opts or {}
     from PIL import Image, ImageDraw, ImageFont
     _sz = {"hd": (1280, 720), "fhd": (1920, 1080), "4k": (3840, 2160)}.get(opts.get("chart_size", "fhd"), (1920, 1080))
-    W, H = (int(_sz[0] * 4 / 3), _sz[1]) if wide else _sz
+    W, H = (2560, 1080) if wide else (1920, 1080)
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (255, 255, 255))
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
         try:
-            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3 * H / 1080))
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
             try:
                 f.set_variation_by_axes([14, 750 if bold else 500])
             except Exception:
@@ -895,7 +895,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
         if source in _map:
             _logo = _LI.open(f"assets/logos/{_map[source]}{'' if dark or source!='OANDA' else '-light'}.png").convert("RGBA")
-            _lh=int(32*H/1080); _logo=_logo.resize((int(_logo.width*_lh/_logo.height),_lh))
+            _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
             img.paste(_logo, (int(24+tw+16), 18), _logo)
             if source != "OANDA":
                 d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=(240,248,243) if dark else (20,35,28))
@@ -1187,6 +1187,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         lx = min(max(x, 70), W - 190)  # keep first/last label inside chart
         d.text((lx, H - 26), label, font=font(19),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
+    if _sz[0] > W:
+        img = img.resize((_sz[0] * 4 // 3 if wide else _sz[0], _sz[1]), Image.LANCZOS)
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
@@ -1739,7 +1741,7 @@ async def make_heatmap():
     d = ImageDraw.Draw(img)
     def font(size, bold=False):
         try:
-            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3 * H / 1080))
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
             try: f.set_variation_by_axes([14, 750 if bold else 500])
             except Exception: pass
             return f
