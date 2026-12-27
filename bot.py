@@ -130,7 +130,7 @@ def system_prompt(mode: str) -> str:
         extra += " Confidence override: hedge honestly with looks like / probably, especially on trading calls."
     qstyle = SETTINGS.get("question_style", "direct")
     if qstyle == "ask":
-        extra += " Question style override: when a trading question lacks timeframe or style, ask one short question before answering."
+        extra += " Question style override: only when a trading question truly lacks timeframe and style, ask one short question. If a timeframe like 4h is already in the message, never ask it back, just answer."
     lang = SETTINGS.get("language_mix", "english")
     if lang == "desi":
         extra += " Language override: English base, but a little desi slang like bro, scene, paisa is welcome. Never full Punjabi/Hindi sentences."
@@ -199,7 +199,7 @@ def system_prompt(mode: str) -> str:
         "their style once in casual English, like how do u trade btw, SMC/ICT, "
         "support resistance or supply demand? and which timeframe, "
         "then answer in that style and remember it from "
-        "your ongoing chat with them. If their style is already in the chat, "
+        "your ongoing chat with them. If the message already carries a timeframe like 4h or 15m, that IS their timeframe, never ask it back. If their style is already in the chat, "
         "use it without asking again. You CAN send a live chart image with "
         "/chart or when tagged asking for a chart, so never invent a price "
         "or level from memory, use the chart or ask their timeframe. "
@@ -638,7 +638,7 @@ def _one_typo(a: str, b: str) -> bool:
 _NOT_TYPOS = {"GOOD", "SOLD", "HOLD", "COLD", "TOLD", "BOLD", "GOLF", "DOWN", "GOLDEN"}
 
 
-def corrected_symbol(raw: str):
+def corrected_symbol(raw: str, loose: bool = False):
     """The symbol the user clearly meant, when they typo'd it. None when
     they typed it right (aliases like gold/xau count as right)."""
     s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
@@ -647,38 +647,50 @@ def corrected_symbol(raw: str):
     cands = (list(_YAHOO_SYMBOLS) + list(_CRYPTO)
              + [c + "USDT" for c in _CRYPTO]
              + [a + b for a in _FOREX_CCYS for b in _FOREX_CCYS if a != b])
-    # golddd / eurusddd: same letter hammered extra times still counts.
-    # Longer names also get two small slips, first three letters intact,
-    # so a real word does not wander into a pair by accident.
+    # People typo every way there is: hammered letters (golddd), wrong
+    # vowel (guldd), swapped letters (gbpjyp), missing letter (silvr).
+    # Strict mode is for a bare word in chat. Loose mode is when the
+    # message already says chart or carries a timeframe, so the intent
+    # is clear and two slips are fine.
     def collapse(x):
         return _re.sub(r"(.)\1+", r"\1", x)
-    def slips(a, b):
-        if _one_typo(a, b) or collapse(a) == collapse(b):
-            return True
-        if len(a) < 6 or a[:3] != b[:3]:
-            return False
+    def skeleton(x):
+        # consonant bones: guldd and gold both read gld
+        return collapse(_re.sub(r"[AEIOU]", "", x))
+    def dist(a, b):
         prev = list(range(len(b) + 1))
         for i, ca in enumerate(a, 1):
             cur = [i]
             for j, cb in enumerate(b, 1):
                 cur.append(min(prev[j] + 1, cur[-1] + 1,
-                               prev[j - 1] + (ca != cb)))
+                               prev[j - 1] + (ca != cb)
+                               - (1 if i > 1 and j > 1 and ca == b[j - 2]
+                                  and a[i - 2] == cb else 0)))
             prev = cur
-        return prev[-1] <= 2
+        return prev[-1]
+    def slips(a, b):
+        if _one_typo(a, b) or collapse(a) == collapse(b):
+            return True
+        if loose:
+            if len(a) >= 4 and a[0] == b[0] and dist(a, b) <= 2:
+                return True
+            return len(a) >= 4 and skeleton(a) == skeleton(b) and len(skeleton(a)) >= 3
+        return len(a) >= 6 and a[:3] == b[:3] and dist(a, b) <= 2
     hits = [c for c in cands if slips(s, c)]
     if not hits:
         return None
-    # Prefer the one sharing the longest start, so eurusdd lands on
-    # EURUSD and not some other pair one letter away.
+    # Closest first, then longest shared start: guldd lands on GOLD,
+    # eurusdd on EURUSD, never some other pair two letters away.
     def score(c):
         n = 0
         while n < min(len(s), len(c)) and s[n] == c[n]:
             n += 1
-        return (n, -abs(len(s) - len(c)))
+        usdt = 1 if c.endswith("USDT") and "UST" in s else 0
+        return (-dist(s, c), usdt, n, -abs(len(s) - len(c)))
     return max(hits, key=score)
 
 
-def resolve_symbol(raw: str):
+def resolve_symbol(raw: str, loose: bool = False):
     """Return (display, source, source_symbol) or None."""
     s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
     if not s:
@@ -686,13 +698,13 @@ def resolve_symbol(raw: str):
     exact = _exact_symbol(s)
     if exact:
         return exact
-    fixed = corrected_symbol(s)
+    fixed = corrected_symbol(s, loose)
     return _exact_symbol(fixed) if fixed else None
 
 
 def typo_note(raw: str) -> str:
     """One light line when a pair name was typo'd, empty when it was not."""
-    fixed = corrected_symbol(raw)
+    fixed = corrected_symbol(raw, loose=True)
     if not fixed:
         return ""
     typed = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
@@ -758,15 +770,18 @@ def parse_chart_request(text: str):
     wide = "w" in words  # w = wide chart
     light = "l" in words  # l = light style
     grid = "ng" not in words  # ng = no grid
+    explicit = "chart" in low or bool(
+        _re.search(r"\b(\d+(m|h)+|1d|1w)\b", low))
     for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
-                           "please", "pls", "bro", "me", "of", "for"):
+                           "please", "pls", "bro", "me", "of", "for",
+                           "what", "which", "timeframe", "price", "send",
+                           "show", "give", "want", "need", "check", "look"):
             continue
-        if resolve_symbol(tok):
+        if resolve_symbol(tok, loose=explicit):
             # A short typo alone ("btcc") is not a chart request. With
             # "chart" or a timeframe beside it, it clearly is.
-            if (corrected_symbol(tok) and "chart" not in low
-                    and not _re.search(r"\b(\d+m|\d+h|1d|1w)\b", low)
+            if (corrected_symbol(tok, loose=explicit) and not explicit
                     and len(tok) < 5 and not any(c.isdigit() for c in tok)):
                 continue
             return tok, tf, "+".join(inds) or "none", wide, light, grid
@@ -1334,7 +1349,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
 async def make_chart(raw_symbol: str, tf: str, indicators="none",
                      style="dark", kind="candles", count=90, grid=True, wide=False, opts=None):
     """Return (display, tf, png_bytes, last_price, change_pct) or None."""
-    resolved = resolve_symbol(raw_symbol)
+    resolved = resolve_symbol(raw_symbol, loose=True)
     if not resolved or tf not in TIMEFRAMES:
         return None
     display, source, symbol = resolved
@@ -1782,6 +1797,17 @@ class PepeLordBot(discord.Client):
                 await message.reply("calendar feed is down rn bro, try again in a bit.", mention_author=False)
             return
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
+        if chart_req:
+            self._last_symbol = getattr(self, "_last_symbol", {})
+            self._last_symbol[(message.channel.id, message.author.id)] = chart_req[0]
+        elif self.settings["charts"] and _re.fullmatch(
+                r"\s*(\d+(m|h)+|1d|1w)\s*[.!?]*\s*", prompt.lower()):
+            # "4h" on its own after a symbol means that symbol, 4h.
+            # Never ask the timeframe back, never answer market closed.
+            last = getattr(self, "_last_symbol", {}).get(
+                (message.channel.id, message.author.id))
+            if last:
+                chart_req = parse_chart_request(last + " " + prompt.strip())
         if chart_req and self.settings.get("chart_cooldown"):
             import time as _t
             _last = getattr(self, "_chart_at", {}).get(message.author.id, 0)

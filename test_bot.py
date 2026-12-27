@@ -184,6 +184,13 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(bot.parse_chart_request("btcc 1h")[0], "btcc")
         # asked for a chart means chart, typo or not, market open or not
         self.assertEqual(bot.parse_chart_request("golddd 1h")[0], "golddd")
+        # wrong vowel plus extra letter, timeframe given: chart, no questions
+        for typed, shown in [("guldd 4h", "XAUUSD"), ("guld 4h", "XAUUSD"),
+                             ("erusd 15m", "EURUSD"), ("silvr 4h", "XAGUSD"),
+                             ("btcust 1h", "BTCUSDT")]:
+            tok = bot.parse_chart_request(typed)[0]
+            self.assertEqual(bot.resolve_symbol(tok, loose=True)[0], shown, typed)
+            self.assertIn(shown, bot.typo_note(tok), typed)
         self.assertIsNone(bot.resolve_symbol("golden"))
 
     def test_crypto_never_market_closed(self):

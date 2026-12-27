@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Smarter typo catch: guldd with a timeframe charts XAUUSD, timeframe-only reply reuses last symbol
 - Dashboard buttery: no page rebuild per tap or search key, nav blur and layout work cut
 - Hammered letters count too (golddd), chart still sent when market is closed
 - Typo in a pair name gets caught, correct broker pair charted with one light line
