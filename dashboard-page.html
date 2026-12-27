@@ -186,7 +186,7 @@ main{padding:16px 16px calc(132px + env(safe-area-inset-bottom))}
 .score b{font-size:19px}.score{padding:16px 8px 4px}
 .sess{padding:10px 12px 12px}.cardhead{padding:14px 16px 8px}.usage{padding:10px 12px 12px}.qarow{margin:0 16px}.hostbox{padding:0 16px 14px}
 .row{flex-direction:column;align-items:stretch;gap:12px;padding:16px;min-height:0}
-.row .qtest{padding:9px 18px;font-size:13.5px}
+.row .qtest{align-self:flex-end}
 .panel .grp{padding-left:16px;padding-right:16px}
 .hint{max-width:none}
 .seg{width:100%}.seg button{flex:1;padding:9px 4px}
@@ -364,7 +364,7 @@ b.disabled=false;b.textContent='Test';
 o.textContent=Object.entries(r.brains||{}).map(([n,v])=>
 n+': '+(v.ok?'OK '+v.ms+'ms':'down ('+v.note+')')).join(' · ')}
 async function act(a){await api('/api/action',{action:a});toast('Done.');load()}
-async function switchHost(btn){btn.disabled=true;const label=btn.querySelector('b'),fill=btn.querySelector('i');label.textContent='Switching…';const before=document.querySelector('.segwrap .on')?.textContent.trim();let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){fill.style.width='0';btn.disabled=false;label.textContent=btn.dataset.label||'Switch';alert(r.error||'Switch failed');return}const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+7);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status')).json();if(s&&s.host&&s.host!==before){clearInterval(iv);fill.style.width='100%';label.textContent='On '+s.host;setTimeout(()=>location.reload(),700)}}catch(e){}if(Date.now()-t0>120000){clearInterval(iv);fill.style.width='100%';setTimeout(()=>location.reload(),800)}},1000)}
+async function switchHost(btn){btn.disabled=true;const label=btn.querySelector('b'),fill=btn.querySelector('i');label.textContent='Switching…';const before=document.querySelector('.segwrap .on')?.textContent.trim();let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){fill.style.width='0';btn.disabled=false;label.textContent=btn.dataset.label||'Switch';alert(r.error||'Switch failed');return}const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+7);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status',{cache:'no-store'})).json();if(s&&s.host&&s.host!==before){clearInterval(iv);fill.style.width='100%';label.textContent='On '+s.host;setTimeout(load,700)}}catch(e){}if(Date.now()-t0>120000)label.textContent='Still switching…'},1000)}
 function dangerConfirm(action,title,msg){
  const old=$('dangerModal');if(old)old.remove();
  const d=document.createElement('div');d.id='dangerModal';

@@ -23,6 +23,7 @@
 - Brain quota section: main brain big, backup brains small below
 - Dashboard cleanup: smaller header, green online dot, grouped Personality and Behaviour controls, Save buttons marked, nav look settings closed by default, danger zone separated
 ### Fixed
+- Host switch finishes inside the button, no reload into the plain switching page
 - Brain test pings count toward quota, usage counts sync between hosts and save atomically
 - Brain quota counts again after the first reply or chart, the shared count book was splitting in two
 - Usage bars stay a sane width in the first days instead of one giant block
