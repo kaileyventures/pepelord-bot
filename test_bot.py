@@ -184,6 +184,15 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(bot.parse_chart_request("btcc 1h")[0], "btcc")
         # asked for a chart means chart, typo or not, market open or not
         self.assertEqual(bot.parse_chart_request("golddd 1h")[0], "golddd")
+        for abbr, shown in [("eu", "EURUSD"), ("gu", "GBPUSD"),
+                            ("uj", "USDJPY"), ("gj", "GBPJPY"),
+                            ("au", "AUDUSD"), ("nu", "NZDUSD"),
+                            ("uc", "USDCAD"), ("uf", "USDCHF"),
+                            ("eg", "EURGBP"), ("ej", "EURJPY"),
+                            ("aj 1h", "AUDJPY"), ("eur", "EURUSD")]:
+            tok = bot.parse_chart_request(abbr)[0]
+            self.assertEqual(bot.resolve_symbol(tok)[0], shown, abbr)
+            self.assertEqual(bot.typo_note(tok), "", abbr)
         # wrong vowel plus extra letter, timeframe given: chart, no questions
         for typed, shown in [("guldd 4h", "XAUUSD"), ("guld 4h", "XAUUSD"),
                              ("erusd 15m", "EURUSD"), ("silvr 4h", "XAGUSD"),

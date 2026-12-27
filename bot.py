@@ -595,6 +595,22 @@ _CRYPTO = {"BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "LINK",
            "DOT", "AVAX", "MATIC", "POL", "SHIB", "PEPE", "TRX", "NEAR",
            "UNI", "ATOM", "FIL", "ARB", "OP", "INJ", "SUI", "APT", "TON"}
 _FOREX_CCYS = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF"}
+# Trader shorthand: EU is EURUSD, GU is GBPUSD, UJ is USDJPY, and so on
+# for every pair. Chart still shows the broker pair name.
+_CCY_LETTER = {"E": "EUR", "G": "GBP", "U": "USD", "J": "JPY",
+               "A": "AUD", "N": "NZD", "C": "CAD", "F": "CHF"}
+# standard base/quote order, so UE also lands on EURUSD
+_PAIR_ORDER = ["EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"]
+_ABBREV = {}
+for _a, _ca in _CCY_LETTER.items():
+    for _b, _cb in _CCY_LETTER.items():
+        if _ca != _cb:
+            _pair = sorted((_ca, _cb), key=_PAIR_ORDER.index)
+            _ABBREV[_a + _b] = _pair[0] + _pair[1]
+# a lone currency means against USD: EUR is EURUSD, JPY is USDJPY
+for _c in _FOREX_CCYS - {"USD"}:
+    _pair = sorted((_c, "USD"), key=_PAIR_ORDER.index)
+    _ABBREV[_c] = _pair[0] + _pair[1]
 
 
 def _exact_symbol(s: str):
@@ -612,6 +628,9 @@ def _exact_symbol(s: str):
         return s + "USDT", "kucoin", s + "-USDT"
     if len(s) == 6 and s[:3] in _FOREX_CCYS and s[3:] in _FOREX_CCYS:
         return s, "yahoo", s + "=X"
+    if s in _ABBREV:
+        pair = _ABBREV[s]
+        return pair, "yahoo", pair + "=X"
     return None
 
 
@@ -739,7 +758,7 @@ def parse_chart_request(text: str):
     low = (text or "").lower()
     if "chart" not in low and not _re.search(r"\b(\d+m|\d+h|1d|1w|nv|ng)\b", low):
         # bare symbol like "audusd" also means chart
-        if not any(resolve_symbol(tok) for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{2,9}", text)):
+        if not any(resolve_symbol(tok) for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text)):
             return None
     tf = "1h"
     m = _re.search(r"\b(\d+)(m|h)+\b", low)
@@ -777,6 +796,8 @@ def parse_chart_request(text: str):
                            "please", "pls", "bro", "me", "of", "for",
                            "what", "which", "timeframe", "price", "send",
                            "show", "give", "want", "need", "check", "look"):
+            continue
+        if tok.upper() == "AJ" and not explicit:
             continue
         if resolve_symbol(tok, loose=explicit):
             # A short typo alone ("btcc") is not a chart request. With

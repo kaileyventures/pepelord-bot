@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Pair shorthand charts the real pair: EU, GU, UJ, GJ and every other combo
 - Nav elastic bounce back, lag fixes stay
 - Smarter typo catch: guldd with a timeframe charts XAUUSD, timeframe-only reply reuses last symbol
 - Dashboard buttery: no page rebuild per tap or search key, nav blur and layout work cut
