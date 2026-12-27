@@ -630,7 +630,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         _label_end = lx + _half
         d.text((lx, H - 26), label, font=font(19),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
-    if _sz[0] > W:
+    if _sz[0] > W and not opts.get("_wh"):
         img = img.resize((_sz[0] * 4 // 3 if wide else _sz[0], _sz[1]), Image.LANCZOS)
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
