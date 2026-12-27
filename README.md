@@ -190,7 +190,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 |---|---|
 | Symbol | `gold`, `silver`, `oil`, `BTC`, `ETH`, `SOL`, any USDT coin, forex pairs like `EURUSD`, `NAS100`, `US30`, `SPX`, `DXY` |
 | Timeframe | `1m` `3m` `5m` `10m` `15m` `30m` `45m` `1h` `2h` `3h` `4h` `6h` `12h` `1d` `1w` `1mo`, plus any custom `17m` / `90m` / `5h` you type |
-| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, VWAP, Supertrend, Stochastic, auto-Fibonacci (levels editable in dashboard), zigzag with HH/LL/HL/LH and BOS, SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
+| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, VWAP, Supertrend, Stochastic, auto-Fibonacci (levels editable in dashboard), zigzag with HH/LL/HL/LH, ICT order blocks and FVG, SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
 | Style | dark (default) or light |
 | Kind | candles (default) or line |
 | Candles | 50, 90 (default), 150, 200 |

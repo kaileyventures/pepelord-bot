@@ -670,7 +670,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         def SX(i): return left + step * (i + 0.5)
         if True:
             d.line([(SX(i), y(p)) for i, p, _ in swings],
-                   fill=(150, 160, 175), width=2)
+                   fill=(41, 121, 255), width=2)
         prev = {}
         for i, p, side in swings:
             if side > 0:
@@ -690,11 +690,71 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 i, p, side = swings[j]
                 pp = swings[j-2][1]
                 if (side > 0 and p > pp) or (side < 0 and p < pp):
-                    for x in range(int(SX(swings[j-2][0])), int(SX(i)), 12):
-                        d.line([(x, y(pp)), (x+7, y(pp))],
-                               fill=(255, 193, 7), width=2)
-                    d.text(((SX(swings[j-2][0])+SX(i))/2, y(pp)-20), "BOS",
-                           font=font(16, True), fill=(255, 193, 7), anchor="mm")
+                    col = (46, 230, 107) if side > 0 else (255, 82, 82)
+                    d.line([(SX(swings[j-2][0]), y(pp)), (SX(i) + step * 4, y(pp))],
+                           fill=col, width=3)
+        # ICT OB: last opposite candle before the displacement leg that
+        # broke structure (BOS). Zone runs right until price mitigates it.
+        overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        labels = []
+        obs = []
+        for j in range(2, len(swings)):
+            i1, p1, s1 = swings[j]
+            pp = swings[j-2][1]
+            if not ((s1 > 0 and p1 > pp) or (s1 < 0 and p1 < pp)):
+                continue
+            i0 = swings[j-1][0]  # leg starts at the swing before the break
+            up = s1 > 0
+            ob = None
+            for i in range(i0, max(i0 - 8, -1), -1):
+                o, c = candles[i][1], candles[i][4]
+                if (up and c < o) or (not up and c > o):
+                    ob = i
+                    break
+            if ob is None:
+                continue
+            ob_lo, ob_hi = candles[ob][3], candles[ob][2]
+            # mitigated once price trades back into the zone after the leg
+            end = len(candles) - 1
+            for i in range(i1, len(candles)):
+                if candles[i][3] <= ob_hi and candles[i][2] >= ob_lo:
+                    end = i
+                    break
+            obs.append((ob, ob_lo, ob_hi, up, end))
+        for ob, ob_lo, ob_hi, up, end in obs[-2:]:
+            col = (46, 230, 107) if up else (255, 82, 82)
+            od.rectangle([SX(ob), y(ob_hi), SX(end), y(ob_lo)],
+                         fill=col + (28,), outline=col + (255,), width=2)
+            labels.append((SX(end) - 10, (y(ob_hi)+y(ob_lo))/2,
+                           "Bu-OB" if up else "Be-OB", col))
+        # ICT FVG: 3-candle imbalance, zone runs right until filled
+        fvgs = []
+        for i in range(2, len(candles)):
+            if candles[i][3] > candles[i-2][2]:
+                gap = (candles[i-2][2], candles[i][3], 1)
+            elif candles[i][2] < candles[i-2][3]:
+                gap = (candles[i][2], candles[i-2][3], -1)
+            else:
+                continue
+            if gap[1] - gap[0] < rng * 0.008:
+                continue
+            end = len(candles) - 1
+            for k in range(i + 1, len(candles)):
+                if candles[k][3] <= gap[0] if gap[2] > 0 else candles[k][2] >= gap[1]:
+                    end = k
+                    break
+            fvgs.append((i, gap, end))
+        for i, (f_lo, f_hi, side), end in fvgs[-3:]:
+            col = (46, 230, 107) if side > 0 else (233, 30, 99)
+            od.rectangle([SX(i-1), y(f_hi), SX(end), y(f_lo)],
+                         fill=col + (55,), outline=col + (200,), width=2)
+            labels.append((SX(end) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col))
+        img.paste(Image.alpha_composite(img.convert("RGBA"), overlay)
+                  .convert("RGB"), (0, 0))
+        d = ImageDraw.Draw(img)
+        for lx, ly, text, col in labels:
+            d.text((lx, ly), text, font=font(19, True), fill=col, anchor="rm")
         d.text((left + 830, top - 36), "ZIGZAG", font=font(18, True),
                fill=(150, 160, 175))
     panel_y = bottom + 10
