@@ -695,7 +695,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                                fill=(255, 193, 7), width=2)
                     d.text(((SX(swings[j-2][0])+SX(i))/2, y(pp)-20), "BOS",
                            font=font(16, True), fill=(255, 193, 7), anchor="mm")
-        d.text((left + 830, top - 36), "SWING", font=font(18, True),
+        d.text((left + 830, top - 36), "ZIGZAG", font=font(18, True),
                fill=(150, 160, 175))
     panel_y = bottom + 10
     if "volume" in indicators:
