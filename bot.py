@@ -597,31 +597,94 @@ _CRYPTO = {"BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "LINK",
 _FOREX_CCYS = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF"}
 
 
-def resolve_symbol(raw: str):
-    """Return (display, source, source_symbol) or None."""
-    s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
-    if not s:
-        return None
+def _exact_symbol(s: str):
     if s in _YAHOO_SYMBOLS:
         # Chart shows the broker pair name, not whatever alias was typed:
         # xau and gold both read XAUUSD on the chart.
         canon = {"GOLD": "XAUUSD", "XAU": "XAUUSD", "SILVER": "XAGUSD",
                  "OIL": "USOIL", "WTI": "USOIL", "NAS": "NAS100",
                  "NASDAQ": "NAS100", "DOW": "US30", "SPX": "SPX500",
-                 "SP500": "SPX500", "US500": "SPX500"}
+                 "SP500": "SPX500", "US500": "SPX500", "XAGUSD": "XAGUSD"}
         return canon.get(s, s), "yahoo", _YAHOO_SYMBOLS[s]
     if s.endswith("USDT") and len(s) > 4:
         return s, "kucoin", s[:-4] + "-USDT"
     if s in _CRYPTO:
         return s + "USDT", "kucoin", s + "-USDT"
-    import difflib as _dl
-    _all=list(_YAHOO_SYMBOLS)+list(_CRYPTO)+[a+b for a in _FOREX_CCYS for b in _FOREX_CCYS if a!=b]
-    _m=_dl.get_close_matches(s,_all,1,0.75)
-    if _m and _m[0]!=s:
-        return resolve_symbol(_m[0])
     if len(s) == 6 and s[:3] in _FOREX_CCYS and s[3:] in _FOREX_CCYS:
         return s, "yahoo", s + "=X"
     return None
+
+
+def _one_typo(a: str, b: str) -> bool:
+    """One insert, delete, swap or letter change. Nothing wilder, so a
+    normal word does not turn into a random pair."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        if len(diff) == 1:
+            return True
+        return (len(diff) == 2 and diff[1] == diff[0] + 1
+                and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]])
+    short, long = (a, b) if len(a) < len(b) else (b, a)
+    i = 0
+    while i < len(short) and short[i] == long[i]:
+        i += 1
+    return short[i:] == long[i + 1:]
+
+
+# Plain English words one letter away from a symbol. Typing these is
+# talking, not asking for a chart.
+_NOT_TYPOS = {"GOOD", "SOLD", "HOLD", "COLD", "TOLD", "BOLD", "GOLF", "DOWN"}
+
+
+def corrected_symbol(raw: str):
+    """The symbol the user clearly meant, when they typo'd it. None when
+    they typed it right (aliases like gold/xau count as right)."""
+    s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    if not s or s in _NOT_TYPOS or _exact_symbol(s):
+        return None
+    cands = (list(_YAHOO_SYMBOLS) + list(_CRYPTO)
+             + [c + "USDT" for c in _CRYPTO]
+             + [a + b for a in _FOREX_CCYS for b in _FOREX_CCYS if a != b])
+    hits = [c for c in cands if _one_typo(s, c)]
+    if not hits:
+        return None
+    # Prefer the one sharing the longest start, so eurusdd lands on
+    # EURUSD and not some other pair one letter away.
+    def score(c):
+        n = 0
+        while n < min(len(s), len(c)) and s[n] == c[n]:
+            n += 1
+        return (n, -abs(len(s) - len(c)))
+    return max(hits, key=score)
+
+
+def resolve_symbol(raw: str):
+    """Return (display, source, source_symbol) or None."""
+    s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    if not s:
+        return None
+    exact = _exact_symbol(s)
+    if exact:
+        return exact
+    fixed = corrected_symbol(s)
+    return _exact_symbol(fixed) if fixed else None
+
+
+def typo_note(raw: str) -> str:
+    """One light line when a pair name was typo'd, empty when it was not."""
+    fixed = corrected_symbol(raw)
+    if not fixed:
+        return ""
+    typed = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    display = _exact_symbol(fixed)[0]
+    return random.choice([
+        f"close bro, it's {display}, not {typed}.",
+        f"spelling took a small loss there. {display} it is.",
+        f"fixed that typo before the market could. {display}.",
+        f"bold spelling. anyway, {display}.",
+    ])
 
 
 def fmt_price(v) -> str:
@@ -682,6 +745,12 @@ def parse_chart_request(text: str):
                            "please", "pls", "bro", "me", "of", "for"):
             continue
         if resolve_symbol(tok):
+            # A short typo alone ("btcc") is not a chart request. With
+            # "chart" or a timeframe beside it, it clearly is.
+            if (corrected_symbol(tok) and "chart" not in low
+                    and not _re.search(r"\b(\d+m|\d+h|1d|1w)\b", low)
+                    and len(tok) < 5 and not any(c.isdigit() for c in tok)):
+                continue
             return tok, tf, "+".join(inds) or "none", wide, light, grid
     return None
 
@@ -1718,9 +1787,12 @@ class PepeLordBot(discord.Client):
             if made:
                 display, tf, png, last, change = made
                 _pct = f" ({change:+.2f}%)" if self.settings.get("caption_pct", True) else ""
+                note = typo_note(chart_req[0])
                 cap = (f"{display} {tf}, {fmt_price(last)}{_pct}."
                        if self.settings.get("chart_caption") == "plain"
                        else f"{display} {tf}, {fmt_price(last)}{_pct}. here u go, now talk.")
+                if note:
+                    cap = note + " " + cap
                 await message.reply(cap,
                     file=discord.File(_io.BytesIO(png), filename="chart.png"),
                     mention_author=False)
@@ -1993,8 +2065,10 @@ async def chart(interaction: discord.Interaction, symbol: str,
             "oil type symbols.")
         return
     display, tf, png, last, change = made
+    note = typo_note(symbol)
     await interaction.followup.send(
-        f"{display} {tf}, {fmt_price(last)}" + (f" ({change:+.2f}%)" if bot.settings.get("caption_pct", True) else "") + ". here u go, now talk.",
+        (note + " " if note else "")
+        + f"{display} {tf}, {fmt_price(last)}" + (f" ({change:+.2f}%)" if bot.settings.get("caption_pct", True) else "") + ". here u go, now talk.",
         file=discord.File(_io.BytesIO(png), filename="chart.png"))
     bot.bump("charts")
 
