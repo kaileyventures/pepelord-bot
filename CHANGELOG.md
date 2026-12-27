@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Personal assistant learning: corrections become lessons never repeated, personal facts remembered
 - Pair shorthand charts the real pair: EU, GU, UJ, GJ and every other combo
 - Nav elastic bounce back, lag fixes stay
 - Smarter typo catch: guldd with a timeframe charts XAUUSD, timeframe-only reply reuses last symbol

@@ -603,6 +603,7 @@ row('Banned words','Words the bot must never use, comma separated.',
 txt('banned_words','banned',st.banned_words,200,'word1, word2')))}
 ${sec('behaviour','Behaviour',grp('Replies')+
 row('Self-learning','Watch server chat and learn people, topics and slang over time. Replies only when tagged, learning is silent.',tog('learning',st.learning))+
+row('Lessons learned',((s.lessons&&s.lessons.length)?s.lessons.map(x=>x.replace(/</g,'&lt;')).join('<br>'):'No corrections yet. When someone says the bot got it wrong, the lesson lands here and is never repeated.')+'<br>'+(s.facts_count||0)+' personal facts remembered.','<span></span>')+
 row('DM replies','Answer people who message the bot directly.',tog('dm_replies',st.dm_replies))+
 row('Reply without tag','Also answer when someone replies to a bot message, no tag needed.',
 tog('reply_to_bot',st.reply_to_bot))+

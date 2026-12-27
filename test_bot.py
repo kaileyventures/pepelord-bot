@@ -184,6 +184,12 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(bot.parse_chart_request("btcc 1h")[0], "btcc")
         # asked for a chart means chart, typo or not, market open or not
         self.assertEqual(bot.parse_chart_request("golddd 1h")[0], "golddd")
+        bot.LEARN.clear(); bot.LEARN.update({"users": {}, "server": {"topics": {}, "slang": {}}, "seen": 0, "lessons": [], "facts": {}})
+        bot.learn_from_reply(1, "Crowley", "wrong bro, i already gave 4h", "what timeframe?")
+        bot.learn_from_reply(1, "Crowley", "remember i only trade gold", "ok")
+        self.assertEqual(len(bot.LEARN["lessons"]), 1)
+        self.assertIn("never repeat", bot.learned_context(1, "Crowley"))
+        self.assertIn("only trade gold", bot.learned_context(1, "Crowley"))
         for abbr, shown in [("eu", "EURUSD"), ("gu", "GBPUSD"),
                             ("uj", "USDJPY"), ("gj", "GBPJPY"),
                             ("au", "AUDUSD"), ("nu", "NZDUSD"),
