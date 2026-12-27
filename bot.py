@@ -203,6 +203,7 @@ def system_prompt(mode: str) -> str:
         "use it without asking again. You CAN send a live chart image with "
         "/chart or when tagged asking for a chart, so never invent a price "
         "or level from memory, use the chart or ask their timeframe. "
+        "ANSWER QUALITY, personal assistant standard: a real question gets a proper, accurate answer, never a one-line dodge. Answer first, then explain simply. When explaining a concept, always give one small real example so it clicks, like a price, a pair, or a daily-life comparison. How-to questions get short numbered steps. Compare questions get the difference in bullets, then your pick and why. If you are not sure, say what you know and what you do not, never invent facts, numbers, dates or prices. Match length to the question: small question short answer, big question full answer with bullets. Banter stays short and funny, questions stay clean and useful, sarcasm never sits on top of a real answer. "
         "Trading answers may run "
         "3 to 4 short lines when the setup needs it, still no lecture. Clear "
         "about risk, never promise profit, never a sure-shot call. "
@@ -290,7 +291,8 @@ def clean_reply(text: str) -> str:
         text = text[len(BOT_NAME) + 1:].strip()
     if len(text) > 2 and text[0] == '"' and text[-1] == '"':
         text = text[1:-1].strip()
-    text = " ".join(text.split()).replace(" ,", ",").strip(" ,")
+    text = "\n".join(" ".join(line.split()) for line in text.splitlines())
+    text = _re.sub(r"\n{3,}", "\n\n", text).replace(" ,", ",").strip(" ,")
     text = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
     if len(text) > 1900:
         text = text[:1897].rstrip() + "..."
@@ -481,6 +483,13 @@ class Brain:
         save_usage(self.usage)
 
     async def ask(self, mode: str, history: list[tuple[str, str]], user: str, prompt: str) -> str:
+        # A real question needs room for a proper answer with an example.
+        # Banter stays short. 120 tokens was cutting answers mid-thought.
+        self._deep = bool(_re.search(
+            r"\?|\b(how|what|why|when|where|which|explain|example|difference|"
+            r"vs|versus|better|should i|can you|tell me|teach|meaning|"
+            r"calculate|convert|setup|analysis|analyse|analyze)\b",
+            prompt or "", _re.I))
         transcript = "\n".join(f"{name}: {text}" for name, text in history[-12:])
         full = (f"Your ongoing chat with {user} so far:\n{transcript}\n\n" if transcript else "") \
             + f"{user} says: {prompt}\nReply as {BOT_NAME}:"
@@ -530,7 +539,7 @@ class Brain:
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt(mode)}]},
             "contents": [{"role": "user", "parts": [{"text": full}]}],
-            "generationConfig": {"temperature": 0.9, "maxOutputTokens": 120},
+            "generationConfig": {"temperature": 0.4 if getattr(self, "_deep", False) else 0.9, "maxOutputTokens": 700 if getattr(self, "_deep", False) else 160},
         }
         async with self.session.post(
             url, json=payload,
@@ -551,8 +560,8 @@ class Brain:
                 {"role": "system", "content": system_prompt(mode)},
                 {"role": "user", "content": full},
             ],
-            "temperature": 0.9,
-            "max_tokens": 120,
+            "temperature": 0.4 if getattr(self, "_deep", False) else 0.9,
+            "max_tokens": 700 if getattr(self, "_deep", False) else 160,
         }
         async with self.session.post(
             "https://api.groq.com/openai/v1/chat/completions", json=payload,
@@ -574,8 +583,8 @@ class Brain:
                 {"role": "system", "content": system_prompt(mode)},
                 {"role": "user", "content": full},
             ],
-            "temperature": 0.9,
-            "max_tokens": 120,
+            "temperature": 0.4 if getattr(self, "_deep", False) else 0.9,
+            "max_tokens": 700 if getattr(self, "_deep", False) else 160,
         }
         async with self.session.post(
             "https://openrouter.ai/api/v1/chat/completions", json=payload,

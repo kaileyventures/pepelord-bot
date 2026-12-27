@@ -184,6 +184,8 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(bot.parse_chart_request("btcc 1h")[0], "btcc")
         # asked for a chart means chart, typo or not, market open or not
         self.assertEqual(bot.parse_chart_request("golddd 1h")[0], "golddd")
+        self.assertIn("\n- point", bot.clean_reply("Answer.\n- point one"))
+        self.assertIn("ANSWER QUALITY", bot.system_prompt("full"))
         bot.LEARN.clear(); bot.LEARN.update({"users": {}, "server": {"topics": {}, "slang": {}}, "seen": 0, "lessons": [], "facts": {}})
         bot.learn_from_reply(1, "Crowley", "wrong bro, i already gave 4h", "what timeframe?")
         bot.learn_from_reply(1, "Crowley", "remember i only trade gold", "ok")
