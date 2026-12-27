@@ -534,6 +534,17 @@ const txt=(key,id,val,max,ph)=>`<span class="inline">
 <input type="text" id="${id}" maxlength="${max}" placeholder="${ph}"
 value="${String(val||'').replaceAll('"','&quot;')}">
 <button class="btn savebtn" onclick="set('${key}',$('${id}').value)">Save</button></span>`;
+const kz=(key,id,val)=>{const a=String(val||'').split('|');
+const nm=a[0]||'',st0=a[1]||'00:00',en=a[2]||'00:00',col=a[3]||'#26c6da',op=a[4]||35,show=a[5]!=='0';
+return `<span class="inline" style="flex-wrap:wrap;gap:6px;align-items:center">
+<input type="text" id="${id}n" maxlength="24" value="${nm.replaceAll('"','&quot;')}" style="width:86px;padding:5px 9px;font-size:13px" title="Name">
+<input type="time" id="${id}s" value="${st0}" title="Start, New York" style="color-scheme:dark;width:102px;padding:5px 7px;font-size:13px">
+<input type="time" id="${id}e" value="${en}" title="End, New York" style="color-scheme:dark;width:102px;padding:5px 7px;font-size:13px">
+<input type="color" id="${id}c" value="${col}" title="Pick any colour" style="width:30px;height:30px;padding:0;border:none;border-radius:50%;cursor:pointer;background:none" oninput="$('${id}h').value=this.value">
+<input type="text" id="${id}h" value="${col}" maxlength="7" style="width:70px;padding:5px 7px;font-size:13px" title="Hex colour" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))$('${id}c').value=this.value">
+<input type="number" id="${id}o" min="0" max="100" value="${op}" style="width:50px;padding:5px 7px;font-size:13px" title="Band opacity">
+<label style="display:flex;gap:5px;align-items:center;color:var(--dim);font-size:13px;cursor:pointer"><input type="checkbox" id="${id}v" ${show?'checked':''} style="width:17px;height:17px;accent-color:var(--green)">Show</label>
+<button class="btn savebtn" onclick="set('${key}',[$('${id}n').value,$('${id}s').value,$('${id}e').value,$('${id}h').value,$('${id}o').value,$('${id}v').checked?'1':'0'].join('|'))">Save</button></span>`};
 const num=(key,id,val,min,max)=>`<span class="inline">
 <input type="number" id="${id}" min="${min}" max="${max}" value="${val}">
 <button class="btn savebtn" onclick="set('${key}',+$('${id}').value)">Save</button></span>`;
@@ -660,11 +671,12 @@ row('Chart size','HD, Full HD or 4K image.',seg('chart_size',st.chart_size||'fhd
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+
 grp('Fibonacci')+row('Fib levels','Comma separated, used by chart gold 1h fib.',txt('fib_levels','fiblevels',st.fib_levels||'0,0.5,0.62,0.705,0.79,0.886,1,1.1',80,'0,0.5,0.62,0.79,1'))+
 grp('ICT killzones')+
-row('Asian killzone','Name | start | end | colour | opacity. New York time. Used by chart gold 1h ict.',txt('kz_asian','kzasian',st.kz_asian||'Asian|20:00|00:00|#26c6da|35',80,'Asian|20:00|00:00|#26c6da|35'))+
-row('London killzone','Name | start | end | colour | opacity. New York time.',txt('kz_london','kzlondon',st.kz_london||'London|02:00|05:00|#ab47bc|35',80,'London|02:00|05:00|#ab47bc|35'))+
-row('New York AM killzone','Name | start | end | colour | opacity. New York time.',txt('kz_nyam','kznyam',st.kz_nyam||'NY AM|07:00|10:00|#2ee66b|35',80,'NY AM|07:00|10:00|#2ee66b|35'))+
-row('London close killzone','Name | start | end | colour | opacity. New York time.',txt('kz_ldnclose','kzldnclose',st.kz_ldnclose||'LDN Close|10:00|12:00|#ffa726|35',80,'LDN Close|10:00|12:00|#ffa726|35'))+
-row('New York PM killzone','Name | start | end | colour | opacity. New York time.',txt('kz_nypm','kznypm',st.kz_nypm||'NY PM|13:30|16:00|#ec407a|35',80,'NY PM|13:30|16:00|#ec407a|35'))+
+row('Asian killzone','New York time. Colour dot te click, hex type v ho janda.',kz('kz_asian','kzasian',st.kz_asian||'Asian|20:00|00:00|#26c6da|35'))+
+row('London killzone','',kz('kz_london','kzlondon',st.kz_london||'London|02:00|05:00|#ab47bc|35'))+
+row('New York AM killzone','',kz('kz_nyam','kznyam',st.kz_nyam||'NY AM|07:00|10:00|#2ee66b|35'))+
+row('London close killzone','',kz('kz_ldnclose','kzldnclose',st.kz_ldnclose||'LDN Close|10:00|12:00|#ffa726|35'))+
+row('New York PM killzone','',kz('kz_nypm','kznypm',st.kz_nypm||'NY PM|13:30|16:00|#ec407a|35'))+
+row('Killzone tint opacity','How strong the full height killzone tint is on candles. 0 is off.',seg('kz_tint',+st.kz_tint||7,[0,4,7,12,20]))+
 grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
 row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
 ${`<section class="${query||tab==='session'?'on':''}"><h2>Session</h2><div class="stack">

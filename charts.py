@@ -818,7 +818,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             h, m = t.split(":"); return int(h) * 60 + int(m)
         for _key, _def in _kz_def:
             try:
-                _name, _a, _b, _hex, _op = str(opts.get(_key) or _def).split("|")
+                _parts = str(opts.get(_key) or _def).split("|")
+                _name, _a, _b, _hex, _op = _parts[:5]
+                if len(_parts) > 5 and _parts[5].strip() == "0":
+                    continue  # hidden from dashboard
                 _col = tuple(int(_hex.lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
                 _alpha = max(0, min(100, int(_op))) * 255 // 100
                 _a, _b = _mins(_a), _mins(_b)
@@ -835,7 +838,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     _run = _i
                 if not _inside and _run is not None:
                     _x0, _x1 = SX(_run), SX(_i - 1) + step
-                    od.rectangle([_x0, top, _x1, bottom], fill=_col + (_alpha // 5,))
+                    od.rectangle([_x0, top, _x1, bottom], fill=_col + (max(0, min(100, int(opts.get("kz_tint") or 7))) * 255 // 100,))
                     od.rectangle([_x0, top, _x1, top + 20], fill=_col + (_alpha,))
                     od.line([(_x0, top), (_x0, bottom)], fill=_col + (120,), width=1)
                     od.line([(_x1, top), (_x1, bottom)], fill=_col + (120,), width=1)
