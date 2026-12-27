@@ -890,25 +890,24 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     title = f"{display}  {tf}"
     d.text((24, 16), title, font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     tw = d.textlength(title, font=font(25, True))
-    if opts.get("market_closed"):
-        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(229, 72, 77))
-        d.text((24 + tw + 34, 20), "Market closed", font=font(18, True), fill=(229, 72, 77))
-    else:
-        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(46, 230, 107))
-    o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
-    src_txt = f"{source}   " if source else ""
-    _lx = 24
     try:
         from PIL import Image as _LI
         _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
         if source in _map:
             _logo = _LI.open(f"assets/logos/{_map[source]}.png").convert("RGBA")
             _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
-            img.paste(_logo, (24, 52), _logo)
-            _lx = 24 + _logo.width + 10
+            img.paste(_logo, (int(24+tw+16), 14), _logo)
+            d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=accent)
+            tw = tw + 16 + _logo.width + 8 + d.textlength(source, font=font(25, True))
     except Exception:
         pass
-    d.text((_lx, 56), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
+    if opts.get("market_closed"):
+        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(229, 72, 77))
+        d.text((24 + tw + 34, 20), "Market closed", font=font(18, True), fill=(229, 72, 77))
+    else:
+        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(46, 230, 107))
+    o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
+    d.text((24, 56), f"O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
            f"C {last:,.5g}  {change:+.2f}%", font=font(19, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
