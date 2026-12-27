@@ -97,6 +97,23 @@ class TestBot(unittest.TestCase):
         self.assertIn(out, bot.FALLBACKS)
 
 
+class MarketClockTests(unittest.TestCase):
+    def test_forex_clock_dst_and_holiday(self):
+        import datetime as dt
+        winter = dt.datetime(2026, 12, 28, 12, 0, tzinfo=bot.NY_TZ)  # Monday
+        summer = dt.datetime(2027, 7, 5, 12, 0, tzinfo=bot.NY_TZ)    # Monday
+        self.assertEqual(winter.utcoffset(), dt.timedelta(hours=-5))  # EST
+        self.assertEqual(summer.utcoffset(), dt.timedelta(hours=-4))  # EDT
+        self.assertTrue(bot.forex_open_at(winter))
+        self.assertTrue(bot.forex_open_at(summer))
+        christmas = dt.datetime(2026, 12, 25, 12, 0, tzinfo=bot.NY_TZ)  # Friday
+        self.assertFalse(bot.forex_open_at(christmas))
+        fri_close = dt.datetime(2027, 7, 2, 17, 0, tzinfo=bot.NY_TZ)  # Friday 5pm EDT
+        self.assertFalse(bot.forex_open_at(fri_close))
+        sun_open = dt.datetime(2027, 7, 4, 17, 0, tzinfo=bot.NY_TZ)   # Sunday 5pm EDT
+        self.assertTrue(bot.forex_open_at(sun_open))
+
+
 class ChartTests(unittest.TestCase):
     def test_resolve(self):
         self.assertEqual(bot.resolve_symbol("gold")[1], "yahoo")

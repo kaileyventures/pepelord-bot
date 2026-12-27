@@ -655,14 +655,19 @@ uEl.innerHTML='<div class="uhead"><span class="legend">Usage since 25 Dec · '+t
 +'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Usage chart">'+grid+body+labels+'</svg>'
 +'<div class="ulegend"><span><i style="background:#0fa35c"></i>Replies</span><span><i style="background:#26c6da"></i>Charts</span></div>'}
 const sessEl=$('sess');if(sessEl){const now=new Date();
-const utc=new Date(now.toLocaleString('en-US',{timeZone:'UTC'}));
-const mins=utc.getHours()*60+utc.getMinutes(), day=utc.getDay();
-const wk=day>0&&day<6;
-const S=[['Asia',0,540],['London',480,1020],['New York',780,1320]];
+// Each session follows its own city clock, so winter/summer time
+// (EST/EDT, GMT/BST) shifts on its own. Asia 9-18 Tokyo,
+// London 8-17 London, New York 8-17 New York.
+const loc=tz=>{const d=new Date(now.toLocaleString('en-US',{timeZone:tz}));
+return{day:d.getDay(),mins:d.getHours()*60+d.getMinutes(),md:(d.getMonth()+1)+'-'+d.getDate()}};
+const ny=loc('America/New_York');
+const hol=ny.md==='12-25'?'Christmas holiday':ny.md==='1-1'?'New Year holiday':'';
+const S=[['Asia','Asia/Tokyo',540,1080],['London','Europe/London',480,1020],['New York','America/New_York',480,1020]];
 const fmt=m=>Math.floor(m/60)+'h '+(m%60)+'m';
-sessEl.innerHTML=S.map(([n,a,b])=>{const open=wk&&mins>=a&&mins<b;
-const pct=open?((mins-a)/(b-a)*100):(wk&&mins<a&&a-mins<=60?(60-(a-mins))/60*100:0);
-const left=open?('closes in '+fmt(b-mins)):(wk&&mins<a?('opens in '+fmt(a-mins)):'opens next trading day');
+sessEl.innerHTML=S.map(([n,tz,a,b])=>{const t=loc(tz),wk=t.day>0&&t.day<6;
+const open=!hol&&wk&&t.mins>=a&&t.mins<b;
+const pct=open?((t.mins-a)/(b-a)*100):(!hol&&wk&&t.mins<a&&a-t.mins<=60?(60-(a-t.mins))/60*100:0);
+const left=hol||(open?('closes in '+fmt(b-t.mins)):(!hol&&wk&&t.mins<a?('opens in '+fmt(a-t.mins)):'opens next trading day'));
 return '<div class="scard '+(open?'open':'')+'"><i style="transform:scaleX('+(pct/100)+')"></i><b>'+n+' '+(open?'open':'closed')+'</b><small>'+left+'</small></div>'}).join('')}
 if(query&&!document.querySelector('.row:not(.hide)'))$('empty').style.display='block';
 if(keepFocus){const q=$('q');q.focus();

@@ -17,6 +17,7 @@ import os
 import pathlib
 import random
 import time
+from zoneinfo import ZoneInfo
 
 import aiohttp
 import discord
@@ -28,6 +29,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("pepelord")
 
 BOT_NAME = os.getenv("BOT_NAME", "PepeLord")
+NY_TZ = ZoneInfo("America/New_York")  # EST winter, EDT summer, auto
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 DEFAULT_MODE = os.getenv("SARCASM_MODE", "full")  # mild | full | savage
@@ -965,7 +967,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     body_w = max(2, int(step * 0.62))
     if opts.get("chart_sessions"):
         import datetime as _dt
-        _tz = _dt.timezone(_dt.timedelta(hours=-5))
+        _tz = NY_TZ
         _sess = [(19*60, 24*60, (59,130,246)), (0, 3*60, (59,130,246)),
                  (3*60, 12*60, (168,85,247)), (8*60, 17*60, (46,230,107))]
         for i, c in enumerate(candles):
@@ -993,9 +995,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         od = ImageDraw.Draw(ov)
         def X(i): return left + step * (i + 0.5)
         n = len(candles)
-        # killzones, New York UTC-5: London 02-05, NY AM 07-10, NY PM 13:30-16
+        # killzones, New York time: London 02-05, NY AM 07-10, NY PM 13:30-16
         import datetime as _d2
-        nytz = _d2.timezone(_d2.timedelta(hours=-5))
+        nytz = NY_TZ
         kz = [(2*60, 5*60, "London KZ", (66,165,245)), (7*60, 10*60, "NY AM KZ", (46,230,107)),
               (13*60+30, 16*60, "NY PM KZ", (255,193,7))]
         seen_kz = set()
@@ -1179,9 +1181,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                         radius=5, fill=accent)
     d.text((right + 8 + tw / 2, y(last)), tag, font=font(16, True),
            fill=(10, 14, 20), anchor="mm")
-    # bottom time axis, New York UTC-5
+    # bottom time axis, New York time
     import datetime as _dt
-    ist = _dt.timezone(_dt.timedelta(hours=-5))
+    ist = NY_TZ
     fmt = "%d %b" if tf in ("1d", "1w") else "%d %b %H:%M"  # date+time: bare times jumped 09->21->10 across days, no sense
     ticks = 8
     for k in range(ticks):
@@ -1305,7 +1307,7 @@ async def fetch_calendar(session):
     return events
 
 def format_calendar(events, now=None):
-    ny = _dt.timezone(_dt.timedelta(hours=-5))
+    ny = NY_TZ
     now = now or _dt.datetime.now(ny)
     today = now.date()
     rows = []
@@ -1322,7 +1324,7 @@ def format_calendar(events, now=None):
             extra = f" (F {e.get('forecast') or '-'} · P {e.get('previous') or '-'})"
         rows.append((when, f"{dot} {when:%H:%M} {e.get('country','')} {e.get('title','')}{extra}"))
     rows.sort(key=lambda r: r[0])
-    head = f"**Economic calendar · {today:%a %d %b} · New York UTC-5**"
+    head = f"**Economic calendar · {today:%a %d %b} · New York {now:%Z}**"
     if not rows:
         return head + "\nNo high or medium impact events today. Quiet market, enjoy it while it lasts."
     return head + "\n" + "\n".join(r[1] for r in rows[:15]) + \
@@ -1330,22 +1332,32 @@ def format_calendar(events, now=None):
 
 
 
+HOLIDAYS = {(12, 25): "Christmas", (1, 1): "New Year"}
+
+def forex_open_at(ny) -> bool:
+    """NY local time in, forex open or not out. Fri 5pm to Sun 5pm NY
+    closed, Christmas and New Year closed. NY_TZ handles EST/EDT."""
+    if (ny.month, ny.day) in HOLIDAYS:
+        return False
+    wd, mins = ny.weekday(), ny.hour * 60 + ny.minute  # Mon=0 .. Sun=6
+    return not (wd == 5 or (wd == 6 and mins < 17 * 60)
+                or (wd == 4 and mins >= 17 * 60))
+
 def market_status() -> str:
     """Forex/metals/indices close Fri 5pm NY to Sun 5pm NY. Crypto 24/7."""
     import datetime as _dt
-    ny = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=-5)))
-    wd, mins = ny.weekday(), ny.hour * 60 + ny.minute  # Mon=0 .. Sun=6
-    forex_open = not (wd == 5 or (wd == 6 and mins < 17 * 60)
-                      or (wd == 4 and mins >= 17 * 60))
-    when = ny.strftime("%a %d %b %H:%M") + " New York"
-    if forex_open:
+    ny = _dt.datetime.now(NY_TZ)
+    when = ny.strftime("%a %d %b %H:%M %Z") + " New York"
+    if forex_open_at(ny):
         return (f"[market clock: {when}. Forex, gold and indices are OPEN. "
                 f"Crypto trades 24/7.] ")
+    why = HOLIDAYS.get((ny.month, ny.day))
+    closed_for = f"for {why}" if why else "for the weekend, they reopen Sunday 5pm New York"
     return (f"[market clock: {when}. Forex, gold and indices are CLOSED "
-            f"for the weekend, they reopen Sunday 5pm New York. Only "
-            f"crypto trades 24/7. If asked about forex/gold/indices now, "
-            f"say market is closed, last price is Friday close, no live "
-            f"move happening. Never talk like forex is moving right now.] ")
+            f"{closed_for}. Only crypto trades 24/7. If asked about "
+            f"forex/gold/indices now, say market is closed, last price is "
+            f"the last close, no live move happening. Never talk like "
+            f"forex is moving right now.] ")
 
 class PepeLordBot(discord.Client):
     def __init__(self):
@@ -1383,9 +1395,7 @@ class PepeLordBot(discord.Client):
 
     async def chart_opts(self, display=""):
         import datetime as _dt2
-        ny = _dt2.datetime.now(_dt2.timezone(_dt2.timedelta(hours=-5)))
-        wd, mins = ny.weekday(), ny.hour * 60 + ny.minute
-        closed = (wd == 5 or (wd == 6 and mins < 17 * 60) or (wd == 4 and mins >= 17 * 60))
+        closed = not forex_open_at(_dt2.datetime.now(NY_TZ))
         crypto = any(k in display.upper() for k in ("BTC", "ETH", "SOL", "XRP", "DOGE"))
         o = {"market_closed": closed and not crypto}
         o.update({k: self.settings.get(k) for k in
@@ -1465,7 +1475,7 @@ class PepeLordBot(discord.Client):
                         if ch and 25 <= mins <= 35 and key not in sent:
                             sent[key] = when
                             emb = discord.Embed(title=f"{e['country']} {e.get('title','')}", color=0xE5484D,
-                                description=f"in 30 min · {when.astimezone(_d.timezone(_d.timedelta(hours=-5))):%H:%M} New York")
+                                description=f"in 30 min · {when.astimezone(NY_TZ):%H:%M} New York")
                             emb.set_author(name="HIGH IMPACT")
                             emb.add_field(name="Forecast", value=e.get("forecast") or "-")
                             emb.add_field(name="Previous", value=e.get("previous") or "-")
@@ -1948,7 +1958,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     bot.bump("charts")
 
 
-@bot.tree.command(name="news", description="Today's economic calendar, New York UTC-5")
+@bot.tree.command(name="news", description="Today's economic calendar, New York time")
 async def news(interaction: discord.Interaction):
     await interaction.response.defer()
     try:
