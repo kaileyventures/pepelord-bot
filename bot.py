@@ -974,7 +974,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
         _col = (229,72,77) if _imp == "high" else (255,140,0)
         for i, c in enumerate(candles):
-            if c[0] <= _ts < (candles[i+1][0] if i + 1 < len(candles) else _ts + 1):
+            if i + 1 < len(candles) and c[0] <= _ts < candles[i+1][0]:
                 _x = left + step * (i + .5)
                 _bg = (17,21,33) if dark else (255,255,255)
                 _band = tuple(int(_col[j]*.1+_bg[j]*.9) for j in range(3))
