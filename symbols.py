@@ -203,7 +203,11 @@ def parse_chart_request(text: str):
     elif m:
         n, u = int(m.group(1)), m.group(2)
         mins = n if u == "m" else n * 60
-        tf = min(TIMEFRAMES[:-3], key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
+        # any custom timeframe works: 17m, 90m, 5h... folded from
+        # smaller candles in charts.py. Cap at a day.
+        tf = f"{n}{u}" if 1 <= mins <= 1440 else min(
+            TIMEFRAMES[:-3],
+            key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
     elif _re.search(r"\b1d\b", low):
         tf = "1d"
     elif _re.search(r"\b1w\b", low):

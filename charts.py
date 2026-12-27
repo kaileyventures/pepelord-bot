@@ -22,6 +22,24 @@ def _fold(candles, n):
     return out
 
 
+def _base_fold(tf):
+    """Custom timeframe -> (base tf, fold count). 17m = 1m x17,
+    90m = 45m x2, 5h = 1h x5. None if not a plain m/h timeframe."""
+    m = __import__("re").fullmatch(r"(\d+)(m|h)", tf or "")
+    if not m:
+        return None
+    mins = int(m.group(1)) * (1 if m.group(2) == "m" else 60)
+    if not 1 <= mins <= 1440:
+        return None
+    for base_mins, base in ((720, "12h"), (360, "6h"), (240, "4h"),
+                            (180, "3h"), (120, "2h"), (60, "1h"),
+                            (45, "45m"), (30, "30m"), (15, "15m"),
+                            (10, "10m"), (5, "5m"), (3, "3m"), (1, "1m")):
+        if mins % base_mins == 0 and mins // base_mins > 1:
+            return base, mins // base_mins
+    return None
+
+
 async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
     """Return list of (ts, open, high, low, close) oldest first."""
     timeout = aiohttp.ClientTimeout(total=15)
@@ -218,7 +236,7 @@ async def fetch_binance(symbol: str, tf: str, limit: int = 90):
     try:
         pair = symbol.replace("-", "")
         interval = "1M" if tf == "1mo" else tf
-        url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={interval}&limit={limit}"
+        url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={interval}&limit={min(limit, 1000)}"
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
             async with session.get(url) as r:
                 rows = await r.json()
@@ -664,13 +682,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     return buf.getvalue()
 
 
-async def make_chart(raw_symbol: str, tf: str, indicators="none",
-                     style="dark", kind="candles", count=90, grid=True, wide=False, opts=None):
-    """Return (display, tf, png_bytes, last_price, change_pct) or None."""
-    resolved = resolve_symbol(raw_symbol, loose=True)
-    if not resolved or tf not in TIMEFRAMES:
-        return None
-    display, source, symbol = resolved
+async def _fetch_main(display, source, symbol, tf, count):
+    """Candles from the main feeds in order. (candles, source name)"""
     candles, src_name = [], ""
     # TwelveData forex wicks are freakish vs FX_IDC/Alpha (huge spikes,
     # Nishant caught it). Yahoo forex candles are clean: use Yahoo first
@@ -714,6 +727,26 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     if len(candles) < 5 and source == "kucoin":
         candles = await fetch_coinbase(symbol, tf, count)
         src_name = "Coinbase"
+
+    return candles, src_name
+
+
+async def make_chart(raw_symbol: str, tf: str, indicators="none",
+                     style="dark", kind="candles", count=90, grid=True, wide=False, opts=None):
+    """Return (display, tf, png_bytes, last_price, change_pct) or None."""
+    resolved = resolve_symbol(raw_symbol, loose=True)
+    if not resolved:
+        return None
+    display, source, symbol = resolved
+    if tf in TIMEFRAMES:
+        candles, src_name = await _fetch_main(display, source, symbol, tf, count)
+    else:
+        bf = _base_fold(tf)
+        if not bf:
+            return None
+        base, fold = bf
+        candles, src_name = await _fetch_main(display, source, symbol, base, count * fold)
+        candles = _fold(sorted(candles, key=lambda c: c[0]), fold)[-count:]
     if len(candles) < 5:
         return None
     # TwelveData order flipped the EURUSD chart mirror-image (time ran
@@ -752,6 +785,13 @@ async def _candles_for(raw_symbol: str, tf: str, count=120):
     if not resolved:
         return None, []
     display, source, symbol = resolved
+    if tf not in TIMEFRAMES:
+        bf = _base_fold(tf)
+        if not bf:
+            return display, []
+        base, fold = bf
+        _, candles = await _candles_for(raw_symbol, base, count * fold)
+        return display, _fold(candles, fold)[-count:]
     candles = []
     if display in _OANDA_SYMBOLS or (len(display) == 6 and display[:3] in _FOREX_CCYS):
         candles = await fetch_oanda(display, tf, count)
