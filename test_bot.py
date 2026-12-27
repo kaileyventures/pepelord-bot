@@ -236,6 +236,11 @@ class ChartTests(unittest.TestCase):
         png = bot.render_chart_png("TEST", "1h", candles, "vwap+supertrend+stoch")
         self.assertTrue(png.startswith(b"\x89PNG"))
 
+    def test_scheduled_session_pairs(self):
+        self.assertEqual(bot.SESSION_POSTS[3][1], ["GBPUSD", "EURUSD", "XAUUSD"])
+        self.assertEqual(bot.SESSION_POSTS[8][1], ["XAUUSD", "NAS100", "EURUSD"])
+        self.assertIn("USDJPY", bot.SESSION_POSTS[19][1])
+
     def test_render(self):
         candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
         png = bot.render_chart_png("TEST", "1h", candles)

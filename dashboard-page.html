@@ -629,7 +629,7 @@ row('Quiet hours','Night: no replies midnight to 6am New York.',seg('quiet_hours
 row('Muted users','Names or IDs the bot ignores, comma separated.',txt('muted_users','muted',st.muted_users,300,'name1, name2'))+
 grp('News and tools')+row('Auto news','Live forex, crypto and markets news in #news-.',tog('news_auto',st.news_auto!==false))+
 row('Price alerts','Members set alerts by chat, bot DMs them when price hits.',tog('price_alerts',st.price_alerts!==false))+
-row('Scheduled posts','Gold chart auto-posts at London and New York open, weekdays.',tog('sched_posts',st.sched_posts!==false))+
+row('Scheduled posts','Session open posts its relevant pairs: Asia, London, New York, weekdays.',tog('sched_posts',st.sched_posts!==false))+
 row('Announce','Send a message to #general-chat as the bot.','<span class="inline"><input id="announce" maxlength="1500" placeholder="message to send"><button class="btn" onclick="announce()">Send</button></span>')+
 row('Try a reply','See what the bot would answer, without Discord.','<span class="inline"><input id="testq" maxlength="500" placeholder="ask something"><button class="btn" onclick="testReply()">Test</button></span><div id="testout" class="legend"></div>')+
 row('Status text','Shown under the bot name as Listening to …',

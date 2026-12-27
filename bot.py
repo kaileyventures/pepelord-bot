@@ -32,6 +32,7 @@ from learn import (  # noqa: F401
     LEARN_FILE, TOPIC_WORDS, SLANG_WORDS, _load_learn, LEARN, _learn_dirty, learn_observe, _save_learn, _CORRECTION, _FACT, learn_from_reply, learned_context)
 from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status)
+from scheduled import SESSION_POSTS  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 from symbols import (  # noqa: F401
     TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request)
@@ -180,20 +181,23 @@ class PepeLordBot(discord.Client):
                 if self.settings.get("sched_posts", True):
                     now = _dt.datetime.now(NY_TZ)
                     slot = (now.date(), now.hour)
-                    # London open 3am NY, New York open 8am NY, weekdays only
-                    if now.weekday() < 5 and now.hour in (3, 8) and now.minute < 5 and slot not in sent:
+                    # Asia 7pm, London 3am, New York 8am NY time, weekdays,
+                    # each session posts its own relevant pairs
+                    if (now.weekday() < 5 and now.hour in SESSION_POSTS
+                            and now.minute < 5 and slot not in sent):
                         sent.add(slot)
                         ch = self.get_channel(784490845143302175)
                         if ch and forex_open_at(now):
-                            name = "London open" if now.hour == 3 else "New York open"
-                            made = await make_chart("XAUUSD", "1h", opts=await self.chart_opts("XAUUSD"))
-                            if made:
-                                display, tf, png, last, change = made
-                                await ch.send(
-                                    f"{name}. {display} {tf}, {fmt_price(last)} ({change:+.2f}%). "
-                                    "session start, no dumb entries bro.",
-                                    file=discord.File(_io.BytesIO(png), filename="chart.png"))
-                                self.bump("charts")
+                            name, pairs = SESSION_POSTS[now.hour]
+                            await ch.send(f"{name}. relevant pairs, no dumb entries bro.")
+                            for pair in pairs:
+                                made = await make_chart(pair, "1h", opts=await self.chart_opts(pair))
+                                if made:
+                                    display, tf, png, last, change = made
+                                    await ch.send(
+                                        f"{display} {tf}, {fmt_price(last)} ({change:+.2f}%).",
+                                        file=discord.File(_io.BytesIO(png), filename="chart.png"))
+                                    self.bump("charts")
             except Exception:
                 pass
             await asyncio.sleep(120)
