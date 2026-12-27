@@ -1333,7 +1333,7 @@ class PepeLordBot(discord.Client):
         crypto = any(k in display.upper() for k in ("BTC", "ETH", "SOL", "XRP", "DOGE"))
         o = {"market_closed": closed and not crypto}
         o.update({k: self.settings.get(k) for k in
-             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_sessions", "chart_size")})
+             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_watermark_size_pct", "chart_sessions", "chart_size")})
         if self.settings.get("chart_news"):
             try:
                 import datetime as _dt
