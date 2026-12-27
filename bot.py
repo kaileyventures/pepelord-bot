@@ -623,7 +623,7 @@ def help_embed():
     e.add_field(name="/chart symbol timeframe", inline=False,
         value="Live Full HD chart. Examples: `/chart gold 1h`, `/chart BTC 15m`, `/chart NAS100 4h`\nTag me instead: `@Pepe Lord chart gold 1h nv w` (nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid)")
     e.add_field(name="Price alerts", inline=False,
-        value="Compare: `chart dxy vs eurusd 1h`. Grid: `chart grid gold eurusd nas100 btc 1h`. Alerts: `alert gold 3650` and i DM u when price hits. `my alerts` lists them, `remove alerts` clears them. Indicators by name too: `chart gold 1h vwap`, `supertrend`, `stoch`.")
+        value="Compare: `chart dxy vs eurusd 1h`. Grid: `chart grid gold eurusd nas100 btc 1h`. Alerts: `alert gold 3650` and i DM u when price hits. `my alerts` lists them, `remove alerts` clears them. Indicators by name too: `chart gold 1h vwap`, `supertrend`, `stoch`, `fib`.")
     e.add_field(name="/heatmap", inline=False, value="Forex heatmap, today % change per pair. Or tag me with `heatmap`.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
@@ -732,7 +732,7 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
                 ("Bollinger Bands", "bb"), ("EMA + Bollinger", "ema+bb"),
                 ("MACD", "macd"), ("EMA + MACD", "ema+macd"),
                 ("SMC / ICT", "smc"), ("SMC + EMA", "smc+ema"),
-                ("VWAP", "vwap"), ("Supertrend", "supertrend"),
+                ("VWAP", "vwap"), ("Supertrend", "supertrend"), ("Fibonacci", "fib"),
                 ("Stochastic", "stoch"), ("EMA + VWAP", "ema+vwap"),
                 ("All indicators", "ema+rsi+volume+bb+macd")]],
     style=[app_commands.Choice(name=n, value=v) for n, v in

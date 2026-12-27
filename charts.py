@@ -585,6 +585,32 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d.line(pts, fill=(46, 230, 107), width=2)
         d.text((left + 660, top - 36), "SUPERTREND", font=font(18, True),
                fill=(46, 230, 107))
+    if "fib" in indicators:
+        # auto fibonacci, Nishant's levels: 0, 0.5, 0.62, 0.705, 0.79,
+        # 0.886, 1, 1.1 on the last big swing (last 60 candles)
+        win = candles[-60:]
+        hi_i = max(range(len(win)), key=lambda i: win[i][2])
+        lo_i = min(range(len(win)), key=lambda i: win[i][3])
+        hi_p, lo_p = win[hi_i][2], win[lo_i][3]
+        up = hi_i > lo_i
+        x0 = left + step * (len(candles) - len(win) + min(hi_i, lo_i) + 0.5)
+        grey = (150, 160, 175)
+        levels = [(0.0, (0, 191, 165)), (0.5, grey), (0.62, (41, 121, 255)),
+                  (0.705, (41, 121, 255)), (0.79, (41, 121, 255)),
+                  (0.886, grey), (1.0, grey), (1.1, (255, 23, 68))]
+        ote = [hi_p - (hi_p-lo_p)*r if up else lo_p + (hi_p-lo_p)*r
+               for r in (0.62, 0.79)]
+        d.rectangle([x0, y(max(ote)), right - 190, y(min(ote))],
+                    fill=(24, 38, 78) if dark else (219, 234, 254))
+        for r, col in levels:
+            price = hi_p - (hi_p-lo_p)*r if up else lo_p + (hi_p-lo_p)*r
+            yy = y(price)
+            d.line([(x0, yy), (right - 190, yy)], fill=col, width=2)
+            label = f"{r:g} ({fmt_price(price)})"
+            d.text((right - 180, yy), label, font=font(19), fill=col,
+                   anchor="lm")
+        d.text((left + 830, top - 36), "FIB", font=font(18, True),
+               fill=(41, 121, 255))
     panel_y = bottom + 10
     if "volume" in indicators:
         vmax = max((c[5] for c in candles), default=0) or 1
