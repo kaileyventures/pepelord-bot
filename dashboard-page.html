@@ -582,8 +582,10 @@ row('Wide by default','Tagged charts come ultra-wide with 150 candles.',
 tog('chart_wide',!!st.chart_wide))+
 row('Chart caption','Funny adds a line under the price. Plain is price only.',
 seg('chart_caption',st.chart_caption||'funny',['funny','plain']))+
-row('Watermark','Tradingo x Pepe Lord wordmark on charts.',tog('chart_watermark',st.chart_watermark!==false))+
-row('Watermark size','Wordmark size on charts.',seg('chart_watermark_size',st.chart_watermark_size||'normal',['small','normal','large']))+
+row('Logo','Tradingo x Pepe Lord logo top right on charts.',tog('chart_watermark',st.chart_watermark!==false))+
+row('Logo size','Logo size on charts.',seg('chart_watermark_size',st.chart_watermark_size||'normal',['small','normal','large']))+
+row('Watermark','Black and white watermark bottom left.',tog('chart_watermark_bottom',st.chart_watermark_bottom!==false))+
+row('Watermark opacity','How visible the bottom watermark is.',seg('chart_watermark_opacity',String(st.chart_watermark_opacity??40),['10','25','40','60','80','100']))+
 row('Session shading','Asia, London and New York colour behind candles.',tog('chart_sessions',!!st.chart_sessions))+
 row('Chart size','Image size sent in chat.',seg('chart_size',st.chart_size||'fhd',['hd','fhd','4k']))+
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+

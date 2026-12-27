@@ -879,6 +879,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
         img.paste(wm, (W - 24 - wm.width, 18), wm)
+        if opts.get("chart_watermark_bottom", True):
+            bw = wm.convert("L").convert("RGBA")
+            a = bw.split()[3].point(lambda v: v * int(opts.get("chart_watermark_opacity", 40)) // 100)
+            bw.putalpha(a)
+            img.paste(bw, (24, H - 58 - bw.height - 8), bw)
     except Exception:
         pass
     left, right, top = 24, W - 132, 104
@@ -1306,7 +1311,7 @@ class PepeLordBot(discord.Client):
 
     async def chart_opts(self):
         o = {k: self.settings.get(k) for k in
-             ("chart_watermark", "chart_watermark_size", "chart_sessions", "chart_size")}
+             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_sessions", "chart_size")}
         if self.settings.get("chart_news"):
             try:
                 import datetime as _dt
