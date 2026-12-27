@@ -17,7 +17,7 @@ import aiohttp
 from aiohttp import web
 
 SILLYDEV_SERVER = "775398fd"
-ALTARE_SERVER = "89f52e40-56d9-43a8-81d5-5bc52fd4c54e"
+ALTARE_SERVER = "f02bf670-f87c-4af4-9753-4ae424bff55e"
 
 
 async def _power(host, signal):
