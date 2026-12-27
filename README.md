@@ -214,7 +214,13 @@ pepelord-bot/
 │   ├── wordmark-*.png      Tradingo x Pepe Lord chart logo
 │   └── fonts/
 │       └── Inter.ttf       chart and dashboard font
-├── bot.py                  replies, reactions, GIFs, learning, charts
+├── bot.py                  Discord side only, wires the modules together
+├── config.py               shared settings and constants
+├── symbols.py              pair names, shorthand, typo catching
+├── charts.py               candle data and chart image
+├── brain.py                prompt, Gemini/Groq/OpenRouter, reactions
+├── learn.py                lessons, personal facts, self-learning
+├── news.py                 economic calendar, market clock
 ├── dashboard.py            private admin web dashboard
 ├── dashboard-page.html     dashboard page source
 ├── proxy-worker.js         one-link dashboard proxy logic

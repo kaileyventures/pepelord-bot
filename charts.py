@@ -1,0 +1,643 @@
+"""Candle data and the candlestick image."""
+
+import io as _io
+import os
+
+import aiohttp
+
+from config import NY_TZ
+from symbols import (_FOREX_CCYS, _INDEX_FUTURES, _KUCOIN_TF, _YAHOO_TF,
+                     TIMEFRAMES, fmt_price, resolve_symbol)
+
+async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
+    """Return list of (ts, open, high, low, close) oldest first."""
+    timeout = aiohttp.ClientTimeout(total=15)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        if source == "kucoin":
+            url = ("https://api.kucoin.com/api/v1/market/candles"
+                   f"?type={_KUCOIN_TF[tf]}&symbol={symbol}")
+            async with session.get(url) as r:
+                data = await r.json()
+            rows = data.get("data") or []
+            candles = [(int(x[0]), float(x[1]), float(x[3]), float(x[4]),
+                        float(x[2]), float(x[5])) for x in rows]
+            return sorted(candles)[-limit:]
+        interval, rng = _YAHOO_TF[tf]
+        url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+               f"?interval={interval}&range={rng}")
+        async with session.get(url, headers={"User-Agent": "Mozilla/5.0"}) as r:
+            data = await r.json()
+        result = (data.get("chart") or {}).get("result") or []
+        if not result:
+            return []
+        res = result[0]
+        quote = res["indicators"]["quote"][0]
+        candles = []
+        vols = quote.get("volume") or [0] * len(quote["open"])
+        for ts, o, h, l, c, v in zip(res.get("timestamp") or [], quote["open"],
+                                  quote["high"], quote["low"], quote["close"], vols):
+            if None in (o, h, l, c):
+                continue
+            candles.append((int(ts), float(o), float(h), float(l), float(c), float(v or 0)))
+        if tf == "4h":  # Yahoo has no 4h, fold 1h candles into 4h
+            folded = []
+            for i in range(0, len(candles) - 3, 4):
+                grp = candles[i:i + 4]
+                folded.append((grp[0][0], grp[0][1], max(g[2] for g in grp),
+                               min(g[3] for g in grp), grp[-1][4], sum(g[5] for g in grp)))
+            candles = folded
+        return candles[-limit:]
+
+_TD_SYMBOLS = {"GOLD": "XAU/USD", "XAUUSD": "XAU/USD", "XAU": "XAU/USD",
+               "SILVER": "XAG/USD", "XAGUSD": "XAG/USD", "OIL": "WTI/USD",
+               "USOIL": "WTI/USD", "WTI": "WTI/USD"}
+_TD_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
+          "1h": "1h", "4h": "4h", "1d": "1day", "1w": "1week"}
+
+
+def _td_symbol(display: str):
+    if display in _TD_SYMBOLS:
+        return _TD_SYMBOLS[display]
+    if len(display) == 6 and display[:3] in _FOREX_CCYS:
+        return display[:3] + "/" + display[3:]
+    return None
+
+
+async def fetch_twelvedata(display: str, tf: str, limit: int = 90):
+    """Broker-grade forex/gold candles, or [] without key/on error."""
+    key = os.environ.get("TWELVEDATA_API_KEY", "").strip()
+    sym = _td_symbol(display)
+    if not key or not sym:
+        return []
+    import datetime as _dt
+    url = ("https://api.twelvedata.com/time_series"
+           f"?symbol={sym}&interval={_TD_TF[tf]}&outputsize={limit}"
+           f"&timezone=UTC&apikey={key}")
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url) as r:
+                data = await r.json()
+        values = data.get("values") or []
+        candles = []
+        for v in reversed(values):
+            ts = int(_dt.datetime.strptime(
+                v["datetime"], "%Y-%m-%d %H:%M:%S").replace(
+                tzinfo=_dt.timezone.utc).timestamp())                 if " " in v["datetime"] else int(_dt.datetime.strptime(
+                v["datetime"], "%Y-%m-%d").replace(
+                tzinfo=_dt.timezone.utc).timestamp())
+            candles.append((ts, float(v["open"]), float(v["high"]),
+                            float(v["low"]), float(v["close"]),
+                            float(v.get("volume") or 0)))
+        return candles
+    except Exception:
+        return []
+
+
+_OANDA_SYMBOLS = {"GOLD": "XAU_USD", "XAUUSD": "XAU_USD", "XAU": "XAU_USD",
+                  "SILVER": "XAG_USD", "XAGUSD": "XAG_USD",
+                  "OIL": "WTICO_USD", "USOIL": "WTICO_USD", "WTI": "WTICO_USD",
+                  "NAS100": "NAS100_USD", "NASDAQ": "NAS100_USD", "NAS": "NAS100_USD",
+                  "US30": "US30_USD", "DOW": "US30_USD",
+                  "SPX": "SPX500_USD", "SP500": "SPX500_USD", "US500": "SPX500_USD", "SPX500": "SPX500_USD"}
+_OANDA_TF = {"1m": "M1", "5m": "M5", "15m": "M15", "30m": "M30",
+             "1h": "H1", "4h": "H4", "1d": "D", "1w": "W"}
+
+
+def _oanda_symbol(display: str):
+    if display in _OANDA_SYMBOLS:
+        return _OANDA_SYMBOLS[display]
+    if len(display) == 6 and display[:3] in _FOREX_CCYS and display[3:] in _FOREX_CCYS:
+        return display[:3] + "_" + display[3:]
+    return None
+
+
+def _parse_oanda(data):
+    import datetime as _dt
+    candles = []
+    for c in data.get("candles") or []:
+        mid = c.get("mid") or {}
+        try:
+            ts = int(_dt.datetime.fromisoformat(
+                c["time"].replace("Z", "+00:00")).timestamp())
+            candles.append((ts, float(mid["o"]), float(mid["h"]),
+                            float(mid["l"]), float(mid["c"]),
+                            float(c.get("volume") or 0)))
+        except Exception:
+            continue
+    return candles
+
+
+async def fetch_oanda(display: str, tf: str, limit: int = 90):
+    """OANDA practice broker candles, or [] without token/on error."""
+    token = os.environ.get("OANDA_API_TOKEN", "").strip()
+    sym = _oanda_symbol(display)
+    if not token or not sym:
+        return []
+    host = os.environ.get("OANDA_HOST", "https://api-fxpractice.oanda.com").strip()
+    url = (f"{host}/v3/instruments/{sym}/candles"
+           f"?granularity={_OANDA_TF[tf]}&count={limit}&price=M")
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url, headers={
+                    "Authorization": f"Bearer {token}"}) as r:
+                data = await r.json()
+        return _parse_oanda(data)
+    except Exception:
+        return []
+
+_OKX_TF = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m",
+           "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W"}
+_COINBASE_TF = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800,
+                "1h": 3600, "4h": 21600, "1d": 86400}
+
+
+async def fetch_okx(symbol: str, tf: str, limit: int = 90):
+    """OKX public candles backup, no key. symbol like BTC-USDT."""
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        url = ("https://www.okx.com/api/v5/market/candles"
+               f"?instId={symbol}&bar={_OKX_TF[tf]}&limit={limit}")
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url) as r:
+                data = await r.json()
+        rows = data.get("data") or []
+        candles = [(int(x[0]) // 1000, float(x[1]), float(x[2]),
+                    float(x[3]), float(x[4]), float(x[5])) for x in rows]
+        return sorted(candles)[-limit:]
+    except Exception:
+        return []
+
+
+async def fetch_coinbase(symbol: str, tf: str, limit: int = 90):
+    """Coinbase public candles backup, no key. symbol like BTC-USDT."""
+    if tf not in _COINBASE_TF:
+        return []
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        pair = symbol.replace("-USDT", "-USD")
+        url = (f"https://api.exchange.coinbase.com/products/{pair}/candles"
+               f"?granularity={_COINBASE_TF[tf]}")
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(url, headers={"User-Agent": "PepeLord"}) as r:
+                rows = await r.json()
+        candles = [(int(x[0]), float(x[3]), float(x[2]), float(x[1]),
+                    float(x[4]), float(x[5])) for x in rows]
+        return sorted(candles)[-limit:]
+    except Exception:
+        return []
+
+
+async def fetch_binance(symbol: str, tf: str, limit: int = 90):
+    try:
+        pair = symbol.replace("-", "")
+        url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={tf}&limit={limit}"
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+            async with session.get(url) as r:
+                rows = await r.json()
+        return [(int(x[0])//1000,float(x[1]),float(x[2]),float(x[3]),float(x[4]),float(x[5])) for x in rows]
+    except Exception:
+        return []
+
+def _ema(values, period):
+    k = 2 / (period + 1)
+    out, cur = [], values[0]
+    for v in values:
+        cur = v * k + cur * (1 - k)
+        out.append(cur)
+    return out
+
+
+def _rsi(values, period=14):
+    out = [50.0] * len(values)
+    gains = losses = 0.0
+    for i in range(1, len(values)):
+        diff = values[i] - values[i - 1]
+        gains = (gains * (period - 1) + max(diff, 0)) / period
+        losses = (losses * (period - 1) + max(-diff, 0)) / period
+        out[i] = 100.0 if losses == 0 else 100 - 100 / (1 + gains / losses)
+    return out
+
+
+def render_chart_png(display: str, tf: str, candles, indicators="none",
+                     style="dark", kind="candles", grid=True, source="", wide=False, opts=None) -> bytes:
+    opts = opts or {}
+    from PIL import Image, ImageDraw, ImageFont
+    _sz = {"hd": (1280, 720), "fhd": (1920, 1080), "4k": (3840, 2160)}.get(opts.get("chart_size", "fhd"), (1920, 1080))
+    W, H = (2560, 1080) if wide else (1920, 1080)
+    dark = style != "light"
+    img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (255, 255, 255))
+    d = ImageDraw.Draw(img)
+    def font(size, bold=False):
+        try:
+            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
+            try:
+                f.set_variation_by_axes([14, 750 if bold else 500])
+            except Exception:
+                pass
+            return f
+        except Exception:
+            pass
+        for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
+                     else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",):
+            try:
+                return ImageFont.truetype(path, size)
+            except OSError:
+                pass
+        return ImageFont.load_default()
+    closes = [c[4] for c in candles]
+    last, first = closes[-1], candles[0][1]
+    change = (last - first) / first * 100 if first else 0.0
+    up = change >= 0
+    accent = ((38, 198, 218) if up else (233, 30, 99)) if dark else ((0,121,107) if up else (211,47,47))
+    title = f"{display}  {tf}"
+    d.text((24, 16), title, font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    tw = d.textlength(title, font=font(25, True))
+    try:
+        from PIL import Image as _LI
+        _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
+        if source in _map:
+            _logo = _LI.open(f"assets/logos/{_map[source]}{'' if dark or source!='OANDA' else '-light'}.png").convert("RGBA")
+            _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
+            img.paste(_logo, (int(24+tw+16), 18), _logo)
+            if source != "OANDA":
+                d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=(240,248,243) if dark else (20,35,28))
+                tw = tw + 16 + _logo.width + 8 + d.textlength(source, font=font(25, True))
+            else:
+                tw = tw + 16 + _logo.width
+    except Exception:
+        pass
+    if opts.get("market_closed"):
+        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(229, 72, 77))
+        d.text((24 + tw + 34, 20), "Market closed", font=font(18, True), fill=(229, 72, 77))
+    else:
+        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(46, 230, 107))
+    o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
+    d.text((24, 56), f"O {fmt_price(o_)}  H {fmt_price(h_)}  L {fmt_price(l_)}  "
+           f"C {fmt_price(last)}  {change:+.2f}%", font=font(19, True), fill=accent)
+    # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
+    try:
+        from PIL import Image as _Img
+        if not opts.get("chart_watermark", True):
+            raise ValueError("watermark off")
+        wm = _Img.open("assets/wordmark-dark.png" if dark
+                       else "assets/wordmark-light.png").convert("RGBA")
+        wm_h = {"small": 18, "normal": 26, "large": 40}.get(opts.get("chart_watermark_size", "normal"), 26) * H // 1080
+        wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
+                       _Img.LANCZOS)
+        img.paste(wm, (W - 24 - wm.width, 18), wm)
+        if opts.get("chart_watermark_bottom", True):
+            _pct=int(opts.get("chart_watermark_size_pct",100))
+            bw = wm.resize((wm.width*_pct//100, wm.height*_pct//100)) if _pct!=100 else wm.copy()
+            px = bw.load()
+            for yy in range(bw.height):
+                for xx in range(bw.width):
+                    r, g, b, a0 = px[xx, yy]
+                    if a0:
+                        if dark:
+                            v = 255 if (r + g + b) / 3 > 90 else 0
+                            px[xx, yy] = (v, v, v, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
+                        else:
+                            v = 90 if (r + g + b) / 3 > 90 else 40
+                            px[xx, yy] = (v, v, v, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
+            img.paste(bw, (44, H - 58 - bw.height - 28), bw)
+    except Exception:
+        pass
+    left, right, top = 24, W - 132, 104
+    panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
+    bottom = H - 58 - 96 * len(panels)
+    hi = max(c[2] for c in candles)
+    lo = min(c[3] for c in candles)
+    pad = (hi - lo) * 0.06 or hi * 0.01 or 1
+    hi, lo = hi + pad, lo - pad
+    _lw = max(d.textlength(fmt_price(lo + (hi - lo) * i / 4), font=font(20)) for i in range(5))
+    right = W - max(132, int(_lw) + 28)
+    def y(price):
+        return top + (hi - price) / (hi - lo) * (bottom - top)
+    for i in range(5):
+        p = lo + (hi - lo) * i / 4
+        yy = y(p)
+        if grid:
+            d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
+        d.text((right + 12, yy), f"{fmt_price(p)}", font=font(20),
+               fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
+    step = (right - left) / (len(candles) + 28)  # empty space after last candle
+    body_w = max(2, int(step * 0.62))
+    if opts.get("chart_sessions"):
+        import datetime as _dt
+        _tz = NY_TZ
+        _sess = [(19*60, 24*60, (59,130,246)), (0, 3*60, (59,130,246)),
+                 (3*60, 12*60, (168,85,247)), (8*60, 17*60, (46,230,107))]
+        for i, c in enumerate(candles):
+            _m = _dt.datetime.fromtimestamp(c[0], _tz)
+            _mins = _m.hour * 60 + _m.minute
+            for a, bb, col in _sess:
+                if a <= _mins < bb:
+                    d.rectangle([left + step * i, top, left + step * (i + 1), bottom],
+                                fill=tuple(int(x * .12 + y * .88) for x, y in zip(col, (17,21,33) if dark else (250,252,250))))
+    for _ev in opts.get("news_times", []):
+        _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
+        _col = (229,72,77) if _imp == "high" else (255,140,0)
+        for i, c in enumerate(candles):
+            if i + 1 < len(candles) and c[0] <= _ts < candles[i+1][0]:
+                _x = left + step * (i + .5)
+                _bg = (17,21,33) if dark else (255,255,255)
+                _band = tuple(int(_col[j]*.1+_bg[j]*.9) for j in range(3))
+                d.rectangle([_x-step*.5, top, _x+step*.5, bottom], fill=_band)
+                d.text((_x, bottom - 18), _label, font=font(20, True), fill=_col, anchor="mm", stroke_width=2, stroke_fill=(0,0,0) if dark else (255,255,255))
+                break
+
+    if "smc" in indicators:
+        from PIL import Image as _Im
+        ov = _Im.new("RGBA", (W, H), (0, 0, 0, 0))
+        od = ImageDraw.Draw(ov)
+        def X(i): return left + step * (i + 0.5)
+        n = len(candles)
+        # killzones, New York time: London 02-05, NY AM 07-10, NY PM 13:30-16
+        import datetime as _d2
+        nytz = NY_TZ
+        kz = [(2*60, 5*60, "London KZ", (66,165,245)), (7*60, 10*60, "NY AM KZ", (46,230,107)),
+              (13*60+30, 16*60, "NY PM KZ", (255,193,7))]
+        seen_kz = set()
+        for i, c in enumerate(candles):
+            dt = _d2.datetime.fromtimestamp(c[0], nytz)
+            mins = dt.hour * 60 + dt.minute
+            for a, bb, name, col in kz:
+                if a <= mins < bb:
+                    od.rectangle([X(i)-step/2, top, X(i)+step/2, bottom], fill=col+(18,))
+                    key = (name, dt.date())
+                    if key not in seen_kz:
+                        seen_kz.add(key)
+                        od.text((min(max(X(i),left+4),right-110), top+28), name, font=font(19, True), fill=col+(220,))
+        # swings (fractal 2)
+        sh, sl = [], []
+        for i in range(2, n-2):
+            if candles[i][2] == max(c[2] for c in candles[i-2:i+3]): sh.append(i)
+            if candles[i][3] == min(c[3] for c in candles[i-2:i+3]): sl.append(i)
+        # BOS / CHoCH + order blocks
+        trend = 0; bos = []
+        last_sh = last_sl = None; shi = sli = 0
+        for i in range(n):
+            while shi < len(sh) and sh[shi] < i-1:
+                last_sh = sh[shi]; shi += 1
+            while sli < len(sl) and sl[sli] < i-1:
+                last_sl = sl[sli]; sli += 1
+            c = candles[i][4]
+            if last_sh is not None and c > candles[last_sh][2]:
+                bos.append((last_sh, i, 1, trend == -1)); trend = 1; last_sh = None
+            elif last_sl is not None and c < candles[last_sl][3]:
+                bos.append((last_sl, i, -1, trend == 1)); trend = -1; last_sl = None
+        for s_i, b_i, direc, choch in bos[-3:]:
+            price = candles[s_i][2] if direc > 0 else candles[s_i][3]
+            col = (46,230,107) if direc > 0 else (233,30,99)
+            for x in range(int(X(s_i)), int(X(b_i)), 12):
+                od.line([(x, y(price)), (x+7, y(price))], fill=col+(200,), width=2)
+            od.text(((X(s_i)+X(b_i))/2, y(price)-22), "CHoCH" if choch else "BOS",
+                    font=font(16, True), fill=col+(255,), anchor="mm")
+            # order block: last opposite candle before break
+            for j in range(b_i-1, max(0, b_i-8), -1):
+                o_, c_ = candles[j][1], candles[j][4]
+                if (direc > 0 and c_ < o_) or (direc < 0 and c_ > o_):
+                    od.rectangle([X(j), y(candles[j][2]), right, y(candles[j][3])],
+                                 fill=col+(34,), outline=col+(150,), width=1)
+                    od.text((right-6, (y(candles[j][2])+y(candles[j][3]))/2), "OB",
+                            font=font(15, True), fill=col+(255,), anchor="rm")
+                    break
+        # FVGs, last 6 unfilled
+        fvgs = []
+        for i in range(2, n):
+            if candles[i][3] > candles[i-2][2]:
+                fvgs.append((i-1, candles[i-2][2], candles[i][3], 1))
+            elif candles[i][2] < candles[i-2][3]:
+                fvgs.append((i-1, candles[i][2], candles[i-2][3], -1))
+        shown = 0
+        for i, lo_p, hi_p, direc in reversed(fvgs):
+            if shown >= 4: break
+            filled = any(candles[k][3] <= lo_p if direc > 0 else candles[k][2] >= hi_p
+                         for k in range(i+2, n))
+            if filled: continue
+            col = (38,198,218) if direc > 0 else (255,138,101)
+            od.rectangle([X(i), y(hi_p), right, y(lo_p)], fill=col+(30,),
+                         outline=col+(130,), width=1)
+            od.text((X(i)+6, (y(hi_p)+y(lo_p))/2), "FVG", font=font(19, True),
+                    fill=col+(255,), anchor="lm")
+            shown += 1
+        # equal highs/lows liquidity
+        for swings, direc, name in ((sh, 1, "EQH"), (sl, -1, "EQL")):
+            done = 0
+            for a in range(len(swings)):
+                for bb2 in range(a+1, len(swings)):
+                    pa = candles[swings[a]][2 if direc>0 else 3]
+                    pb = candles[swings[bb2]][2 if direc>0 else 3]
+                    if pa and abs(pa-pb)/pa < 0.0008 and swings[bb2]-swings[a] > 4:
+                        for x in range(int(X(swings[a])), int(X(swings[bb2])), 8):
+                            od.line([(x, y(pa)), (x+4, y(pa))], fill=(255,193,7,220), width=2)
+                        od.text((X(swings[bb2])+6, y(pa)), name, font=font(19, True),
+                                fill=(255,193,7,255), anchor="lm")
+                        done += 1
+                        break
+                if done >= 2: break
+        # premium / discount of last 50
+        win = candles[-50:]
+        rhi, rlo = max(c[2] for c in win), min(c[3] for c in win)
+        mid = (rhi + rlo) / 2
+        for x in range(left, right, 14):
+            od.line([(x, y(mid)), (x+8, y(mid))], fill=(150,175,160,180), width=1)
+        od.text((left+6, y(rhi)+8), "Premium", font=font(15, True), fill=(233,30,99,230))
+        od.text((left+6, y(rlo)-26), "Discount", font=font(15, True), fill=(46,230,107,230))
+        img.paste(_Im.alpha_composite(img.convert("RGBA"), ov).convert("RGB"), (0, 0))
+        d = ImageDraw.Draw(img)
+    for i, (ts, o, h, l, c, v) in enumerate(candles):
+        x = left + step * (i + 0.5)
+        if dark:
+            col = (38, 198, 218) if c >= o else (233, 30, 99); bord = col
+        else:
+            col = (77,182,172) if c >= o else (239,83,80)
+            bord = (0,121,107) if c >= o else (211,47,47)
+        d.line([(x, y(h)), (x, y(l))], fill=bord, width=2)
+        y1, y2 = y(max(o, c)), y(min(o, c))
+        d.rectangle([x - body_w / 2, y1, x + body_w / 2, max(y2, y1 + 2)], fill=col, outline=bord, width=2)
+    if kind == "line":
+        pts = [(left + step * (i + 0.5), y(c[4])) for i, c in enumerate(candles)]
+        d.line(pts, fill=accent, width=3)
+    if "ema" in indicators:
+        for period, col in ((20, (255, 193, 7)), (50, (66, 165, 245))):
+            pts = [(left + step * (i + 0.5), y(v))
+                   for i, v in enumerate(_ema(closes, period))]
+            d.line(pts, fill=col, width=2)
+        d.text((left, top - 36), "EMA20", font=font(18, True), fill=(255, 193, 7))
+        d.text((left + 115, top - 36), "EMA50", font=font(18, True),
+               fill=(66, 165, 245))
+    if "bb" in indicators:
+        import statistics as _st
+        upper, lower = [], []
+        for i in range(len(closes)):
+            win = closes[max(0, i - 19):i + 1]
+            mid = sum(win) / len(win)
+            sd = _st.pstdev(win) if len(win) > 1 else 0
+            upper.append(mid + 2 * sd); lower.append(mid - 2 * sd)
+        for series in (upper, lower):
+            pts = [(left + step * (i + 0.5), y(v)) for i, v in enumerate(series)]
+            d.line(pts, fill=(255, 138, 101), width=2)
+        d.text((left + 230, top - 36), "BB", font=font(18, True),
+               fill=(255, 138, 101))
+    panel_y = bottom + 10
+    if "volume" in indicators:
+        vmax = max((c[5] for c in candles), default=0) or 1
+        vtop, vbot = panel_y, panel_y + 72
+        panel_y = vbot + 14
+        for i, c in enumerate(candles):
+            x = left + step * (i + 0.5)
+            vh = c[5] / vmax * (vbot - vtop)
+            col = (38, 198, 218) if c[4] >= c[1] else (233, 30, 99)
+            d.rectangle([x - body_w / 2, vbot - vh, x + body_w / 2, vbot], fill=col)
+        d.text((left, vtop - 2), "VOL", font=font(16, True),
+               fill=(150, 175, 160) if dark else (90, 110, 100))
+    if "rsi" in indicators:
+        rtop, rbot = panel_y, panel_y + 72
+        panel_y = rbot + 14
+        rsi = _rsi(closes)
+        for level in (30, 50, 70):
+            yy = rbot - level / 100 * (rbot - rtop)
+            d.line([(left, yy), (right, yy)],
+                   fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
+            d.text((right + 10, yy), str(level), font=font(20),
+                   fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
+        pts = [(left + step * (i + 0.5), rbot - v / 100 * (rbot - rtop))
+               for i, v in enumerate(rsi)]
+        d.line(pts, fill=(186, 104, 255), width=2)
+        d.text((left, rtop - 2), f"RSI {rsi[-1]:.0f}", font=font(16, True),
+               fill=(186, 104, 255))
+    if "macd" in indicators:
+        fast, slow = _ema(closes, 12), _ema(closes, 26)
+        macd = [f - sl for f, sl in zip(fast, slow)]
+        signal = _ema(macd, 9)
+        hist = [m - sg for m, sg in zip(macd, signal)]
+        mtop, mbot = panel_y, panel_y + 72
+        peak = max(max(abs(v) for v in macd), max(abs(v) for v in hist), 1e-9)
+        zero = (mtop + mbot) / 2
+        def my(v):
+            return zero - v / peak * (mbot - mtop) / 2
+        d.line([(left, zero), (right, zero)],
+               fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
+        for i, hv in enumerate(hist):
+            x = left + step * (i + 0.5)
+            col = (38, 198, 218) if hv >= 0 else (233, 30, 99)
+            d.rectangle([x - body_w / 2, min(zero, my(hv)),
+                         x + body_w / 2, max(zero, my(hv))], fill=col)
+        for series, col in ((macd, (66, 165, 245)), (signal, (255, 138, 101))):
+            pts = [(left + step * (i + 0.5), my(v)) for i, v in enumerate(series)]
+            d.line(pts, fill=col, width=2)
+        d.text((left, mtop - 2), "MACD", font=font(16, True),
+               fill=(66, 165, 245))
+    # dotted last-price line + tag, inset from right edge
+    for x in range(left, right, 10):
+        d.line([(x, y(last)), (x + 6, y(last))], fill=accent, width=3)
+    tag = f"{fmt_price(last)}"
+    tw = d.textlength(tag, font=font(16, True)) + 16
+    d.rounded_rectangle([right + 8, y(last) - 17, right + 8 + tw, y(last) + 17],
+                        radius=5, fill=accent)
+    d.text((right + 8 + tw / 2, y(last)), tag, font=font(16, True),
+           fill=(10, 14, 20), anchor="mm")
+    # bottom time axis, New York time
+    import datetime as _dt
+    ist = NY_TZ
+    fmt = "%d %b" if tf in ("1d", "1w") else "%d %b %H:%M"  # date+time: bare times jumped 09->21->10 across days, no sense
+    ticks = 8
+    _label_end = 0
+    for k in range(ticks):
+        i = int(k * (len(candles) - 1) / (ticks - 1))
+        x = left + step * (i + 0.5)
+        if grid:
+            d.line([(x, top), (x, bottom)],
+                   fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
+        label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
+        _half = d.textlength(label, font=font(19)) / 2
+        lx = min(max(x, _half + 4), W - _half - 4)  # keep labels inside chart
+        if lx - _half < _label_end + 8:
+            continue  # would overlap the previous label
+        _label_end = lx + _half
+        d.text((lx, H - 26), label, font=font(19),
+               fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
+    if _sz[0] > W:
+        img = img.resize((_sz[0] * 4 // 3 if wide else _sz[0], _sz[1]), Image.LANCZOS)
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+async def make_chart(raw_symbol: str, tf: str, indicators="none",
+                     style="dark", kind="candles", count=90, grid=True, wide=False, opts=None):
+    """Return (display, tf, png_bytes, last_price, change_pct) or None."""
+    resolved = resolve_symbol(raw_symbol, loose=True)
+    if not resolved or tf not in TIMEFRAMES:
+        return None
+    display, source, symbol = resolved
+    candles, src_name = [], ""
+    # TwelveData forex wicks are freakish vs FX_IDC/Alpha (huge spikes,
+    # Nishant caught it). Yahoo forex candles are clean: use Yahoo first
+    # for currency pairs, TwelveData stays for gold/silver/oil.
+    is_forex = len(display) == 6 and display[:3] in _FOREX_CCYS and display[3:] in _FOREX_CCYS
+    if is_forex or display in _OANDA_SYMBOLS:
+        candles = await fetch_oanda(display, tf, count)
+        if len(candles) >= 5:
+            src_name = "OANDA"
+    if source == "yahoo" and not is_forex and len(candles) < 5:
+        candles = await fetch_twelvedata(display, tf, count)
+        if len(candles) >= 5:
+            src_name = "TwelveData"
+    if len(candles) < 5 and display in _INDEX_FUTURES:
+        # Broker index CFDs (Capital.com US Tech 100 etc.) run ~23h like
+        # futures but price near spot. Spot index alone has no overnight
+        # candles, futures alone sit hundreds of points away. Use futures
+        # candles shifted by the spot-futures basis: continuous + right price.
+        fut = await fetch_candles("yahoo", _INDEX_FUTURES[display], tf, count)
+        spot = await fetch_candles("yahoo", symbol, tf, count)
+        if len(fut) >= 5 and spot:
+            sts, sclose = spot[-1][0], spot[-1][4]
+            near = min(fut, key=lambda c: abs(c[0] - sts))
+            off = sclose - near[4]
+            candles = [(c[0], c[1] + off, c[2] + off, c[3] + off,
+                        c[4] + off, c[5] if len(c) > 5 else 0) for c in fut]
+            src_name = "Yahoo Finance"
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_binance(symbol, tf, count)
+        src_name = "Binance"
+    if len(candles) < 5:
+        candles = await fetch_candles(source, symbol, tf, count)
+        src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_okx(symbol, tf, count)
+        src_name = "OKX"
+    if len(candles) < 5 and is_forex:
+        candles = await fetch_twelvedata(display, tf, count)
+        if len(candles) >= 5:
+            src_name = "TwelveData"
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_coinbase(symbol, tf, count)
+        src_name = "Coinbase"
+    if len(candles) < 5:
+        return None
+    # TwelveData order flipped the EURUSD chart mirror-image (time ran
+    # right-to-left, AJ/Nishant caught it vs Alpha). Always sort by time,
+    # and clamp freak bad-tick wicks that squash the whole scale.
+    candles = sorted(candles, key=lambda c: c[0])
+    ranges = sorted(c[2] - c[3] for c in candles)
+    med = ranges[len(ranges) // 2] or 0
+    if med:
+        clean = []
+        for c in candles:
+            hi, lo = c[2], c[3]
+            if hi - lo > 8 * med:
+                hi = min(hi, max(c[1], c[4]) + 2 * med)
+                lo = max(lo, min(c[1], c[4]) - 2 * med)
+            clean.append((c[0], c[1], hi, lo, c[4],
+                          c[5] if len(c) > 5 else 0))
+        candles = clean
+    png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name, wide, opts)
+    last, first = candles[-1][4], candles[0][1]
+    change = (last - first) / first * 100 if first else 0.0
+    return display, tf, png, last, change
+
+

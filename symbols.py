@@ -1,0 +1,237 @@
+"""Pair names: aliases, shorthand, typos. Chart shows broker name."""
+
+import random
+import re as _re
+
+TIMEFRAMES = ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"]
+_KUCOIN_TF = {"1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
+              "1h": "1hour", "4h": "4hour", "1d": "1day", "1w": "1week"}
+_YAHOO_TF = {"1m": ("1m", "1d"), "5m": ("5m", "5d"), "15m": ("15m", "5d"),
+             "30m": ("30m", "1mo"), "1h": ("60m", "1mo"), "4h": ("60m", "3mo"),
+             "1d": ("1d", "6mo"), "1w": ("1wk", "2y")}
+_YAHOO_SYMBOLS = {"GOLD": "GC=F", "XAUUSD": "GC=F", "XAU": "GC=F",
+                  "SILVER": "SI=F", "XAGUSD": "SI=F", "OIL": "CL=F",
+                  "USOIL": "CL=F", "WTI": "CL=F", "NAS100": "^NDX", "NAS": "^NDX",
+                  "NASDAQ": "^NDX", "US30": "^DJI", "DOW": "^DJI",
+                  "SPX": "^GSPC", "SP500": "^GSPC", "US500": "^GSPC",
+                  "DXY": "DX-Y.NYB", "BTCUSD": "BTC-USD", "ETHUSD": "ETH-USD"}
+_INDEX_FUTURES = {"NAS100": "NQ=F", "NASDAQ": "NQ=F", "US30": "YM=F",
+                  "DOW": "YM=F", "SPX": "ES=F", "SP500": "ES=F", "US500": "ES=F", "SPX500": "ES=F"}
+_CRYPTO = {"BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "LINK",
+           "DOT", "AVAX", "MATIC", "POL", "SHIB", "PEPE", "TRX", "NEAR",
+           "UNI", "ATOM", "FIL", "ARB", "OP", "INJ", "SUI", "APT", "TON"}
+_FOREX_CCYS = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF"}
+# Trader shorthand: EU is EURUSD, GU is GBPUSD, UJ is USDJPY, and so on
+# for every pair. Chart still shows the broker pair name.
+_CCY_LETTER = {"E": "EUR", "G": "GBP", "U": "USD", "J": "JPY",
+               "A": "AUD", "N": "NZD", "C": "CAD", "F": "CHF"}
+# standard base/quote order, so UE also lands on EURUSD
+_PAIR_ORDER = ["EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"]
+_ABBREV = {}
+for _a, _ca in _CCY_LETTER.items():
+    for _b, _cb in _CCY_LETTER.items():
+        if _ca != _cb:
+            _pair = sorted((_ca, _cb), key=_PAIR_ORDER.index)
+            _ABBREV[_a + _b] = _pair[0] + _pair[1]
+# a lone currency means against USD: EUR is EURUSD, JPY is USDJPY
+for _c in _FOREX_CCYS - {"USD"}:
+    _pair = sorted((_c, "USD"), key=_PAIR_ORDER.index)
+    _ABBREV[_c] = _pair[0] + _pair[1]
+
+
+def _exact_symbol(s: str):
+    if s in _YAHOO_SYMBOLS:
+        # Chart shows the broker pair name, not whatever alias was typed:
+        # xau and gold both read XAUUSD on the chart.
+        canon = {"GOLD": "XAUUSD", "XAU": "XAUUSD", "SILVER": "XAGUSD",
+                 "OIL": "USOIL", "WTI": "USOIL", "NAS": "NAS100",
+                 "NASDAQ": "NAS100", "DOW": "US30", "SPX": "SPX500",
+                 "SP500": "SPX500", "US500": "SPX500", "XAGUSD": "XAGUSD"}
+        return canon.get(s, s), "yahoo", _YAHOO_SYMBOLS[s]
+    if s.endswith("USDT") and len(s) > 4:
+        return s, "kucoin", s[:-4] + "-USDT"
+    if s in _CRYPTO:
+        return s + "USDT", "kucoin", s + "-USDT"
+    if len(s) == 6 and s[:3] in _FOREX_CCYS and s[3:] in _FOREX_CCYS:
+        return s, "yahoo", s + "=X"
+    if s in _ABBREV:
+        pair = _ABBREV[s]
+        return pair, "yahoo", pair + "=X"
+    return None
+
+
+def _one_typo(a: str, b: str) -> bool:
+    """One insert, delete, swap or letter change. Nothing wilder, so a
+    normal word does not turn into a random pair."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        if len(diff) == 1:
+            return True
+        return (len(diff) == 2 and diff[1] == diff[0] + 1
+                and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]])
+    short, long = (a, b) if len(a) < len(b) else (b, a)
+    i = 0
+    while i < len(short) and short[i] == long[i]:
+        i += 1
+    return short[i:] == long[i + 1:]
+
+
+# Plain English words one letter away from a symbol. Typing these is
+# talking, not asking for a chart.
+_NOT_TYPOS = {"GOOD", "SOLD", "HOLD", "COLD", "TOLD", "BOLD", "GOLF", "DOWN", "GOLDEN"}
+
+
+def corrected_symbol(raw: str, loose: bool = False):
+    """The symbol the user clearly meant, when they typo'd it. None when
+    they typed it right (aliases like gold/xau count as right)."""
+    s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    if not s or s in _NOT_TYPOS or _exact_symbol(s):
+        return None
+    cands = (list(_YAHOO_SYMBOLS) + list(_CRYPTO)
+             + [c + "USDT" for c in _CRYPTO]
+             + [a + b for a in _FOREX_CCYS for b in _FOREX_CCYS if a != b])
+    # People typo every way there is: hammered letters (golddd), wrong
+    # vowel (guldd), swapped letters (gbpjyp), missing letter (silvr).
+    # Strict mode is for a bare word in chat. Loose mode is when the
+    # message already says chart or carries a timeframe, so the intent
+    # is clear and two slips are fine.
+    def collapse(x):
+        return _re.sub(r"(.)\1+", r"\1", x)
+    def skeleton(x):
+        # consonant bones: guldd and gold both read gld
+        return collapse(_re.sub(r"[AEIOU]", "", x))
+    def dist(a, b):
+        prev = list(range(len(b) + 1))
+        for i, ca in enumerate(a, 1):
+            cur = [i]
+            for j, cb in enumerate(b, 1):
+                cur.append(min(prev[j] + 1, cur[-1] + 1,
+                               prev[j - 1] + (ca != cb)
+                               - (1 if i > 1 and j > 1 and ca == b[j - 2]
+                                  and a[i - 2] == cb else 0)))
+            prev = cur
+        return prev[-1]
+    def slips(a, b):
+        if _one_typo(a, b) or collapse(a) == collapse(b):
+            return True
+        if loose:
+            if len(a) >= 4 and a[0] == b[0] and dist(a, b) <= 2:
+                return True
+            return len(a) >= 4 and skeleton(a) == skeleton(b) and len(skeleton(a)) >= 3
+        return len(a) >= 6 and a[:3] == b[:3] and dist(a, b) <= 2
+    hits = [c for c in cands if slips(s, c)]
+    if not hits:
+        return None
+    # Closest first, then longest shared start: guldd lands on GOLD,
+    # eurusdd on EURUSD, never some other pair two letters away.
+    def score(c):
+        n = 0
+        while n < min(len(s), len(c)) and s[n] == c[n]:
+            n += 1
+        usdt = 1 if c.endswith("USDT") and "UST" in s else 0
+        return (-dist(s, c), usdt, n, -abs(len(s) - len(c)))
+    return max(hits, key=score)
+
+
+def resolve_symbol(raw: str, loose: bool = False):
+    """Return (display, source, source_symbol) or None."""
+    s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    if not s:
+        return None
+    exact = _exact_symbol(s)
+    if exact:
+        return exact
+    fixed = corrected_symbol(s, loose)
+    return _exact_symbol(fixed) if fixed else None
+
+
+def typo_note(raw: str) -> str:
+    """One light line when a pair name was typo'd, empty when it was not."""
+    fixed = corrected_symbol(raw, loose=True)
+    if not fixed:
+        return ""
+    typed = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    display = _exact_symbol(fixed)[0]
+    return random.choice([
+        f"close bro, it's {display}, not {typed}.",
+        f"spelling took a small loss there. {display} it is.",
+        f"fixed that typo before the market could. {display}.",
+        f"bold spelling. anyway, {display}.",
+    ])
+
+
+def fmt_price(v) -> str:
+    """Chart price label. Tiny crypto prices (PEPE 0.00000381) must
+    not come out as 3.81e-06."""
+    if v and abs(v) < 0.01:
+        return f"{v:.8f}".rstrip("0")
+    return f"{v:,.5g}"
+
+
+def is_crypto_symbol(raw: str) -> bool:
+    """Crypto trades 24/7, so it never gets the forex market-closed
+    tag. Any USDT pair counts, not just a short list of big coins."""
+    r = resolve_symbol(raw)
+    if not r:
+        return False
+    return r[1] == "kucoin" or r[0] in ("BTCUSD", "ETHUSD")
+
+
+def parse_chart_request(text: str):
+    """'chart bhej gold 1h' / 'send BTC chart 15m' -> (symbol, tf) or None."""
+    low = (text or "").lower()
+    if "chart" not in low and not _re.search(r"\b(\d+m|\d+h|1d|1w|nv|ng)\b", low):
+        # bare symbol like "audusd" also means chart
+        if not any(resolve_symbol(tok) for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text)):
+            return None
+    tf = "1h"
+    m = _re.search(r"\b(\d+)(m|h)+\b", low)
+    if m:
+        n, u = int(m.group(1)), m.group(2)
+        mins = n if u == "m" else n * 60
+        tf = min(TIMEFRAMES[:-2], key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
+    elif _re.search(r"\b1d\b", low):
+        tf = "1d"
+    elif _re.search(r"\b1w\b", low):
+        tf = "1w"
+    inds = []
+    for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict"):
+        if name in low:
+            inds.append("bb" if name == "bollinger" else "smc" if name == "ict" else name)
+    if "no ema" in low or "without ema" in low:
+        inds = [i for i in inds if i != "ema"] or ["none"]
+    if "no indicator" in low or "clean chart" in low:
+        inds = ["none"]
+    words = set(_re.findall(r"[a-z]+", low))
+    for flag, ind in (("v", "volume"), ("r", "rsi"), ("e", "ema")):
+        if flag in words and ind not in inds:
+            inds.append(ind)
+    if "nv" in words:  # nv = no volume
+        inds = [i for i in inds if i != "volume"]
+    if "nr" in words:  # nr = no rsi
+        inds = [i for i in inds if i != "rsi"]
+    wide = "w" in words  # w = wide chart
+    light = "l" in words  # l = light style
+    grid = "ng" not in words  # ng = no grid
+    explicit = "chart" in low or bool(
+        _re.search(r"\b(\d+(m|h)+|1d|1w)\b", low))
+    for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text):
+        if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
+                           "please", "pls", "bro", "me", "of", "for",
+                           "what", "which", "timeframe", "price", "send",
+                           "show", "give", "want", "need", "check", "look"):
+            continue
+        if tok.upper() == "AJ" and not explicit:
+            continue
+        if resolve_symbol(tok, loose=explicit):
+            # A short typo alone ("btcc") is not a chart request. With
+            # "chart" or a timeframe beside it, it clearly is.
+            if (corrected_symbol(tok, loose=explicit) and not explicit
+                    and len(tok) < 5 and not any(c.isdigit() for c in tok)):
+                continue
+            return tok, tf, "+".join(inds) or "none", wide, light, grid
+    return None
+
+
