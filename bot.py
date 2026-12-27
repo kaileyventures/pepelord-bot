@@ -1296,6 +1296,20 @@ class PepeLordBot(discord.Client):
         except Exception:
             self.usage = {}
 
+    async def chart_opts(self):
+        o = {k: self.settings.get(k) for k in
+             ("chart_watermark", "chart_watermark_size", "chart_sessions", "chart_size")}
+        if self.settings.get("chart_news"):
+            try:
+                import datetime as _dt
+                ev = await fetch_calendar(self.session)
+                o["news_times"] = [
+                    _dt.datetime.fromisoformat(str(e.get("date")).replace("Z", "+00:00")).timestamp()
+                    for e in ev if str(e.get("impact", "")).lower() == "high"]
+            except Exception:
+                o["news_times"] = []
+        return o
+
     def bump(self, kind: str) -> None:
         self.stats[kind] = self.stats.get(kind, 0) + 1
         day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
