@@ -590,7 +590,7 @@ def resolve_symbol(raw: str):
 def parse_chart_request(text: str):
     """'chart bhej gold 1h' / 'send BTC chart 15m' -> (symbol, tf) or None."""
     low = (text or "").lower()
-    if "chart" not in low:
+    if "chart" not in low and not _re.search(r"\b(1m|5m|15m|30m|1h|4h|1d|1w|nv|ng)\b", low):
         return None
     tf = "1h"
     m = _re.search(r"\b(1m|5m|15m|30m|1h|4h|1d|1w)\b", low)
