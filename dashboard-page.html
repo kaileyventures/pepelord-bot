@@ -74,8 +74,8 @@ section>h2{font-size:17px;font-weight:700;color:var(--ink);margin:0 0 10px}
 font-size:13px;padding:12px 18px 18px;flex-wrap:wrap;text-align:center}
 .sess{padding:10px 20px 16px}
 .sess .day{position:relative;height:64px;margin-top:20px}
-.sess .seg{position:absolute;z-index:1;height:18px;border-radius:6px;font-size:11px;font-weight:700;padding:2px 8px;color:#0b0f18;overflow:hidden;white-space:nowrap}
-.sess .seg.dim{filter:brightness(.42) saturate(.55)}
+.sess .tseg{position:absolute;z-index:1;height:18px;border-radius:6px;font-size:11px;font-weight:700;padding:2px 8px;color:#0b0f18;overflow:hidden;white-space:nowrap}
+.sess .tseg.dim{filter:brightness(.42) saturate(.55)}
 .sess .now{position:absolute;top:-4px;bottom:8px;width:2px;background:var(--ink)}
 .sess .now span{position:absolute;z-index:2;top:-19px;left:5px;font-size:11px;color:var(--dim);white-space:nowrap;border:0;padding:0 4px;background:var(--panel);border-radius:4px}
 .sess .now span::before{display:none}
@@ -720,7 +720,7 @@ if(open)openNames.push(n);
 if(!hol&&!wknd&&wk&&t.mins<a&&(!next||a-t.mins<next[1]))next=[n,a-t.mins,a];
 const start=((ny.mins-(t.mins-a))%1440+1440)%1440,len=b-a;
 const dim=hol||wknd||!open;
-const piece=(l,w,label)=>'<div class="seg'+(dim?' dim':'')+'" style="left:'+(l/1440*100)+'%;width:'+(w/1440*100)+'%;top:'+top+'px;background:'+c+(n==='London'?';color:#fff':'')+'">'+label+'</div>';
+const piece=(l,w,label)=>'<div class="tseg'+(dim?' dim':'')+'" style="left:'+(l/1440*100)+'%;width:'+(w/1440*100)+'%;top:'+top+'px;background:'+c+(n==='London'?';color:#fff':'')+'">'+label+'</div>';
 segs+=start+len<=1440?piece(start,len,n):piece(start,1440-start,n)+piece(0,start+len-1440,'')});
 const line=hol?hol+' · market closed':wknd?'Weekend · market opens Sunday 5 PM New York time':
 (openNames.length?'<b>'+openNames.join(' + ')+' open</b>':'No session open')+(next?' · '+next[0]+' opens '+clock(((ny.mins+next[1])%1440))+' New York time (in '+fmt(next[1])+')':'');
