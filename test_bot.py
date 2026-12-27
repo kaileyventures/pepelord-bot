@@ -9,6 +9,7 @@ class FakeBrain(bot.Brain):
         self.gemini_key = "x" if gemini is not None else ""
         self.groq_key = "y" if groq is not None else ""
         self._g, self._q = gemini, groq
+        self.usage = {}
 
     async def _gemini(self, mode, full):
         if isinstance(self._g, Exception):
@@ -53,10 +54,11 @@ class TestBot(unittest.TestCase):
         self.assertIn("No Gen Z slang", p)
         self.assertIn("No abuse", p)
         self.assertIn("stay humble", p)
-        self.assertIn("Sarcasm moderate", p)
+        self.assertIn("Savage roast mode", p)
+        self.assertIn("Moderate sarcasm", bot.system_prompt("full"))
         self.assertIn("Ajverse1 IS AJ", p)
         self.assertIn("second person", p)
-        self.assertIn("Diaper Master", p)
+        self.assertIn("React + Gif Master", p)
         self.assertIn("Sound human", p)
         self.assertIn("SMC and ICT", p)
         self.assertIn("live chart image", p)
@@ -82,6 +84,7 @@ class TestBot(unittest.TestCase):
         brain = FakeBrain(gemini="gemini jawab", groq="groq jawab")
         out = asyncio.run(brain.ask("full", [], "AJ", "BTC upar jau?"))
         self.assertEqual(out, "gemini jawab")
+        self.assertEqual(list(brain.usage.values())[0].get("gemini"), 1)
 
     def test_groq_backup_on_gemini_failure(self):
         brain = FakeBrain(gemini=RuntimeError("quota"), groq="groq jawab")

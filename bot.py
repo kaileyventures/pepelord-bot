@@ -11,8 +11,10 @@ import contextlib
 import collections
 import datetime as _dt
 import hashlib
+import json
 import logging
 import os
+import pathlib
 import random
 import time
 
@@ -401,8 +403,9 @@ def learned_context(user_id, user_name):
 class Brain:
     """Gemini first, Groq backup, canned sarcasm if both are down or out of quota."""
 
-    def __init__(self, session: aiohttp.ClientSession):
+    def __init__(self, session: aiohttp.ClientSession, usage: dict | None = None):
         self.session = session
+        self.usage = usage if usage is not None else {}
         self.gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.groq_key = os.getenv("GROQ_API_KEY", "").strip()
         self.openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
@@ -419,14 +422,16 @@ class Brain:
             try:
                 reply = await fn(mode, full)
                 if reply:
-                    import pathlib as _p,json as _j,datetime as _d
-                    _day=_d.datetime.now(_d.timezone.utc).strftime("%Y-%m-%d")
+                    # Count into the bot's own usage dict: the dashboard reads
+                    # that dict, and bump() rewrites usage.json from it, so a
+                    # separate file write here got wiped and quota stayed 0.
+                    day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
+                    self.usage.setdefault(day, {})[name] = \
+                        self.usage.get(day, {}).get(name, 0) + 1
                     try:
-                        _u=_j.loads(_p.Path("usage.json").read_text())
+                        pathlib.Path("usage.json").write_text(json.dumps(self.usage))
                     except Exception:
-                        _u={}
-                    _u.setdefault(_day,{})[name]=_u.get(_day,{}).get(name,0)+1
-                    _p.Path("usage.json").write_text(_j.dumps(_u))
+                        pass
                     return clean_reply(reply)
             except Exception as exc:  # quota, timeout, network: fall through to backup
                 log.warning("%s failed: %s", name, exc)
@@ -1410,7 +1415,7 @@ class PepeLordBot(discord.Client):
 
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()
-        self.brain = Brain(self.session)
+        self.brain = Brain(self.session, self.usage)
         # Guild sync is instant; global sync can take up to an hour, which
         # hid the new /chart command. Default to the Tradingo server.
         guild_id = GUILD_ID if GUILD_ID.isdigit() else "784488286193451069"

@@ -9,7 +9,11 @@
 - Chart controls: logo, session shading, size, caption %, cooldown, news marker
 - Admin names control in dashboard
 - Settings sync between both hosts
+### Improved
+- Dashboard cleanup: smaller header, green online dot, grouped Personality and Behaviour controls, Save buttons marked, nav look settings closed by default, danger zone separated
 ### Fixed
+- Brain quota stayed at 0: replies counted into a file the dashboard never read, and the next stats save wiped it. Now counted in the shared usage the dashboard shows
+- Stale sarcasm mode test, all 12 tests pass again
 - Chart not showing for simple requests like eurusd 30m
 - Watermark and font missing on Altare
 - Saved admin names disappearing after restart
