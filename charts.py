@@ -773,10 +773,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             else:
                 col = (46, 230, 107) if up else (255, 82, 82)
                 name = "Bu-OB" if up else "Be-OB"
-            od.rectangle([SX(start), y(ob_hi), SX(end), y(ob_lo)],
-                         fill=col + (28,), outline=col + (255,), width=2)
-            labels.append((SX(end) - 10, (y(ob_hi)+y(ob_lo))/2,
-                           name, col, 19))
+            zend = min(end, start + 36)
+            od.rectangle([SX(start), y(ob_hi), SX(zend), y(ob_lo)],
+                         fill=col + (12,), outline=col + (110,), width=1)
+            labels.append((SX(zend) - 10, (y(ob_hi)+y(ob_lo))/2,
+                           name, col, 16))
         # ICT FVG: 3-candle imbalance, zone runs right until filled
         fvgs = []
         for i in range(2, len(candles)):
@@ -802,9 +803,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 fvgs.append((i, gap, end))
         for i, (f_lo, f_hi, side), end in fvgs[-3:]:
             col = (255, 255, 255)
-            od.rectangle([SX(i-1), y(f_hi), SX(end), y(f_lo)],
-                         fill=col + (51,))
-            labels.append((SX(end) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col, 12))
+            zend = min(end, i + 36)
+            od.rectangle([SX(i-1), y(f_hi), SX(zend), y(f_lo)],
+                         fill=col + (14,))
+            labels.append((SX(zend) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col, 12))
         # ICT killzones: compact band at the top only, no clutter.
         # Times are New York, editable in dashboard Charts > ICT killzones.
         import datetime as _kdt
@@ -838,12 +840,27 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     _run = _i
                 if not _inside and _run is not None:
                     _x0, _x1 = SX(_run), SX(_i - 1) + step
-                    od.rectangle([_x0, top, _x1, bottom], fill=_col + (max(0, min(100, int(opts.get("kz_tint") or 7))) * 255 // 100,))
+                    _seg = candles[_run:_i]
+                    _sh = max(c[2] for c in _seg) if _seg else 0
+                    _sl = min(c[3] for c in _seg) if _seg else 0
+                    if _seg:
+                        od.rectangle([_x0, y(_sh), _x1, y(_sl)], fill=_col + (max(0, min(100, int(opts.get("kz_tint") or 3))) * 255 // 100,))
                     od.rectangle([_x0, top, _x1, top + 20], fill=_col + (_alpha,))
-                    od.line([(_x0, top), (_x0, bottom)], fill=_col + (120,), width=1)
-                    od.line([(_x1, top), (_x1, bottom)], fill=_col + (120,), width=1)
-                    if _x1 - _x0 > 34 and str(opts.get("kz_names", 1)) != "0":
+                    if _seg:
+                        od.line([(_x0, y(_sh)), (_x0, y(_sl))], fill=_col + (60,), width=1)
+                        od.line([(_x1, y(_sh)), (_x1, y(_sl))], fill=_col + (60,), width=1)
+                    if _seg:
+                        for _yy in (y(_sh), y(_sl)):
+                            _xx = _x0
+                            while _xx < _x1:
+                                od.line([(_xx, _yy), (min(_xx + 8, _x1), _yy)],
+                                        fill=_col + (170,), width=1)
+                                _xx += 14
                         _kz_labels.append(((_x0 + _x1) / 2, _name.strip(), _col))
+                        labels.append((_x1 - 4, y(_sh) - 9, "H", _col, 13))
+                        labels.append((_x1 - 4, y(_sl) + 9, "L", _col, 13))
+                    if not (_x1 - _x0 > 34 and str(opts.get("kz_names", 1)) != "0"):
+                        _kz_labels.pop()
                     _run = None
         img.paste(Image.alpha_composite(img.convert("RGBA"), overlay)
                   .convert("RGB"), (0, 0))

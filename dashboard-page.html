@@ -481,7 +481,7 @@ function kzModal(){
  +'<button class="btn" onclick="kzNames()">Naam '+(String(st.kz_names)==='0'?'off':'on')+'</button></div>'
  +rows
  +'<div style="display:flex;gap:6px;align-items:center;padding:12px 0 2px;flex-wrap:wrap"><span style="color:var(--dim);font-size:13px;flex:1">Tint opacity</span>'
- +[0,4,7,12,20].map(v=>'<button class="btn" onclick="set(&quot;kz_tint&quot;,'+v+')">'+v+'</button>').join('')
+ +[0,2,4,7,12,20].map(v=>'<button class="btn" onclick="set(&quot;kz_tint&quot;,'+v+')">'+v+'</button>').join('')
  +'</div><button class="btn savebtn" id="kzSaveAll" style="width:100%;margin-top:12px">Save all</button></div>';
  document.body.appendChild(d);
  d.onclick=e=>{if(e.target===d)d.remove()};
