@@ -588,12 +588,42 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     if "fib" in indicators:
         # auto fibonacci, Nishant's levels: 0, 0.5, 0.62, 0.705, 0.79,
         # 0.886, 1, 1.1 on the last big swing (last 60 candles)
-        win = candles[-60:]
-        hi_i = max(range(len(win)), key=lambda i: win[i][2])
-        lo_i = min(range(len(win)), key=lambda i: win[i][3])
-        hi_p, lo_p = win[hi_i][2], win[lo_i][3]
-        up = hi_i > lo_i
-        x0 = left + step * (len(candles) - len(win) + min(hi_i, lo_i) + 0.5)
+        # smart swing: last real leg from fractal swings, not the
+        # oldest biggest high/low in the window
+        base = max(0, len(candles) - 80)
+        win = candles[base:]
+        pts = []
+        for i in range(2, len(win) - 2):
+            if win[i][2] == max(c[2] for c in win[i-2:i+3]):
+                pts.append((i, win[i][2], 1))
+            if win[i][3] == min(c[3] for c in win[i-2:i+3]):
+                pts.append((i, win[i][3], -1))
+        pts.sort()
+        # keep alternating extremes, merging same-side runs
+        swings = []
+        for pt in pts:
+            if swings and swings[-1][2] == pt[2]:
+                if (pt[2] > 0 and pt[1] > swings[-1][1]) or \
+                   (pt[2] < 0 and pt[1] < swings[-1][1]):
+                    swings[-1] = pt
+            else:
+                swings.append(pt)
+        legs = [(swings[i], swings[i+1]) for i in range(len(swings) - 1)]
+        if legs:
+            biggest = max(abs(b[1] - a[1]) for a, b in legs) or 1
+            good = [(a, b) for a, b in legs
+                    if abs(b[1] - a[1]) >= biggest * 0.35]
+            a, b = (good or legs)[-1]
+            hi_p, lo_p = max(a[1], b[1]), min(a[1], b[1])
+            up = b[1] > a[1]
+            x0 = left + step * (base + a[0] + 0.5)
+        else:
+            win = candles[-60:]
+            hi_i = max(range(len(win)), key=lambda i: win[i][2])
+            lo_i = min(range(len(win)), key=lambda i: win[i][3])
+            hi_p, lo_p = win[hi_i][2], win[lo_i][3]
+            up = hi_i > lo_i
+            x0 = left + step * (len(candles) - len(win) + min(hi_i, lo_i) + 0.5)
         grey = (150, 160, 175)
         try:
             nums = [float(x) for x in str(opts.get("fib_levels") or
