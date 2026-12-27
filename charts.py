@@ -607,21 +607,13 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             if 0.6 <= r <= 0.8: return (41, 121, 255)
             return grey
         levels = [(r, _fib_col(r)) for r in nums]
-        if opts.get("fib_ote") is not False:
-            try:
-                a, b = [float(x) for x in str(opts.get("fib_ote_zone") or "0.62-0.79").split("-")]
-            except Exception:
-                a, b = 0.62, 0.79
-            ote = [hi_p - (hi_p-lo_p)*r if up else lo_p + (hi_p-lo_p)*r
-                   for r in (a, b)]
-            d.rectangle([x0, y(max(ote)), right - 190, y(min(ote))],
-                        fill=(24, 38, 78) if dark else (219, 234, 254))
         for r, col in levels:
             price = hi_p - (hi_p-lo_p)*r if up else lo_p + (hi_p-lo_p)*r
             yy = y(price)
-            d.line([(x0, yy), (right - 190, yy)], fill=col, width=2)
+            x1 = left + step * (len(candles) - 0.5)
+            d.line([(x0, yy), (x1, yy)], fill=col, width=2)
             label = f"{r:g} ({fmt_price(price)})"
-            d.text((right - 180, yy), label, font=font(19), fill=col,
+            d.text((x1 + 8, yy), label, font=font(18), fill=col,
                    anchor="lm")
         d.text((left + 830, top - 36), "FIB", font=font(18, True),
                fill=(41, 121, 255))
