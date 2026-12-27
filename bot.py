@@ -635,7 +635,7 @@ def _one_typo(a: str, b: str) -> bool:
 
 # Plain English words one letter away from a symbol. Typing these is
 # talking, not asking for a chart.
-_NOT_TYPOS = {"GOOD", "SOLD", "HOLD", "COLD", "TOLD", "BOLD", "GOLF", "DOWN"}
+_NOT_TYPOS = {"GOOD", "SOLD", "HOLD", "COLD", "TOLD", "BOLD", "GOLF", "DOWN", "GOLDEN"}
 
 
 def corrected_symbol(raw: str):
@@ -647,7 +647,25 @@ def corrected_symbol(raw: str):
     cands = (list(_YAHOO_SYMBOLS) + list(_CRYPTO)
              + [c + "USDT" for c in _CRYPTO]
              + [a + b for a in _FOREX_CCYS for b in _FOREX_CCYS if a != b])
-    hits = [c for c in cands if _one_typo(s, c)]
+    # golddd / eurusddd: same letter hammered extra times still counts.
+    # Longer names also get two small slips, first three letters intact,
+    # so a real word does not wander into a pair by accident.
+    def collapse(x):
+        return _re.sub(r"(.)\1+", r"\1", x)
+    def slips(a, b):
+        if _one_typo(a, b) or collapse(a) == collapse(b):
+            return True
+        if len(a) < 6 or a[:3] != b[:3]:
+            return False
+        prev = list(range(len(b) + 1))
+        for i, ca in enumerate(a, 1):
+            cur = [i]
+            for j, cb in enumerate(b, 1):
+                cur.append(min(prev[j] + 1, cur[-1] + 1,
+                               prev[j - 1] + (ca != cb)))
+            prev = cur
+        return prev[-1] <= 2
+    hits = [c for c in cands if slips(s, c)]
     if not hits:
         return None
     # Prefer the one sharing the longest start, so eurusdd lands on
@@ -712,7 +730,7 @@ def parse_chart_request(text: str):
         if not any(resolve_symbol(tok) for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{2,9}", text)):
             return None
     tf = "1h"
-    m = _re.search(r"\b(\d+)(m|h)\b", low)
+    m = _re.search(r"\b(\d+)(m|h)+\b", low)
     if m:
         n, u = int(m.group(1)), m.group(2)
         mins = n if u == "m" else n * 60

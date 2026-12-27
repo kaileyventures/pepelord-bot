@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Hammered letters count too (golddd), chart still sent when market is closed
 - Typo in a pair name gets caught, correct broker pair charted with one light line
 - Every option switch slides one pill smoothly, no jump
 - Every button is a pill now, one shape across the dashboard

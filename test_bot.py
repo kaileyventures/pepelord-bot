@@ -170,7 +170,8 @@ class ChartTests(unittest.TestCase):
     def test_typo_pair_caught_with_note(self):
         for typed, shown in [("eurusdd", "EURUSD"), ("gbpjyp", "GBPJPY"),
                              ("goldd", "XAUUSD"), ("xauusdd", "XAUUSD"),
-                             ("btcusdd", "BTCUSDT"), ("nas10", "NAS100")]:
+                             ("btcusdd", "BTCUSDT"), ("nas10", "NAS100"),
+                             ("golddd", "XAUUSD"), ("eurusddd", "EURUSD")]:
             self.assertEqual(bot.resolve_symbol(typed)[0], shown, typed)
             self.assertIn(shown, bot.typo_note(typed), typed)
         # typed right, alias or not: no correction, no comment
@@ -181,6 +182,9 @@ class ChartTests(unittest.TestCase):
         self.assertIsNone(bot.parse_chart_request("good chart"))
         self.assertIsNone(bot.parse_chart_request("btcc"))
         self.assertEqual(bot.parse_chart_request("btcc 1h")[0], "btcc")
+        # asked for a chart means chart, typo or not, market open or not
+        self.assertEqual(bot.parse_chart_request("golddd 1h")[0], "golddd")
+        self.assertIsNone(bot.resolve_symbol("golden"))
 
     def test_crypto_never_market_closed(self):
         # crypto is 24/7: every USDT pair counts, not just big coins
