@@ -75,7 +75,7 @@ transition:transform .18s,border-color .18s}
 .stat b{display:block;font-size:27px;font-weight:750;letter-spacing:-.02em;
 font-variant-numeric:tabular-nums}
 .stat span{color:var(--dim);font-size:13px}
-.sess{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:16px 20px;border-top:1px solid var(--line)}.sess .scard{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2)}.sess .scard i{position:absolute;inset:0;background:rgba(46,230,107,.14);transform-origin:left}.sess .scard b,.sess .scard small{position:relative;display:block}.sess .scard small{color:var(--dim);margin-top:3px}.sess .scard.open{border-color:rgba(46,230,107,.5);color:var(--bright)}
+.sess{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:16px 20px;border-top:1px solid var(--line)}.sess .scard{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2)}.sess .scard i{position:absolute;inset:0;background:rgba(46,230,107,.28);transform-origin:left}.sess .scard b,.sess .scard small{position:relative;display:block}.sess .scard small{color:var(--dim);margin-top:3px}.sess .scard.open{border-color:rgba(46,230,107,.5);color:var(--bright)}
 .sess span{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);
 background:var(--panel2);border-radius:999px;padding:6px 13px;font-size:13px;
 font-weight:550;color:var(--dim)}
@@ -195,7 +195,7 @@ transition:transform .55s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.shape-square .slider{border-radius:7px}
 .bottomnav.anim-smooth .slider{transition:transform .38s cubic-bezier(.4,0,.2,1)}
 .bottomnav.anim-none .slider{transition:none}
-.bottomnav.pill-green .slider{background:rgba(46,230,107,.14);border-color:rgba(46,230,107,.35)}
+.bottomnav.pill-green .slider{background:rgba(46,230,107,.28);border-color:rgba(46,230,107,.35)}
 .bottomnav.pill-cyan .slider{background:rgba(38,198,218,.16)}
 .bottomnav.pill-pink .slider{background:rgba(233,30,99,.16)}
 .bottomnav button{position:relative;z-index:1;flex:1 1 0;min-width:0;background:transparent;border:0;color:var(--dim);
@@ -665,7 +665,7 @@ const S=[['Asia',0,540],['London',480,1020],['New York',780,1320]];
 const fmt=m=>Math.floor(m/60)+'h '+(m%60)+'m';
 sessEl.innerHTML='<div class="scard open"><b>New York</b><small>'+ny.toLocaleDateString('en-US',{weekday:'long'})+' '+ny.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})+' UTC-5</small></div>'
 +S.map(([n,a,b])=>{const open=wk&&mins>=a&&mins<b;
-const pct=open?((mins-a)/(b-a)*100):0;
+const pct=open?((mins-a)/(b-a)*100):(wk&&mins<a&&a-mins<=60?(60-(a-mins))/60*100:0);
 const left=open?('closes in '+fmt(b-mins)):(wk&&mins<a?('opens in '+fmt(a-mins)):'opens next trading day');
 return '<div class="scard '+(open?'open':'')+'"><i style="transform:scaleX('+(pct/100)+')"></i><b>'+n+' '+(open?'open':'closed')+'</b><small>'+left+'</small></div>'}).join('')}
 if(query&&!document.querySelector('.row:not(.hide)'))$('empty').style.display='block';
