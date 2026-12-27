@@ -18,7 +18,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Trading-Forex%20%2B%20Gold%20%2B%20Crypto%20%2B%20Indices-E91E63?style=for-the-badge" alt="Forex gold crypto indices" height="40">
-  <img src="https://img.shields.io/badge/Calendar-%2Fnews%20New%20York%20UTC--5-26C6DA?style=for-the-badge" alt="Economic calendar" height="40">
+  <img src="https://img.shields.io/badge/Calendar-%2Fnews%20New%20York%20time-26C6DA?style=for-the-badge" alt="Economic calendar" height="40">
   <img src="https://img.shields.io/badge/Dashboard-Live%20admin%20control-2EE66B?style=for-the-badge" alt="Admin dashboard" height="40">
   <img src="https://img.shields.io/badge/Self--learning-Chat%20aware-8E44AD?style=for-the-badge" alt="Self learning" height="40">
 </p>
@@ -42,7 +42,7 @@ Pepe Lord is a Discord bot built for **Tradingo**, a forex and crypto trading co
 >
 > **Pepe Lord:** testing major support rn, could bounce or break... what timeframe are u looking at?
 
-Wit first, useful answer always. He roasts the plan, never the person, stays humble when poked, and never promises profit or gives a sure-shot call. If someone is genuinely upset, he drops the act and behaves like a decent frog.
+Wit first for banter, useful answer always for questions. He roasts the plan, never the person, stays humble when poked, and never promises profit or gives a sure-shot call. If someone is genuinely upset, he drops the act and behaves like a decent frog.
 
 ## <img src="assets/icons/spark.svg" width="22" alt=""> Features
 
@@ -55,10 +55,10 @@ Wit first, useful answer always. He roasts the plan, never the person, stays hum
 | <img src="assets/icons/gif.svg" width="20" alt=""> | **Funny GIFs** | Sometimes drops a mood-matched Pepe GIF under the reply, chance is dashboard-controlled |
 | <img src="assets/icons/sliders.svg" width="20" alt=""> | **Sarcasm levels** | `mild`, `full` (moderate wit) and `savage`, switchable by admins |
 | <img src="assets/icons/chat.svg" width="20" alt=""> | **Per-person memory** | Remembers his ongoing chat with each person separately, conversations continue where they left off |
-| <img src="assets/icons/spark.svg" width="20" alt=""> | **Self-learning** | Silently watches server chat and learns people, hot topics and slang over time, replies only when tagged |
+| <img src="assets/icons/spark.svg" width="20" alt=""> | **Self-learning** | Silently watches server chat and learns people, hot topics and slang. Correct him once and it becomes a lesson he never repeats. Personal facts like your style and timezone are remembered per person |
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Trading brain** | SMC/ICT, support and resistance, supply and demand, price action, risk management. Asks your style and timeframe, answers in your style |
-| <img src="assets/icons/chart.svg" width="20" alt=""> | **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked |
-| <img src="assets/icons/book.svg" width="20" alt=""> | **Economic calendar** | `/news` or tag him with `news`, today's high and medium impact events in New York UTC-5 |
+| <img src="assets/icons/chart.svg" width="20" alt=""> | **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked. Typos and shorthand still chart the real pair: `guldd 4h`, `eu 1h` and `golddd` all work, chart comes even when the market is closed, title always shows the broker pair name |
+| <img src="assets/icons/book.svg" width="20" alt=""> | **Economic calendar** | `/news` or tag him with `news`, today's high and medium impact events in New York time, winter and summer handled on its own |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Rate limit** | Replies per user per minute, dashboard-controlled, spam gets ignored |
 | <img src="assets/icons/sliders.svg" width="20" alt=""> | **Admin dashboard** | Private web dashboard with full live control, see below |
 | <img src="assets/icons/spark.svg" width="20" alt=""> | **Relevance first** | A greeting gets a greeting back. Market talk only when you bring up trading |
@@ -74,8 +74,10 @@ Wit first, useful answer always. He roasts the plan, never the person, stays hum
 | `/roast member [topic]` | Roast someone, sarcastically |
 | `/mode level` | Set sarcasm level: `mild`, `full` or `savage` (admin only) |
 | `/reset` | Clear the bot memory for this channel |
-| `/news` | Today's economic calendar, high and medium impact, New York UTC-5 |
+| `/news` | Today's economic calendar, high and medium impact, New York time |
 | `/ping` | Check if he is alive and which brains are set |
+| `/heatmap` | Forex strength heatmap image |
+| `/help` | Command list |
 
 Or skip commands entirely and just mention him like a normal person. He prefers that, honestly.
 
@@ -113,9 +115,9 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 | Candles | 50, 90 (default), 150, 200 |
 | Grid | on (default) or off |
 
-Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x Pepe Lord wordmark in the corner, source name and OHLC in the header, time axis in New York time (UTC-5) at the bottom.
+Charts are 1920x1080 PNG, wide flag makes 2560x1080. Up candles `#26C6DA`, down candles `#E91E63`, background `#111521`, Inter font, Tradingo x Pepe Lord wordmark in the corner, source name and OHLC in the header, time axis in New York time at the bottom, EST in winter and EDT in summer on its own.
 
-Forex and metals use live **spot** data from TwelveData with Yahoo as fallback (optional OANDA backup if you set a token), indices use spot index data, crypto uses KuCoin with OKX and Coinbase backups. No futures prices.
+Forex, gold, silver, oil and indices use **OANDA** as the main feed with Yahoo and TwelveData as backups. Index candles come from futures (NQ/YM/ES) shifted to the spot price, so NAS100, US30 and SPX500 read like the broker. Crypto uses **Binance** as the main feed with KuCoin, OKX and Coinbase backups.
 
 </details>
 
@@ -123,9 +125,9 @@ Forex and metals use live **spot** data from TwelveData with Yahoo as fallback (
 
 A private, password-gated web dashboard runs inside the bot process. Admins only, nothing opens without the password, search engines are blocked, wrong tries get rate-limited. Every change applies live, no restart, and settings persist.
 
-- **Status:** online state, uptime, Discord latency, remembered chats, servers, replies/charts/reactions/GIFs counters, market sessions (Asia, London, New York), brain and data-feed health, learning stats, hot topics in chat, usage chart since launch (bars, line or area), and a Test brains button that pings all three brains live
+- **Status:** separate cards, each with its own heading. Bot health scoreboard (latency, uptime, replies, charts), market sessions as a New York day timeline with a now marker, brain quota today with the main brain big and backups small, usage chart since launch (bars, line or area), and quick actions with a pause switch and a Test brains button
 - **Personality:** sarcasm level, reply length, slang level, humble mode, warmth, emojis, trading focus, roast target (plan, person or both), admin mode, catchphrase, confidence, question style, language mix, mood of the day, extra admin instructions, banned words
-- **Behaviour:** self-learning, pause replies, DM replies, reply without tag, reactions and reaction chance, GIF mood and chance, reaction type, reply delay, channel lock, quiet hours, muted users, announce box, test reply box, typing indicator, brain order, rate limit, memory size, ping author, bot status text
+- **Behaviour:** self-learning with a lessons learned list, DM replies, reply without tag, reactions and reaction chance, GIF mood and chance, reaction type, reply delay, channel lock, quiet hours, muted users, announce box, test reply box, typing indicator, brain order, rate limit, memory size, ping author, bot status text
 - **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain)
 - **Session:** one-click host switch between the two hosts with a progress button, collapsible navigation bar settings (glass, liquid and bubble styles, frost, shape, pill colour, animation, labels, bar and icon colours), clear memory and clear learning behind a warning plus password confirmation, sign out
 
@@ -140,7 +142,7 @@ flowchart TD
     C -.->|fails or quota out| D["Groq free tier<br/>backup brain"]
     D -.->|still down| E["OpenRouter free<br/>third brain"]
     E -.->|all down| F["Canned sarcasm<br/>always answers"]
-    B --> G["Charts: Yahoo forex + indices<br/>TwelveData gold / silver / oil<br/>KuCoin crypto, OKX + Coinbase backup"]
+    B --> G["Charts: OANDA forex, gold, indices<br/>Binance crypto<br/>Yahoo, TwelveData, KuCoin backups"]
     B --> H["Private admin dashboard<br/>live controls, no restart"]
     style B fill:#1e263d,stroke:#2ee66b,color:#edf1f5
     style C fill:#171d2e,stroke:#26c6da,color:#edf1f5
@@ -156,7 +158,7 @@ flowchart TD
 - **Brain 2:** Groq free tier, kicks in automatically when Gemini fails or runs out of quota.
 - **Brain 3:** OpenRouter free model router, third in line.
 - **Fallback:** built-in sarcastic one-liners, so the bot answers even when every provider is down.
-- **Chart data:** Yahoo forex and basis-shifted index candles at spot price, TwelveData gold, silver and oil, KuCoin crypto with OKX and Coinbase backups, all free.
+- **Chart data:** OANDA main for forex, gold, silver, oil and indices, index candles basis-shifted to spot, Binance main for crypto, Yahoo, TwelveData, KuCoin, OKX and Coinbase as backups, all free.
 - **Calendar:** ForexFactory feed with PipAtlas backup and last-cache fallback.
 
 No free setup can promise literally zero downtime, anyone saying that is selling something. This setup just removes every single point of failure that can be removed for free.
@@ -200,7 +202,7 @@ python bot.py
 ### Tests
 
 ```bash
-python -m unittest test_bot
+python -m unittest test_bot test_dashboard
 ```
 
 ## <img src="assets/icons/folder.svg" width="22" alt=""> Project layout
@@ -225,7 +227,8 @@ pepelord-bot/
 ├── dashboard-page.html     dashboard page source
 ├── proxy-worker.js         one-link dashboard proxy logic
 ├── run.py                  loads host .env, then starts bot.py
-├── test_bot.py             unit tests
+├── test_bot.py             bot unit tests
+├── test_dashboard.py       dashboard unit tests
 ├── requirements.txt        Python dependencies
 ├── Procfile                host start command
 └── .env.example            variable names, no real values
@@ -233,7 +236,8 @@ pepelord-bot/
 
 ## <img src="assets/icons/book.svg" width="22" alt=""> Rules he lives by
 
-- English only, casual chat style, witty, short. Never book language, never an essay.
+- English only, casual chat style, witty, short for banter. Never book language.
+- A real question gets a proper, accurate answer: answer first, simple explanation, one small example so it clicks, steps for how-to, bullets for comparisons. Not sure means he says so, never invents a fact or a price.
 - Moderate sarcasm. Genuine questions get a proper answer first, joke second if at all.
 - Humble when poked, laughs it off, one comeback only after repeated jabs, never a fight.
 - Millennial slang, rationed: lol, lmao, epic fail, noob, pwned, facepalm, smh, gg, salty, yolo, fomo, hodl, rekt, buy the dip, lambo, cope, skill issue, cooked, fr fr, bussin, rizz, delulu, aura, sigma.

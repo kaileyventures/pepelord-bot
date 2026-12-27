@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-28
+### Improved
+- README and roadmap brought up to date with the modular code and current data feeds
+- Deep audit fixes: brain question mode per request, env example complete, Procfile run.py, dead code and duplicate font removed, memory caps, dashboard tests
+- Modular code: config, symbols, charts, brain, learn, news modules, bot.py is Discord only
+- Proper answers: questions get room, examples, bullets kept, accuracy over banter
+- Personal assistant learning: corrections become lessons never repeated, personal facts remembered
+- Pair shorthand charts the real pair: EU, GU, UJ, GJ and every other combo
+
 ## 2026-12-27
 ### Added
 - Auto news in #news- with real images
