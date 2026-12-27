@@ -970,14 +970,16 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 if a <= _mins < bb:
                     d.rectangle([left + step * i, top, left + step * (i + 1), bottom],
                                 fill=tuple(int(x * .12 + y * .88) for x, y in zip(col, (17,21,33) if dark else (250,252,250))))
-    for _ts in opts.get("news_times", []):
+    for _ev in opts.get("news_times", []):
+        _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
+        _col = (229,72,77) if _imp == "high" else (255,140,0)
         for i, c in enumerate(candles):
             if c[0] <= _ts < (candles[i+1][0] if i + 1 < len(candles) else _ts + 1):
                 _x = left + step * (i + .5)
-                _bg = (17,21,33) if dark else (250,252,250)
-                _band = tuple(int(229*.1+_bg[0]*.9) if j==0 else int((72 if j==1 else 77)*.1+_bg[j]*.9) for j in range(3))
+                _bg = (17,21,33) if dark else (255,255,255)
+                _band = tuple(int(_col[j]*.1+_bg[j]*.9) for j in range(3))
                 d.rectangle([_x-step*.5, top, _x+step*.5, bottom], fill=_band)
-                d.text((_x + step*.5 + 4, top + 6), "NEWS", font=font(20, True), fill=(229,72,77))
+                d.text((_x, bottom - 18), _label, font=font(20, True), fill=_col, anchor="mm", stroke_width=2, stroke_fill=(0,0,0) if dark else (255,255,255))
                 break
 
     if "smc" in indicators:
@@ -1388,8 +1390,10 @@ class PepeLordBot(discord.Client):
                 import datetime as _dt
                 ev = await fetch_calendar(self.session)
                 o["news_times"] = [
-                    _dt.datetime.fromisoformat(str(e.get("date")).replace("Z", "+00:00")).timestamp()
-                    for e in ev if str(e.get("impact", "")).lower() == "high"]
+                    (_dt.datetime.fromisoformat(str(e.get("date")).replace("Z", "+00:00")).timestamp(),
+                     f"{e.get('country','')} {e.get('title','NEWS')}".strip()[:28],
+                     str(e.get("impact", "")).lower())
+                    for e in ev if str(e.get("impact", "")).lower() in ("high", "medium")]
             except Exception:
                 o["news_times"] = []
         return o
