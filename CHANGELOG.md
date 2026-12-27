@@ -5,7 +5,7 @@
 - Price alerts: tag the bot, get a DM when price hits
 - Scheduled posts: Asia, London and New York open post their relevant pairs on weekdays
 - Best indicators only: VWAP, Supertrend, Stochastic
-- Compare chart (dxy vs eurusd) and 2x2 grid chart, one symbol across timeframes too, bare 15 means 15m in a grid
+- Compare chart (dxy vs eurusd) and 2x2 grid chart, one symbol across timeframes too, bare 15 means 15m in a grid, grid text not squeezed
 ### Improved
 - README and roadmap brought up to date with the modular code and current data feeds
 - Deep audit fixes: brain question mode per request, env example complete, Procfile run.py, dead code and duplicate font removed, memory caps, dashboard tests

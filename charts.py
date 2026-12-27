@@ -287,7 +287,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     opts = opts or {}
     from PIL import Image, ImageDraw, ImageFont
     _sz = {"hd": (1280, 720), "fhd": (1920, 1080), "4k": (3840, 2160)}.get(opts.get("chart_size", "fhd"), (1920, 1080))
-    W, H = (2560, 1080) if wide else (1920, 1080)
+    W, H = opts.get("_wh") or ((2560, 1080) if wide else _sz)
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (255, 255, 255))
     d = ImageDraw.Draw(img)
@@ -786,10 +786,14 @@ async def make_grid(raw_symbols, tf: str, opts=None):
     """Up to 4 charts in one image, 2x2. Items can be (symbol, tf) pairs
     for one symbol across timeframes, or plain symbols at one tf."""
     from PIL import Image
+    items = raw_symbols[:4]
+    # render each chart at its cell size, never squeeze a full chart
+    cell = (960, 1080) if len(items) == 2 else (960, 540)
+    cell_opts = dict(opts or {}, _wh=cell)
     made = []
-    for raw in raw_symbols[:4]:
+    for raw in items:
         symbol, item_tf = raw if isinstance(raw, tuple) else (raw, tf)
-        chart = await make_chart(symbol, item_tf, count=90, opts=opts)
+        chart = await make_chart(symbol, item_tf, count=90, opts=cell_opts)
         if chart:
             made.append(chart)
     if len(made) < 2:
