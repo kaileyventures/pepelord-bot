@@ -419,6 +419,14 @@ class Brain:
             try:
                 reply = await fn(mode, full)
                 if reply:
+                    import pathlib as _p,json as _j,datetime as _d
+                    _day=_d.datetime.now(_d.timezone.utc).strftime("%Y-%m-%d")
+                    try:
+                        _u=_j.loads(_p.Path("usage.json").read_text())
+                    except Exception:
+                        _u={}
+                    _u.setdefault(_day,{})[name]=_u.get(_day,{}).get(name,0)+1
+                    _p.Path("usage.json").write_text(_j.dumps(_u))
                     return clean_reply(reply)
             except Exception as exc:  # quota, timeout, network: fall through to backup
                 log.warning("%s failed: %s", name, exc)
