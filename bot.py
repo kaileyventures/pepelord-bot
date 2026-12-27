@@ -825,6 +825,17 @@ async def fetch_coinbase(symbol: str, tf: str, limit: int = 90):
         return []
 
 
+async def fetch_binance(symbol: str, tf: str, limit: int = 90):
+    try:
+        pair = symbol.replace("-", "")
+        url = f"https://api.binance.com/api/v3/klines?symbol={pair}&interval={tf}&limit={limit}"
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+            async with session.get(url) as r:
+                rows = await r.json()
+        return [(int(x[0])//1000,float(x[1]),float(x[2]),float(x[3]),float(x[4]),float(x[5])) for x in rows]
+    except Exception:
+        return []
+
 def _ema(values, period):
     k = 2 / (period + 1)
     out, cur = [], values[0]
@@ -1206,6 +1217,9 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
         candles = await fetch_twelvedata(display, tf, count)
         if len(candles) >= 5:
             src_name = "TwelveData"
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_binance(symbol, tf, count)
+        src_name = "Binance"
     if len(candles) < 5 and source == "kucoin":
         candles = await fetch_coinbase(symbol, tf, count)
         src_name = "Coinbase"
