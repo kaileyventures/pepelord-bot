@@ -863,7 +863,12 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     change = (last - first) / first * 100 if first else 0.0
     up = change >= 0
     accent = (38, 198, 218) if up else (233, 30, 99)
-    d.text((24, 16), f"{display}  {tf}", font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    title = f"{display}  {tf}"
+    d.text((24, 16), title, font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    if opts.get("market_closed"):
+        tw = d.textlength(title, font=font(25, True))
+        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(229, 72, 77))
+        d.text((24 + tw + 34, 20), "Market closed", font=font(18, True), fill=(229, 72, 77))
     o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
     src_txt = f"{source}   " if source else ""
     d.text((24, 56), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
@@ -1309,9 +1314,15 @@ class PepeLordBot(discord.Client):
         except Exception:
             self.usage = {}
 
-    async def chart_opts(self):
-        o = {k: self.settings.get(k) for k in
-             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_sessions", "chart_size")}
+    async def chart_opts(self, display=""):
+        import datetime as _dt2
+        ny = _dt2.datetime.now(_dt2.timezone(_dt2.timedelta(hours=-5)))
+        wd, mins = ny.weekday(), ny.hour * 60 + ny.minute
+        closed = (wd == 5 or (wd == 6 and mins < 17 * 60) or (wd == 4 and mins >= 17 * 60))
+        crypto = any(k in display.upper() for k in ("BTC", "ETH", "SOL", "XRP", "DOGE"))
+        o = {"market_closed": closed and not crypto}
+        o.update({k: self.settings.get(k) for k in
+             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_sessions", "chart_size")})
         if self.settings.get("chart_news"):
             try:
                 import datetime as _dt
@@ -1500,7 +1511,7 @@ class PepeLordBot(discord.Client):
                                             chart_req[2] if chart_req[2] != "none" else self.settings.get("chart_indicator", "none"),
                                             style="light" if chart_req[4] else self.settings["chart_style"],
                                             count=150 if (chart_req[3] or self.settings.get("chart_wide")) else int(self.settings.get("chart_candles", 90)),
-                                            grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")), opts=await self.chart_opts())
+                                            grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")), opts=await self.chart_opts(display))
                 except Exception as e:
                     print('chart error', repr(e), flush=True)
                     made = None
@@ -1773,7 +1784,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     try:
         made = await make_chart(symbol, tf, ind, sty,
                                 kind.value if kind else "candles",
-                                count, grd, wide, opts=await bot.chart_opts())
+                                count, grd, wide, opts=await bot.chart_opts(display))
     except Exception:
         made = None
     if not made:
