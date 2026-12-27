@@ -1379,6 +1379,40 @@ class PepeLordBot(discord.Client):
         self.apply_presence()
         if not getattr(self, "_news_task", None):
             self._news_task = asyncio.ensure_future(self.news_loop())
+            self._impact_task = asyncio.ensure_future(self.impact_loop())
+
+    async def impact_loop(self):
+        import datetime as _d
+        sent = {}
+        while True:
+            try:
+                if self.session:
+                    ch = self.get_channel(784490845143302175)
+                    now = _d.datetime.now(_d.timezone.utc)
+                    for e in await fetch_calendar(self.session):
+                        if e.get("impact") != "High" or e.get("country") not in ("USD", "EUR", "GBP"):
+                            continue
+                        when = _d.datetime.fromisoformat(str(e["date"]).replace("Z", "+00:00"))
+                        key = e["date"] + e.get("title", "")
+                        mins = (when - now).total_seconds() / 60
+                        if ch and 25 <= mins <= 35 and key not in sent:
+                            sent[key] = when
+                            emb = discord.Embed(title=f"{e['country']} {e.get('title','')}", color=0xE5484D,
+                                description=f"in 30 min · {when.astimezone(_d.timezone(_d.timedelta(hours=-5))):%H:%M} New York")
+                            emb.set_author(name="HIGH IMPACT")
+                            emb.add_field(name="Forecast", value=e.get("forecast") or "-")
+                            emb.add_field(name="Previous", value=e.get("previous") or "-")
+                            emb.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
+                            await ch.send("@everyone", embed=emb)
+                        if ch and -20 <= mins <= -5 and sent.get(key + "done") is None and key in sent:
+                            sent[key + "done"] = when
+                            emb = discord.Embed(title=f"{e['country']} {e.get('title','')} result", color=0x2EE66B,
+                                description=f"Actual {e.get('actual') or 'check calendar'} vs Forecast {e.get('forecast') or '-'}")
+                            emb.set_author(name="RESULT")
+                            await ch.send(embed=emb)
+            except Exception:
+                pass
+            await asyncio.sleep(300)
 
     async def news_loop(self):
         import xml.etree.ElementTree as ET
