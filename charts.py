@@ -807,7 +807,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             od.rectangle([SX(i-1), y(f_hi), SX(zend), y(f_lo)],
                          fill=col + (14,))
             labels.append((SX(zend) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col, 12))
-        # ICT killzones: compact band at the top only, no clutter.
+        kz_overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        kd = ImageDraw.Draw(kz_overlay)
+        # ICT killzones: box behind candles, name inside the box.
         # Times are New York, editable in dashboard Charts > ICT killzones.
         import datetime as _kdt
         _kz_def = [("kz_asian", "Asian|20:00|00:00|#26c6da|35"),
@@ -844,31 +846,45 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     _sh = max(c[2] for c in _seg) if _seg else 0
                     _sl = min(c[3] for c in _seg) if _seg else 0
                     if _seg:
-                        od.rectangle([_x0, y(_sh), _x1, y(_sl)], fill=_col + (max(0, min(100, int(opts.get("kz_tint") or 3))) * 255 // 100,))
-                    od.rectangle([_x0, top, _x1, top + 20], fill=_col + (_alpha,))
+                        kd.rectangle([_x0, y(_sh), _x1, y(_sl)], fill=_col + (max(0, min(100, int(opts.get("kz_tint") or 3))) * 255 // 100,))
                     if _seg:
-                        od.line([(_x0, y(_sh)), (_x0, y(_sl))], fill=_col + (60,), width=1)
-                        od.line([(_x1, y(_sh)), (_x1, y(_sl))], fill=_col + (60,), width=1)
+                        kd.line([(_x0, y(_sh)), (_x0, y(_sl))], fill=_col + (60,), width=1)
+                        kd.line([(_x1, y(_sh)), (_x1, y(_sl))], fill=_col + (60,), width=1)
                     if _seg:
                         for _yy in (y(_sh), y(_sl)):
                             _xx = _x0
                             while _xx < _x1:
-                                od.line([(_xx, _yy), (min(_xx + 8, _x1), _yy)],
+                                kd.line([(_xx, _yy), (min(_xx + 8, _x1), _yy)],
                                         fill=_col + (170,), width=1)
                                 _xx += 14
-                        _kz_labels.append(((_x0 + _x1) / 2, _name.strip(), _col))
+                        _kz_labels.append(((_x0 + _x1) / 2, _name.strip(), _col, y(_sh) + 11))
                         labels.append((_x1 - 4, y(_sh) - 9, "H", _col, 13))
                         labels.append((_x1 - 4, y(_sl) + 9, "L", _col, 13))
                     if not (_x1 - _x0 > 34 and str(opts.get("kz_names", 1)) != "0"):
                         _kz_labels.pop()
                     _run = None
+        img.paste(Image.alpha_composite(img.convert("RGBA"), kz_overlay)
+                  .convert("RGB"), (0, 0))
+        d = ImageDraw.Draw(img)
+        # candles over killzones, OB/BB/FVG stay on top of candles
+        for i, (ts, o, h, l, c, v) in enumerate(candles):
+            x = left + step * (i + 0.5)
+            if dark:
+                col = (38, 198, 218) if c >= o else (233, 30, 99); bord = col
+            else:
+                col = (77, 182, 172) if c >= o else (239, 83, 80)
+                bord = (0, 121, 107) if c >= o else (211, 47, 47)
+            d.line([(x, y(h)), (x, y(l))], fill=bord, width=2)
+            y1, y2 = y(max(o, c)), y(min(o, c))
+            d.rectangle([x - body_w / 2, y1, x + body_w / 2,
+                         max(y2, y1 + 2)], fill=col, outline=bord, width=2)
         img.paste(Image.alpha_composite(img.convert("RGBA"), overlay)
                   .convert("RGB"), (0, 0))
         d = ImageDraw.Draw(img)
         for lx, ly, text, col, fsz in labels:
             d.text((lx, ly), text, font=font(fsz, True), fill=col, anchor="rm")
-        for _lx, _name, _col in _kz_labels:
-            d.text((_lx, top + 10), _name, font=font(13, True), fill=_col, anchor="mm")
+        for _lx, _name, _col, _ly in _kz_labels:
+            d.text((_lx, _ly), _name, font=font(13, True), fill=_col, anchor="mm")
         d.text((left + 830, top - 36), "ICT", font=font(18, True),
                fill=(150, 160, 175))
     panel_y = bottom + 10
