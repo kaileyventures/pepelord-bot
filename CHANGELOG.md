@@ -18,6 +18,7 @@
 - Brain quota section: main brain big, backup brains small below
 - Dashboard cleanup: smaller header, green online dot, grouped Personality and Behaviour controls, Save buttons marked, nav look settings closed by default, danger zone separated
 ### Fixed
+- Brain quota counts again after the first reply or chart, the shared count book was splitting in two
 - Usage bars stay a sane width in the first days instead of one giant block
 - Crypto charts showed Market closed on weekends: only five big coins were exempt, now every USDT pair is, crypto is 24/7
 - Tiny prices like PEPE showed as 3.81e-06, now written out in full

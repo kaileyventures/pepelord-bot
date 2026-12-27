@@ -128,6 +128,15 @@ class ChartTests(unittest.TestCase):
                          ("gold", "1h", "none", True, False, True))
         self.assertEqual(bot.parse_chart_request("chart gold 1h v r")[2],
                          "volume+rsi")
+    def test_bump_keeps_brain_usage_dict_shared(self):
+        b = bot.PepeLordBot.__new__(bot.PepeLordBot)
+        b.usage, b.stats = {}, {}
+        brain = bot.Brain(None, b.usage)
+        b.bump("charts")
+        brain.usage.setdefault("2026-12-27", {})["gemini"] = 1
+        self.assertIs(brain.usage, b.usage)
+        self.assertEqual(b.usage["2026-12-27"]["gemini"], 1)
+
     def test_crypto_never_market_closed(self):
         # crypto is 24/7: every USDT pair counts, not just big coins
         for sym in ("PEPEUSDT", "BNBUSDT", "pepe", "bnb", "BTCUSD"):

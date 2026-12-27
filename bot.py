@@ -1441,7 +1441,10 @@ class PepeLordBot(discord.Client):
         self.stats[kind] = self.stats.get(kind, 0) + 1
         day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
         self.usage.setdefault(day, {})[kind] = self.usage.get(day, {}).get(kind, 0) + 1
-        self.usage = dict(sorted(self.usage.items())[-30:])
+        # Trim in place: Brain holds this same dict, reassigning here
+        # would split brain quota counts from what the dashboard reads.
+        while len(self.usage) > 30:
+            del self.usage[min(self.usage)]
         try:
             pathlib.Path("usage.json").write_text(json.dumps(self.usage))
         except Exception:
