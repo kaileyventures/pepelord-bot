@@ -277,16 +277,20 @@ transition:color .25s}
 .loader .lt{font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);animation:lpulse 1.4s ease-in-out infinite}
 .loader .lt b{color:var(--bright)}
 @keyframes lpulse{0%,100%{opacity:.45}50%{opacity:1}}
+.hostbox{padding:0 20px 16px;display:grid;gap:10px}
+.hostwrap{display:flex}.hostwrap span{flex:1;justify-content:center}
+.navsec summary small{display:block;color:var(--dim);font-size:12.5px;font-weight:400;margin-top:2px}
+.navsec.danger summary{color:#ff5c8a}
+.navsec.danger summary:after{background:rgba(233,30,99,.14);color:#ff5c8a}
 .hostseg{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .segwrap{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
 .segwrap span{padding:8px 18px;border-radius:999px;color:var(--dim);font-weight:650;font-size:14px;display:inline-flex;align-items:center;gap:8px}
 .segwrap span i{width:8px;height:8px;border-radius:50%;background:#3a4358}
 .segwrap span.on{background:var(--panel2);color:var(--ink)}
 .segwrap span.on i{background:var(--bright)}
-.switchbtn{position:relative;overflow:hidden;border:0;border-radius:999px;padding:11px 20px;font-weight:700;color:#06281a;background:var(--bright);transition:transform .15s,opacity .15s}
-.switchbtn:hover{transform:translateY(-1px)}
+.switchbtn{position:relative;overflow:hidden;width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font-weight:650;font-size:15px;color:var(--ink);background:var(--panel2);transition:opacity .15s}
 .switchbtn:disabled{opacity:1;transform:none}
-.switchbtn i{position:absolute;inset:0;width:0;background:rgba(255,255,255,.45);transition:width .6s}
+.switchbtn i{position:absolute;inset:0;width:0;background:rgba(46,230,107,.25);transition:width .6s}
 .switchbtn b{position:relative}
 .swov{position:fixed;inset:0;background:rgba(5,8,15,.82);display:flex;align-items:center;justify-content:center;z-index:99}
 .swcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 30px;width:min(420px,90vw);text-align:center}
@@ -359,7 +363,7 @@ b.disabled=false;b.textContent='Test';
 o.textContent=Object.entries(r.brains||{}).map(([n,v])=>
 n+': '+(v.ok?'OK '+v.ms+'ms':'down ('+v.note+')')).join(' · ')}
 async function act(a){await api('/api/action',{action:a});toast('Done.');load()}
-async function switchHost(btn){btn.disabled=true;const label=btn.querySelector('b'),fill=btn.querySelector('i');label.textContent='Switching…';const before=document.querySelector('.segwrap .on')?.textContent.trim();let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){fill.style.width='0';btn.disabled=false;label.textContent='⇄ Switch';alert(r.error||'Switch failed');return}const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+7);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status')).json();if(s&&s.host&&s.host!==before){clearInterval(iv);fill.style.width='100%';label.textContent='On '+s.host;setTimeout(()=>location.reload(),700)}}catch(e){}if(Date.now()-t0>120000){clearInterval(iv);fill.style.width='100%';setTimeout(()=>location.reload(),800)}},1000)}
+async function switchHost(btn){btn.disabled=true;const label=btn.querySelector('b'),fill=btn.querySelector('i');label.textContent='Switching…';const before=document.querySelector('.segwrap .on')?.textContent.trim();let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){fill.style.width='0';btn.disabled=false;label.textContent=btn.dataset.label||'Switch';alert(r.error||'Switch failed');return}const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+7);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status')).json();if(s&&s.host&&s.host!==before){clearInterval(iv);fill.style.width='100%';label.textContent='On '+s.host;setTimeout(()=>location.reload(),700)}}catch(e){}if(Date.now()-t0>120000){clearInterval(iv);fill.style.width='100%';setTimeout(()=>location.reload(),800)}},1000)}
 function dangerConfirm(action,title,msg){
  const old=$('dangerModal');if(old)old.remove();
  const d=document.createElement('div');d.id='dangerModal';
@@ -619,9 +623,11 @@ row('Chart size','HD, Full HD or 4K image.',seg('chart_size',st.chart_size||'fhd
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+
 grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
 row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
-${sec('session','Session',
-row('Host','One click moves the bot to the other host.',
-`<span class="hostseg"><span class="segwrap"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span><button class="switchbtn" onclick="switchHost(this)"><i></i><b>⇄ Switch</b></button></span>`)+
+${`<section class="${query||tab==='session'?'on':''}"><h2>Session</h2><div class="stack">
+<div class="panel"><div class="cardhead"><b>Host</b><span></span></div>
+<div class="hostbox"><span class="segwrap hostwrap"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span>
+<button class="switchbtn" data-label="Switch to ${s.host==='Altare'?'SillyDev':'Altare'}" onclick="switchHost(this)"><i></i><b>Switch to ${s.host==='Altare'?'SillyDev':'Altare'}</b></button></div></div>
+<div class="panel">`+
 '<details class="navsec"'+(query||sessionStorage.getItem('navsec')==='1'?' open':'')+' ontoggle="sessionStorage.setItem(\'navsec\',this.open?\'1\':\'0\')"><summary>Look: navigation bar</summary>'+row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
 row('Glass frost','Frosted glass effect on the glass nav bar.',tog('nav_frost',!!st.nav_frost))+
 row('Frost amount','0 is clear, 100 is full frost.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.nav_frost_level||50}" oninput="this.nextElementSibling.textContent=this.value" onchange="set('nav_frost_level',+this.value)"><b>${+st.nav_frost_level||50}</b></span>`)+
@@ -637,12 +643,13 @@ row('Nav bar colour','Background of the whole mobile bar.',
 seg('nav_bar',st.nav_bar||'dark',['dark','black','grey']))+
 row('Active icon colour','Colour of the icon on the tab you are on.',
 seg('nav_icon',st.nav_icon||'green',['green','white','cyan','pink']))+'</details>'+
-grp('Danger zone')+row('Clear memory','Forget every ongoing chat. Settings stay.',
-'<button class="btn danger" onclick="dangerConfirm(\'clear_memory\',\'Clear memory\',\'Every ongoing chat will be forgotten. This cannot be undone.\')">Clear memory</button>')+
+'<details class="navsec danger"'+(query?' open':'')+'><summary><span>Danger zone<small>Clear memory, clear learning</small></span></summary>'+
+row('Clear memory','Forget every ongoing chat. Settings stay.',
+'<button class="btn danger qtest" onclick="dangerConfirm(\'clear_memory\',\'Clear memory\',\'Every ongoing chat will be forgotten. This cannot be undone.\')">Clear</button>')+
 row('Clear learning','Forget everything learned from watching chat.',
-'<button class="btn danger" onclick="dangerConfirm(\'clear_learning\',\'Clear learning\',\'Everything learned from watching chat will be forgotten. This cannot be undone.\')">Clear learning</button>')+
+'<button class="btn danger qtest" onclick="dangerConfirm(\'clear_learning\',\'Clear learning\',\'Everything learned from watching chat will be forgotten. This cannot be undone.\')">Clear</button>')+'</details>'+
 row('Sign out','End this dashboard session.',
-'<button class="btn" onclick=act("logout")>Sign out</button>')+'<div class="credit" style="text-align:center;padding:18px">Developed by <a href="https://yallahhabibi.is-a.dev/" target="_blank" rel="noopener">Yallah Habibi</a></div>')}
+'<button class="btn qtest" onclick=act("logout")>Sign out</button>')+`</div><div class="credit" style="text-align:center;padding:4px">Developed by <a href="https://yallahhabibi.is-a.dev/" target="_blank" rel="noopener">Yallah Habibi</a></div></div></section>`}
 <div class="empty" id="empty">No control matches that search.</div>
 </main></div>
 <nav class="${navCls}"${st.nav_frost?` style="--frost:${(.12+(+st.nav_frost_level||50)/100*.88).toFixed(2)};background:rgba(35,44,71,${(.08+(+st.nav_frost_level||50)/100*.92).toFixed(2)});backdrop-filter:blur(${((+st.nav_frost_level||50)/100*30).toFixed(0)}px) saturate(1.4)"`:''}><svg class="skin" preserveAspectRatio="none"><path class="skinfill" fill="#232c47"/></svg><i class="bead"></i><i class="slider" style="transform:translateX(${navIdx*100}%)"></i>${navBtns}</nav>`;
