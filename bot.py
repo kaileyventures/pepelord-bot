@@ -607,6 +607,23 @@ def resolve_symbol(raw: str):
     return None
 
 
+def fmt_price(v) -> str:
+    """Chart price label. Tiny crypto prices (PEPE 0.00000381) must
+    not come out as 3.81e-06."""
+    if v and abs(v) < 0.01:
+        return f"{v:.8f}".rstrip("0")
+    return f"{v:,.5g}"
+
+
+def is_crypto_symbol(raw: str) -> bool:
+    """Crypto trades 24/7, so it never gets the forex market-closed
+    tag. Any USDT pair counts, not just a short list of big coins."""
+    r = resolve_symbol(raw)
+    if not r:
+        return False
+    return r[1] == "kucoin" or r[0] in ("BTCUSD", "ETHUSD")
+
+
 def parse_chart_request(text: str):
     """'chart bhej gold 1h' / 'send BTC chart 15m' -> (symbol, tf) or None."""
     low = (text or "").lower()
@@ -917,8 +934,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     else:
         d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(46, 230, 107))
     o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
-    d.text((24, 56), f"O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
-           f"C {last:,.5g}  {change:+.2f}%", font=font(19, True), fill=accent)
+    d.text((24, 56), f"O {fmt_price(o_)}  H {fmt_price(h_)}  L {fmt_price(l_)}  "
+           f"C {fmt_price(last)}  {change:+.2f}%", font=font(19, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
         from PIL import Image as _Img
@@ -954,6 +971,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     lo = min(c[3] for c in candles)
     pad = (hi - lo) * 0.06 or hi * 0.01 or 1
     hi, lo = hi + pad, lo - pad
+    _lw = max(d.textlength(fmt_price(lo + (hi - lo) * i / 4), font=font(20)) for i in range(5))
+    right = W - max(132, int(_lw) + 28)
     def y(price):
         return top + (hi - price) / (hi - lo) * (bottom - top)
     for i in range(5):
@@ -961,7 +980,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         yy = y(p)
         if grid:
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
-        d.text((right + 12, yy), f"{p:,.5g}", font=font(20),
+        d.text((right + 12, yy), f"{fmt_price(p)}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / (len(candles) + 28)  # empty space after last candle
     body_w = max(2, int(step * 0.62))
@@ -1175,7 +1194,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     # dotted last-price line + tag, inset from right edge
     for x in range(left, right, 10):
         d.line([(x, y(last)), (x + 6, y(last))], fill=accent, width=3)
-    tag = f"{last:,.5g}"
+    tag = f"{fmt_price(last)}"
     tw = d.textlength(tag, font=font(16, True)) + 16
     d.rounded_rectangle([right + 8, y(last) - 17, right + 8 + tw, y(last) + 17],
                         radius=5, fill=accent)
@@ -1186,6 +1205,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     ist = NY_TZ
     fmt = "%d %b" if tf in ("1d", "1w") else "%d %b %H:%M"  # date+time: bare times jumped 09->21->10 across days, no sense
     ticks = 8
+    _label_end = 0
     for k in range(ticks):
         i = int(k * (len(candles) - 1) / (ticks - 1))
         x = left + step * (i + 0.5)
@@ -1193,7 +1213,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(x, top), (x, bottom)],
                    fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
         label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
-        lx = min(max(x, 70), W - 190)  # keep first/last label inside chart
+        _half = d.textlength(label, font=font(19)) / 2
+        lx = min(max(x, _half + 4), W - _half - 4)  # keep labels inside chart
+        if lx - _half < _label_end + 8:
+            continue  # would overlap the previous label
+        _label_end = lx + _half
         d.text((lx, H - 26), label, font=font(19),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
     if _sz[0] > W:
@@ -1396,7 +1420,7 @@ class PepeLordBot(discord.Client):
     async def chart_opts(self, display=""):
         import datetime as _dt2
         closed = not forex_open_at(_dt2.datetime.now(NY_TZ))
-        crypto = any(k in display.upper() for k in ("BTC", "ETH", "SOL", "XRP", "DOGE"))
+        crypto = is_crypto_symbol(display)
         o = {"market_closed": closed and not crypto}
         o.update({k: self.settings.get(k) for k in
              ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_watermark_size_pct", "chart_sessions", "chart_size")})
@@ -1677,9 +1701,9 @@ class PepeLordBot(discord.Client):
             if made:
                 display, tf, png, last, change = made
                 _pct = f" ({change:+.2f}%)" if self.settings.get("caption_pct", True) else ""
-                cap = (f"{display} {tf}, {last:,.5g}{_pct}."
+                cap = (f"{display} {tf}, {fmt_price(last)}{_pct}."
                        if self.settings.get("chart_caption") == "plain"
-                       else f"{display} {tf}, {last:,.5g}{_pct}. here u go, now talk.")
+                       else f"{display} {tf}, {fmt_price(last)}{_pct}. here u go, now talk.")
                 await message.reply(cap,
                     file=discord.File(_io.BytesIO(png), filename="chart.png"),
                     mention_author=False)
@@ -1782,7 +1806,7 @@ async def make_heatmap():
                "no data" if pct is None else f"{pct:+.2f}%",
                font=font(38, True), fill=(255,255,255))
         if last is not None:
-            d.text((x + 26, y + th - 52), f"{last:,.5g}", font=font(18),
+            d.text((x + 26, y + th - 52), f"{fmt_price(last)}", font=font(18),
                    fill=(230,238,245))
     buf = _io.BytesIO(); img.save(buf, "PNG"); return buf.getvalue()
 
@@ -1953,7 +1977,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
         return
     display, tf, png, last, change = made
     await interaction.followup.send(
-        f"{display} {tf}, {last:,.5g}" + (f" ({change:+.2f}%)" if bot.settings.get("caption_pct", True) else "") + ". here u go, now talk.",
+        f"{display} {tf}, {fmt_price(last)}" + (f" ({change:+.2f}%)" if bot.settings.get("caption_pct", True) else "") + ". here u go, now talk.",
         file=discord.File(_io.BytesIO(png), filename="chart.png"))
     bot.bump("charts")
 

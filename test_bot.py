@@ -128,6 +128,14 @@ class ChartTests(unittest.TestCase):
                          ("gold", "1h", "none", True, False, True))
         self.assertEqual(bot.parse_chart_request("chart gold 1h v r")[2],
                          "volume+rsi")
+    def test_crypto_never_market_closed(self):
+        # crypto is 24/7: every USDT pair counts, not just big coins
+        for sym in ("PEPEUSDT", "BNBUSDT", "pepe", "bnb", "BTCUSD"):
+            self.assertTrue(bot.is_crypto_symbol(sym), sym)
+        for sym in ("EURUSD", "GOLD", "NAS100"):
+            self.assertFalse(bot.is_crypto_symbol(sym), sym)
+        self.assertEqual(bot.fmt_price(3.81e-06), "0.00000381")
+        self.assertEqual(bot.fmt_price(469.9), "469.9")
     def test_render(self):
         candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
         png = bot.render_chart_png("TEST", "1h", candles)
