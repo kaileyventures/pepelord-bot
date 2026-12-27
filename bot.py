@@ -83,7 +83,7 @@ class PepeLordBot(discord.Client):
         crypto = is_crypto_symbol(display)
         o = {"market_closed": closed and not crypto}
         o.update({k: self.settings.get(k) for k in
-             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_watermark_size_pct", "chart_sessions", "chart_size", "fib_levels")})
+             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_watermark_size_pct", "chart_sessions", "chart_size", "fib_levels", "kz_asian", "kz_london", "kz_nyam", "kz_ldnclose", "kz_nypm")})
         if self.settings.get("chart_news"):
             try:
                 import datetime as _dt
@@ -623,7 +623,7 @@ def help_embed():
     e.add_field(name="Charts", inline=False,
         value="`/chart gold 1h` or tag me: `chart gold 1h`, `eu 15m`, even `guldd 4h`, typos still chart the real pair. Chart always comes, market open or closed.\nTimeframes: 1m 3m 5m 10m 15m 30m 45m 1h 2h 3h 4h 6h 12h 1d 1w 1mo, or any custom one like `17m`, `90m`, `5h`. After a chart just say `4h` for the same pair on 4h.\nFlags: nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid.")
     e.add_field(name="Indicators", inline=False,
-        value="Add the word, combos work: `chart gold 1h fib`, `chart gold 1h ict`, `chart eurusd 1h fib ict`, `chart gold 1h vwap supertrend`, `chart btc 15m rsi macd`.\nfib = auto Fibonacci on the last swing. ict = HH LL HL LH + BOS + order block + breaker block + valid FVG. smc = order blocks, FVG, killzones. Also ema, bb, stoch. Default chart stays clean.")
+        value="Add the word, combos work: `chart gold 1h fib`, `chart gold 1h ict`, `chart eurusd 1h fib ict`, `chart gold 1h vwap supertrend`, `chart btc 15m rsi macd`.\nfib = auto Fibonacci on the last swing. ict = HH LL HL LH + BOS + order block + breaker block + valid FVG + killzones. smc = order blocks, FVG, killzones. Also ema, bb, stoch. Default chart stays clean.")
     e.add_field(name="Grid and compare", inline=False,
         value="Grid up to 6 charts: `eu grid 5 15 30 1h 4h 1d` (bare number = minutes) or `chart grid gold eurusd gbpusd nas100 btc eth 1h`.\nCompare: `chart dxy vs eurusd 1h`, both pairs as % change on one chart.")
     e.add_field(name="Price alerts", inline=False,

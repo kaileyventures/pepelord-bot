@@ -805,11 +805,50 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             od.rectangle([SX(i-1), y(f_hi), SX(end), y(f_lo)],
                          fill=col + (51,))
             labels.append((SX(end) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col, 12))
+        # ICT killzones: compact band at the top only, no clutter.
+        # Times are New York, editable in dashboard Charts > ICT killzones.
+        import datetime as _kdt
+        _kz_def = [("kz_asian", "Asian|20:00|00:00|#26c6da|35"),
+                   ("kz_london", "London|02:00|05:00|#ab47bc|35"),
+                   ("kz_nyam", "NY AM|07:00|10:00|#2ee66b|35"),
+                   ("kz_ldnclose", "LDN Close|10:00|12:00|#ffa726|35"),
+                   ("kz_nypm", "NY PM|13:30|16:00|#ec407a|35")]
+        _kz_labels = []
+        def _mins(t):
+            h, m = t.split(":"); return int(h) * 60 + int(m)
+        for _key, _def in _kz_def:
+            try:
+                _name, _a, _b, _hex, _op = str(opts.get(_key) or _def).split("|")
+                _col = tuple(int(_hex.lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
+                _alpha = max(0, min(100, int(_op))) * 255 // 100
+                _a, _b = _mins(_a), _mins(_b)
+            except Exception:
+                continue
+            _run = None
+            for _i, _c in enumerate(candles + [None]):
+                _inside = False
+                if _c is not None:
+                    _t = _kdt.datetime.fromtimestamp(_c[0], NY_TZ)
+                    _m = _t.hour * 60 + _t.minute
+                    _inside = _a <= _m < _b if _a < _b else (_m >= _a or _m < _b)
+                if _inside and _run is None:
+                    _run = _i
+                if not _inside and _run is not None:
+                    _x0, _x1 = SX(_run), SX(_i - 1) + step
+                    od.rectangle([_x0, top, _x1, bottom], fill=_col + (_alpha // 5,))
+                    od.rectangle([_x0, top, _x1, top + 20], fill=_col + (_alpha,))
+                    od.line([(_x0, top), (_x0, bottom)], fill=_col + (120,), width=1)
+                    od.line([(_x1, top), (_x1, bottom)], fill=_col + (120,), width=1)
+                    if _x1 - _x0 > 34:
+                        _kz_labels.append(((_x0 + _x1) / 2, _name.strip(), _col))
+                    _run = None
         img.paste(Image.alpha_composite(img.convert("RGBA"), overlay)
                   .convert("RGB"), (0, 0))
         d = ImageDraw.Draw(img)
         for lx, ly, text, col, fsz in labels:
             d.text((lx, ly), text, font=font(fsz, True), fill=col, anchor="rm")
+        for _lx, _name, _col in _kz_labels:
+            d.text((_lx, top + 10), _name, font=font(13, True), fill=_col, anchor="mm")
         d.text((left + 830, top - 36), "ICT", font=font(18, True),
                fill=(150, 160, 175))
     panel_y = bottom + 10
