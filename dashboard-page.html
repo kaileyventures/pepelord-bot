@@ -562,6 +562,7 @@ row('Reaction type','Emoji reaction, GIF under reply, or both.',seg('reaction_ty
 row('Channel lock','Only reply in #general-chat, ignore other channels.',tog('channel_lock',!!st.channel_lock))+
 row('Quiet hours','Night: no replies midnight to 6am New York.',seg('quiet_hours',st.quiet_hours||'off',['off','night']))+
 row('Muted users','Names or IDs the bot ignores, comma separated.',txt('muted_users','muted',st.muted_users,300,'name1, name2'))+
+row('Auto news','Live forex, crypto and markets news in #news-.',tog('news_auto',st.news_auto!==false))+
 row('Announce','Send a message to #general-chat as the bot.','<span class="inline"><input id="announce" maxlength="1500" placeholder="message to send"><button class="btn" onclick="announce()">Send</button></span>')+
 row('Test reply','See what the bot would answer, without Discord.','<span class="inline"><input id="testq" maxlength="500" placeholder="ask something"><button class="btn" onclick="testReply()">Test</button></span><div id="testout" class="legend"></div>')+
 row('Status text','Shown under the bot name as Listening to …',
@@ -585,7 +586,8 @@ seg('chart_caption',st.chart_caption||'funny',['funny','plain']))+
 row('Logo','Tradingo x Pepe Lord logo top right on charts.',tog('chart_watermark',st.chart_watermark!==false))+
 row('Logo size','Logo size on charts.',seg('chart_watermark_size',st.chart_watermark_size||'normal',['small','normal','large']))+
 row('Watermark','Black and white watermark bottom left.',tog('chart_watermark_bottom',st.chart_watermark_bottom!==false))+
-row('Watermark opacity','How visible the bottom watermark is.',seg('chart_watermark_opacity',String(st.chart_watermark_opacity??40),['10','25','40','60','80','100']))+
+row('Watermark opacity','How visible the bottom watermark is.',`<span class="inline"><input type="range" min="0" max="100" value="${+st.chart_watermark_opacity||40}" oninput="this.nextElementSibling.textContent=this.value;document.getElementById('wmprev').style.opacity=this.value/100" onchange="set('chart_watermark_opacity',+this.value)"><b>${+st.chart_watermark_opacity||40}</b></span>`)+
+row('Watermark preview','Live look on a chart background.',`<span style="display:block;background:#111521;border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:220px"><span id="wmprev" style="font-weight:800;filter:grayscale(1);opacity:${(+st.chart_watermark_opacity||40)/100}">Tradingo × <span style="color:#2ee66b">PepeLord</span></span></span>`)+
 row('Session shading','Asia, London and New York colour behind candles.',tog('chart_sessions',!!st.chart_sessions))+
 row('Chart size','Image size sent in chat.',seg('chart_size',st.chart_size||'fhd',['hd','fhd','4k']))+
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+

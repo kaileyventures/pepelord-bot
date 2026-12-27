@@ -1377,6 +1377,52 @@ class PepeLordBot(discord.Client):
     async def on_ready(self):
         log.info("Online as %s (%s)", self.user, self.user.id)
         self.apply_presence()
+        if not getattr(self, "_news_task", None):
+            self._news_task = asyncio.ensure_future(self.news_loop())
+
+    async def news_loop(self):
+        import xml.etree.ElementTree as ET
+        feeds = [
+            ("Crypto", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
+            ("Crypto", "https://cointelegraph.com/rss"),
+            ("Markets", "https://feeds.marketwatch.com/marketwatch/topstories/"),
+            ("Forex", "https://www.fxstreet.com/rss/news"),
+        ]
+        try:
+            seen = set(json.loads(pathlib.Path("news_seen.json").read_text()))
+        except Exception:
+            seen = set()
+        first = not seen
+        while True:
+            try:
+                if self.settings.get("news_auto", True) and self.session:
+                    ch = self.get_channel(784503851209719809)
+                    if ch:
+                        for cat, url in feeds:
+                            try:
+                                async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=15),
+                                        headers={"User-Agent": "Mozilla/5.0"}) as r:
+                                    if r.status != 200: continue
+                                    root = ET.fromstring(await r.text())
+                                for item in root.iter("item"):
+                                    title = (item.findtext("title") or "").strip()
+                                    link = (item.findtext("link") or "").strip()
+                                    if not title or link in seen: continue
+                                    seen.add(link)
+                                    if not first:
+                                        emb = discord.Embed(title=title[:256], url=link, color=0x2EE66B)
+                                        emb.set_author(name=cat)
+                                        for el in item.iter():
+                                            if el.tag.endswith("content") and el.get("url"):
+                                                emb.set_image(url=el.get("url")); break
+                                        await ch.send(embed=emb)
+                            except Exception:
+                                pass
+                        pathlib.Path("news_seen.json").write_text(json.dumps(list(seen)[-500:]))
+                        first = False
+            except Exception:
+                pass
+            await asyncio.sleep(300)
 
     def apply_presence(self):
         asyncio.ensure_future(self.change_presence(
