@@ -762,10 +762,14 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                         end = i
                         break
                 obs.append((ob, ob_lo, ob_hi, up, end, False, ob))
-        # last valid one of each: Bu-OB, Be-OB, Bu-BB, Be-BB
-        picked = {}
+        # old unmitigated zones stay, recent ones too, cap for clutter
+        _unmit = [it for it in obs if it[4] >= len(candles) - 1]
+        _recent = {}
         for item in obs:
-            picked[(item[3], item[5])] = item
+            _recent[(item[3], item[5])] = item
+        picked = {id(it): it for it in _unmit[-6:]}
+        for it in _recent.values():
+            picked[id(it)] = it
         for ob, ob_lo, ob_hi, up, end, is_bb, start in picked.values():
             if is_bb:
                 col = (0, 191, 165) if up else (255, 145, 0)
@@ -773,7 +777,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             else:
                 col = (46, 230, 107) if up else (255, 82, 82)
                 name = "Bu-OB" if up else "Be-OB"
-            zend = min(end, start + 36)
+            zend = len(candles) - 1 + 20 if end >= len(candles) - 1 else end
             od.rectangle([SX(start), y(ob_hi), SX(zend), y(ob_lo)],
                          fill=col + (12,), outline=col + (110,), width=1)
             labels.append((SX(zend) - 10, (y(ob_hi)+y(ob_lo))/2,
@@ -801,9 +805,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     break
             if end == len(candles) - 1:  # still unfilled, only valid ones
                 fvgs.append((i, gap, end))
-        for i, (f_lo, f_hi, side), end in fvgs[-3:]:
+        for i, (f_lo, f_hi, side), end in fvgs[-5:]:
             col = (255, 255, 255)
-            zend = min(end, i + 36)
+            zend = len(candles) - 1 + 20
             od.rectangle([SX(i-1), y(f_hi), SX(zend), y(f_lo)],
                          fill=col + (14,))
             labels.append((SX(zend) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col, 12))
