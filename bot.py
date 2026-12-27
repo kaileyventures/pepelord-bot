@@ -1207,6 +1207,9 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
             candles = [(c[0], c[1] + off, c[2] + off, c[3] + off,
                         c[4] + off, c[5] if len(c) > 5 else 0) for c in fut]
             src_name = "Yahoo Finance"
+    if len(candles) < 5 and source == "kucoin":
+        candles = await fetch_binance(symbol, tf, count)
+        src_name = "Binance"
     if len(candles) < 5:
         candles = await fetch_candles(source, symbol, tf, count)
         src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
@@ -1217,9 +1220,6 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
         candles = await fetch_twelvedata(display, tf, count)
         if len(candles) >= 5:
             src_name = "TwelveData"
-    if len(candles) < 5 and source == "kucoin":
-        candles = await fetch_binance(symbol, tf, count)
-        src_name = "Binance"
     if len(candles) < 5 and source == "kucoin":
         candles = await fetch_coinbase(symbol, tf, count)
         src_name = "Coinbase"
