@@ -319,9 +319,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d.text((24 + tw + 34, 20), "Market closed", font=font(18, True), fill=(229, 72, 77))
     else:
         d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(46, 230, 107))
-    o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
-    d.text((24, 56), f"O {fmt_price(o_)}  H {fmt_price(h_)}  L {fmt_price(l_)}  "
-           f"C {fmt_price(last)}  {change:+.2f}%", font=font(19, True), fill=accent)
+    if not opts.get("_clean"):
+        o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
+        d.text((24, 56), f"O {fmt_price(o_)}  H {fmt_price(h_)}  L {fmt_price(l_)}  "
+               f"C {fmt_price(last)}  {change:+.2f}%", font=font(19, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
         from PIL import Image as _Img
@@ -333,7 +334,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
         img.paste(wm, (W - 24 - wm.width, 18), wm)
-        if opts.get("chart_watermark_bottom", True):
+        if opts.get("chart_watermark_bottom", True) and not opts.get("_clean"):
             _pct=int(opts.get("chart_watermark_size_pct",100))
             bw = wm.resize((wm.width*_pct//100, wm.height*_pct//100)) if _pct!=100 else wm.copy()
             px = bw.load()
@@ -350,7 +351,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             img.paste(bw, (44, H - 58 - bw.height - 28), bw)
     except Exception:
         pass
-    left, right, top = 24, W - 132, 104
+    left, right, top = 24, W - 132, 64 if opts.get("_clean") else 104
     panels = [n for n in ("volume", "rsi", "macd", "stoch") if n in indicators]
     bottom = H - 58 - 96 * len(panels)
     hi = max(c[2] for c in candles)
@@ -789,7 +790,7 @@ async def make_grid(raw_symbols, tf: str, opts=None):
     items = raw_symbols[:4]
     # render each chart at its cell size, never squeeze a full chart
     cell = (960, 1080) if len(items) == 2 else (960, 540)
-    cell_opts = dict(opts or {}, _wh=cell)
+    cell_opts = dict(opts or {}, _wh=cell, _clean=True)
     made = []
     for raw in items:
         symbol, item_tf = raw if isinstance(raw, tuple) else (raw, tf)
