@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Session cards: New York time card dropped, only the three sessions
 - Status stats are one scoreboard strip now, remembered chats tile dropped
 - Brain quota section: main brain big, backup brains small below
 - Dashboard cleanup: smaller header, green online dot, grouped Personality and Behaviour controls, Save buttons marked, nav look settings closed by default, danger zone separated

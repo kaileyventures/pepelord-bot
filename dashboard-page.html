@@ -67,7 +67,7 @@ section>h2{font-size:17px;font-weight:700;color:var(--ink);margin:0 0 10px}
 .score span{color:var(--dim);font-size:12px}
 .scorefoot{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--dim);
 font-size:13px;padding:12px 18px 18px;flex-wrap:wrap;text-align:center}
-.sess{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:16px 20px;border-top:1px solid var(--line)}.sess .scard{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:transparent}.sess .scard i{position:absolute;inset:0;background:rgba(46,230,107,.28);transform-origin:left}.sess .scard b,.sess .scard small{position:relative;display:block}.sess .scard small{color:var(--dim);margin-top:3px}.sess .scard.open{border-color:rgba(46,230,107,.5);color:var(--bright)}
+.sess{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 20px;border-top:1px solid var(--line)}.sess .scard{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:transparent}.sess .scard i{position:absolute;inset:0;background:rgba(46,230,107,.28);transform-origin:left}.sess .scard b,.sess .scard small{position:relative;display:block}.sess .scard small{color:var(--dim);margin-top:3px}.sess .scard.open{border-color:rgba(46,230,107,.5);color:var(--bright)}
 .sess span{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);
 background:var(--panel2);border-radius:999px;padding:6px 13px;font-size:13px;
 font-weight:550;color:var(--dim)}
@@ -167,6 +167,7 @@ main{padding:16px 16px calc(132px + env(safe-area-inset-bottom))}
 .hero .top{display:flex;align-items:center;gap:12px}
 .search{width:100%}.search input{width:100%}
 .score b{font-size:19px}.score{padding:16px 8px 4px}
+.sess{gap:8px;padding:12px}.sess .scard{padding:10px}.sess .scard b{font-size:13.5px}.sess .scard small{font-size:11.5px}
 .row{flex-direction:column;align-items:stretch;gap:12px;padding:16px;min-height:0}
 .panel .grp{padding-left:16px;padding-right:16px}
 .hint{max-width:none}
@@ -654,14 +655,12 @@ uEl.innerHTML='<div class="uhead"><span class="legend">Usage since 25 Dec · '+t
 +'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Usage chart">'+grid+body+labels+'</svg>'
 +'<div class="ulegend"><span><i style="background:#0fa35c"></i>Replies</span><span><i style="background:#26c6da"></i>Charts</span></div>'}
 const sessEl=$('sess');if(sessEl){const now=new Date();
-const ny=new Date(now.toLocaleString('en-US',{timeZone:'America/New_York'}));
 const utc=new Date(now.toLocaleString('en-US',{timeZone:'UTC'}));
 const mins=utc.getHours()*60+utc.getMinutes(), day=utc.getDay();
 const wk=day>0&&day<6;
 const S=[['Asia',0,540],['London',480,1020],['New York',780,1320]];
 const fmt=m=>Math.floor(m/60)+'h '+(m%60)+'m';
-sessEl.innerHTML='<div class="scard open"><b>New York</b><small>'+ny.toLocaleDateString('en-US',{weekday:'long'})+' '+ny.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})+' UTC-5</small></div>'
-+S.map(([n,a,b])=>{const open=wk&&mins>=a&&mins<b;
+sessEl.innerHTML=S.map(([n,a,b])=>{const open=wk&&mins>=a&&mins<b;
 const pct=open?((mins-a)/(b-a)*100):(wk&&mins<a&&a-mins<=60?(60-(a-mins))/60*100:0);
 const left=open?('closes in '+fmt(b-mins)):(wk&&mins<a?('opens in '+fmt(a-mins)):'opens next trading day');
 return '<div class="scard '+(open?'open':'')+'"><i style="transform:scaleX('+(pct/100)+')"></i><b>'+n+' '+(open?'open':'closed')+'</b><small>'+left+'</small></div>'}).join('')}
