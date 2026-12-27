@@ -1593,7 +1593,7 @@ class PepeLordBot(discord.Client):
                                             chart_req[2] if chart_req[2] != "none" else self.settings.get("chart_indicator", "none"),
                                             style="light" if chart_req[4] else self.settings["chart_style"],
                                             count=150 if (chart_req[3] or self.settings.get("chart_wide")) else int(self.settings.get("chart_candles", 90)),
-                                            grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")), opts=await self.chart_opts(display))
+                                            grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")), opts=await self.chart_opts(chart_req[0]))
                 except Exception as e:
                     print('chart error', repr(e), flush=True)
                     made = None
@@ -1866,7 +1866,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     try:
         made = await make_chart(symbol, tf, ind, sty,
                                 kind.value if kind else "candles",
-                                count, grd, wide, opts=await bot.chart_opts(display))
+                                count, grd, wide, opts=await bot.chart_opts(symbol))
     except Exception:
         made = None
     if not made:
