@@ -414,14 +414,19 @@ class PepeLordBot(discord.Client):
         if self.settings["charts"] and (" vs " in low_prompt or "grid" in low_prompt):
             tf_m = _re.search(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)
             tf = tf_m.group(1) if tf_m else "1h"
-            all_tfs = _re.findall(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)
+            found = [(m.start(), m.group(1))
+                     for m in _re.finditer(r"\b(\d+(?:m|h)|1d|1w)\b", low_prompt)]
             if "grid" in low_prompt:
                 # bare numbers in a grid are minutes: eu 15 1h grid = 15m + 1h
-                for num in _re.findall(r"(?<![\w.])(\d{1,3})(?![\w.])", low_prompt):
+                for m in _re.finditer(r"(?<![\w.])(\d{1,3})(?![\w.])", low_prompt):
                     tf_guess = {1:"1m",3:"3m",5:"5m",15:"15m",30:"30m",45:"45m",
-                                60:"1h",120:"2h",240:"4h"}.get(int(num))
-                    if tf_guess and tf_guess not in all_tfs:
-                        all_tfs.append(tf_guess)
+                                60:"1h",120:"2h",240:"4h"}.get(int(m.group(1)))
+                    if tf_guess:
+                        found.append((m.start(), tf_guess))
+            all_tfs = []
+            for _, t in sorted(found):
+                if t not in all_tfs:
+                    all_tfs.append(t)
             toks = [t for t in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", prompt)
                     if t.lower() not in ("chart", "grid", "vs", "compare", "send", "show", "bro", "please", "the", "me")
                     and resolve_symbol(t, loose=True)]
