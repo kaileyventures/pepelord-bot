@@ -895,7 +895,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     if a0:
                         v = 255 if (r + g + b) / 3 > 90 else 0
                         px[xx, yy] = (v, v, v, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
-            img.paste(bw, (24, H - 58 - bw.height - 8), bw)
+            img.paste(bw, (44, H - 58 - bw.height - 28), bw)
     except Exception:
         pass
     left, right, top = 24, W - 132, 104
