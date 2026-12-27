@@ -1159,6 +1159,10 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     if len(candles) < 5 and source == "kucoin":
         candles = await fetch_okx(symbol, tf, count)
         src_name = "OKX"
+    if len(candles) < 5 and is_forex:
+        candles = await fetch_twelvedata(display, tf, count)
+        if len(candles) >= 5:
+            src_name = "TwelveData"
     if len(candles) < 5 and source == "kucoin":
         candles = await fetch_coinbase(symbol, tf, count)
         src_name = "Coinbase"
