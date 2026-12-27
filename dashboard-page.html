@@ -581,7 +581,14 @@ tog('chart_grid',st.chart_grid!==false))+
 row('Wide by default','Tagged charts come ultra-wide with 150 candles.',
 tog('chart_wide',!!st.chart_wide))+
 row('Chart caption','Funny adds a line under the price. Plain is price only.',
-seg('chart_caption',st.chart_caption||'funny',['funny','plain'])))}
+seg('chart_caption',st.chart_caption||'funny',['funny','plain']))+
+row('Watermark','Tradingo x Pepe Lord wordmark on charts.',tog('chart_watermark',st.chart_watermark!==false))+
+row('Watermark size','Wordmark size on charts.',seg('chart_watermark_size',st.chart_watermark_size||'normal',['small','normal','large']))+
+row('Session shading','Asia, London and New York colour behind candles.',tog('chart_sessions',!!st.chart_sessions))+
+row('Chart size','Image size sent in chat.',seg('chart_size',st.chart_size||'fhd',['hd','fhd','4k']))+
+row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+
+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
+row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
 ${sec('session','Session',
 row('Host','One click moves the bot to the other host.',
 `<span class="hostseg"><span class="segwrap"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span><button class="switchbtn" onclick="switchHost(this)"><i></i><b>⇄ Switch</b></button></span>`)+

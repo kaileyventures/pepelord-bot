@@ -825,9 +825,11 @@ def _rsi(values, period=14):
 
 
 def render_chart_png(display: str, tf: str, candles, indicators="none",
-                     style="dark", kind="candles", grid=True, source="", wide=False) -> bytes:
+                     style="dark", kind="candles", grid=True, source="", wide=False, opts=None) -> bytes:
+    opts = opts or {}
     from PIL import Image, ImageDraw, ImageFont
-    W, H = (2560, 1080) if wide else (1920, 1080)  # full HD, w = ultra-wide
+    _sz = {"hd": (1280, 720), "fhd": (1920, 1080), "4k": (3840, 2160)}.get(opts.get("chart_size", "fhd"), (1920, 1080))
+    W, H = (int(_sz[0] * 4 / 3), _sz[1]) if wide else _sz
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (250, 252, 250))
     d = ImageDraw.Draw(img)
@@ -861,9 +863,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
         from PIL import Image as _Img
+        if not opts.get("chart_watermark", True):
+            raise ValueError("watermark off")
         wm = _Img.open("assets/wordmark-dark.png" if dark
                        else "assets/wordmark-light.png").convert("RGBA")
-        wm_h = 26
+        wm_h = {"small": 18, "normal": 26, "large": 40}.get(opts.get("chart_watermark_size", "normal"), 26) * H // 1080
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
         img.paste(wm, (W - 24 - wm.width, 18), wm)
@@ -887,6 +891,25 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / (len(candles) + 16)  # empty space after last candle
     body_w = max(2, int(step * 0.62))
+    if opts.get("chart_sessions"):
+        import datetime as _dt
+        _tz = _dt.timezone(_dt.timedelta(hours=-5))
+        _sess = [(19*60, 24*60, (59,130,246)), (0, 3*60, (59,130,246)),
+                 (3*60, 12*60, (168,85,247)), (8*60, 17*60, (46,230,107))]
+        for i, c in enumerate(candles):
+            _m = _dt.datetime.fromtimestamp(c[0], _tz)
+            _mins = _m.hour * 60 + _m.minute
+            for a, bb, col in _sess:
+                if a <= _mins < bb:
+                    d.rectangle([left + step * i, top, left + step * (i + 1), bottom],
+                                fill=tuple(int(x * .12 + y * .88) for x, y in zip(col, (17,21,33) if dark else (250,252,250))))
+    for _ts in opts.get("news_times", []):
+        for i, c in enumerate(candles):
+            if c[0] <= _ts < (candles[i+1][0] if i + 1 < len(candles) else _ts + 1):
+                _x = left + step * (i + .5)
+                d.line([(_x, top), (_x, bottom)], fill=(229,72,77), width=2)
+                d.text((_x + 4, top + 6), "NEWS", font=font(13, True), fill=(229,72,77))
+                break
 
     if "smc" in indicators:
         from PIL import Image as _Im
@@ -1097,7 +1120,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
 
 
 async def make_chart(raw_symbol: str, tf: str, indicators="none",
-                     style="dark", kind="candles", count=90, grid=True, wide=False):
+                     style="dark", kind="candles", count=90, grid=True, wide=False, opts=None):
     """Return (display, tf, png_bytes, last_price, change_pct) or None."""
     resolved = resolve_symbol(raw_symbol)
     if not resolved or tf not in TIMEFRAMES:
@@ -1157,7 +1180,7 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
             clean.append((c[0], c[1], hi, lo, c[4],
                           c[5] if len(c) > 5 else 0))
         candles = clean
-    png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name, wide)
+    png = render_chart_png(display, tf, candles, indicators, style, kind, grid, src_name, wide, opts)
     last, first = candles[-1][4], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
     return display, tf, png, last, change
@@ -1430,6 +1453,14 @@ class PepeLordBot(discord.Client):
                 await message.reply("calendar feed is down rn bro, try again in a bit.", mention_author=False)
             return
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
+        if chart_req and self.settings.get("chart_cooldown"):
+            import time as _t
+            _last = getattr(self, "_chart_at", {}).get(message.author.id, 0)
+            if _t.time() - _last < int(self.settings["chart_cooldown"]):
+                await message.reply("easy bro, chart cooldown, wait a bit.", mention_author=False)
+                return
+            self._chart_at = getattr(self, "_chart_at", {})
+            self._chart_at[message.author.id] = _t.time()
         if chart_req:
             async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
                 try:
@@ -1438,14 +1469,15 @@ class PepeLordBot(discord.Client):
                                             chart_req[2] if chart_req[2] != "none" else self.settings.get("chart_indicator", "none"),
                                             style="light" if chart_req[4] else self.settings["chart_style"],
                                             count=150 if (chart_req[3] or self.settings.get("chart_wide")) else int(self.settings.get("chart_candles", 90)),
-                                            grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")))
+                                            grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")), opts=await self.chart_opts())
                 except Exception:
                     made = None
             if made:
                 display, tf, png, last, change = made
-                cap = (f"{display} {tf}, {last:,.5g} ({change:+.2f}%)."
+                _pct = f" ({change:+.2f}%)" if self.settings.get("caption_pct", True) else ""
+                cap = (f"{display} {tf}, {last:,.5g}{_pct}."
                        if self.settings.get("chart_caption") == "plain"
-                       else f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.")
+                       else f"{display} {tf}, {last:,.5g}{_pct}. here u go, now talk.")
                 await message.reply(cap,
                     file=discord.File(_io.BytesIO(png), filename="chart.png"),
                     mention_author=False)
@@ -1709,7 +1741,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
     try:
         made = await make_chart(symbol, tf, ind, sty,
                                 kind.value if kind else "candles",
-                                count, grd, wide)
+                                count, grd, wide, opts=await bot.chart_opts())
     except Exception:
         made = None
     if not made:
@@ -1719,7 +1751,7 @@ async def chart(interaction: discord.Interaction, symbol: str,
         return
     display, tf, png, last, change = made
     await interaction.followup.send(
-        f"{display} {tf}, {last:,.5g} ({change:+.2f}%). here u go, now talk.",
+        f"{display} {tf}, {last:,.5g}" + (f" ({change:+.2f}%)" if bot.settings.get("caption_pct", True) else "") + ". here u go, now talk.",
         file=discord.File(_io.BytesIO(png), filename="chart.png"))
     bot.bump("charts")
 
