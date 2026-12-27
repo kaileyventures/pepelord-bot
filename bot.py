@@ -590,7 +590,7 @@ _YAHOO_SYMBOLS = {"GOLD": "GC=F", "XAUUSD": "GC=F", "XAU": "GC=F",
                   "SPX": "^GSPC", "SP500": "^GSPC", "US500": "^GSPC",
                   "DXY": "DX-Y.NYB", "BTCUSD": "BTC-USD", "ETHUSD": "ETH-USD"}
 _INDEX_FUTURES = {"NAS100": "NQ=F", "NASDAQ": "NQ=F", "US30": "YM=F",
-                  "DOW": "YM=F", "SPX": "ES=F", "SP500": "ES=F", "US500": "ES=F"}
+                  "DOW": "YM=F", "SPX": "ES=F", "SP500": "ES=F", "US500": "ES=F", "SPX500": "ES=F"}
 _CRYPTO = {"BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "LINK",
            "DOT", "AVAX", "MATIC", "POL", "SHIB", "PEPE", "TRX", "NEAR",
            "UNI", "ATOM", "FIL", "ARB", "OP", "INJ", "SUI", "APT", "TON"}
@@ -776,7 +776,7 @@ _OANDA_SYMBOLS = {"GOLD": "XAU_USD", "XAUUSD": "XAU_USD", "XAU": "XAU_USD",
                   "OIL": "WTICO_USD", "USOIL": "WTICO_USD", "WTI": "WTICO_USD",
                   "NAS100": "NAS100_USD", "NASDAQ": "NAS100_USD", "NAS": "NAS100_USD",
                   "US30": "US30_USD", "DOW": "US30_USD",
-                  "SPX": "SPX500_USD", "SP500": "SPX500_USD", "US500": "SPX500_USD"}
+                  "SPX": "SPX500_USD", "SP500": "SPX500_USD", "US500": "SPX500_USD", "SPX500": "SPX500_USD"}
 _OANDA_TF = {"1m": "M1", "5m": "M5", "15m": "M15", "30m": "M30",
              "1h": "H1", "4h": "H4", "1d": "D", "1w": "W"}
 
