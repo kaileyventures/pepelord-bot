@@ -582,6 +582,11 @@ def resolve_symbol(raw: str):
         return s, "kucoin", s[:-4] + "-USDT"
     if s in _CRYPTO:
         return s + "USDT", "kucoin", s + "-USDT"
+    import difflib as _dl
+    _all=list(_YAHOO_SYMBOLS)+list(_CRYPTO)+[a+b for a in _FOREX_CCYS for b in _FOREX_CCYS if a!=b]
+    _m=_dl.get_close_matches(s,_all,1,0.75)
+    if _m and _m[0]!=s:
+        return resolve_symbol(_m[0])
     if len(s) == 6 and s[:3] in _FOREX_CCYS and s[3:] in _FOREX_CCYS:
         return s, "yahoo", s + "=X"
     return None
@@ -874,7 +879,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
     src_txt = f"{source}   " if source else ""
     d.text((24, 56), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
-           f"C {last:,.5g}  {change:+.2f}%", font=font(14, True), fill=accent)
+           f"C {last:,.5g}  {change:+.2f}%", font=font(19, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
         from PIL import Image as _Img
@@ -913,7 +918,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         yy = y(p)
         if grid:
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
-        d.text((right + 12, yy), f"{p:,.5g}", font=font(16),
+        d.text((right + 12, yy), f"{p:,.5g}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     step = (right - left) / (len(candles) + 28)  # empty space after last candle
     body_w = max(2, int(step * 0.62))
@@ -958,7 +963,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     key = (name, dt.date())
                     if key not in seen_kz:
                         seen_kz.add(key)
-                        od.text((min(max(X(i),left+4),right-110), top+28), name, font=font(14, True), fill=col+(220,))
+                        od.text((min(max(X(i),left+4),right-110), top+28), name, font=font(19, True), fill=col+(220,))
         # swings (fractal 2)
         sh, sl = [], []
         for i in range(2, n-2):
@@ -1009,7 +1014,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             col = (38,198,218) if direc > 0 else (255,138,101)
             od.rectangle([X(i), y(hi_p), right, y(lo_p)], fill=col+(30,),
                          outline=col+(130,), width=1)
-            od.text((X(i)+6, (y(hi_p)+y(lo_p))/2), "FVG", font=font(14, True),
+            od.text((X(i)+6, (y(hi_p)+y(lo_p))/2), "FVG", font=font(19, True),
                     fill=col+(255,), anchor="lm")
             shown += 1
         # equal highs/lows liquidity
@@ -1022,7 +1027,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     if pa and abs(pa-pb)/pa < 0.0008 and swings[bb2]-swings[a] > 4:
                         for x in range(int(X(swings[a])), int(X(swings[bb2])), 8):
                             od.line([(x, y(pa)), (x+4, y(pa))], fill=(255,193,7,220), width=2)
-                        od.text((X(swings[bb2])+6, y(pa)), name, font=font(14, True),
+                        od.text((X(swings[bb2])+6, y(pa)), name, font=font(19, True),
                                 fill=(255,193,7,255), anchor="lm")
                         done += 1
                         break
@@ -1087,7 +1092,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             yy = rbot - level / 100 * (rbot - rtop)
             d.line([(left, yy), (right, yy)],
                    fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
-            d.text((right + 10, yy), str(level), font=font(16),
+            d.text((right + 10, yy), str(level), font=font(20),
                    fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
         pts = [(left + step * (i + 0.5), rbot - v / 100 * (rbot - rtop))
                for i, v in enumerate(rsi)]
@@ -1138,7 +1143,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
         label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
         lx = min(max(x, 70), W - 190)  # keep first/last label inside chart
-        d.text((lx, H - 26), label, font=font(15),
+        d.text((lx, H - 26), label, font=font(19),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
