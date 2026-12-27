@@ -270,7 +270,7 @@ def make_app(bot) -> web.Application:
         save_settings(bot.settings)
         async def _push():
             here = os.getenv("HOST_NAME", "SillyDev").strip() or "SillyDev"
-            url = ("https://pepelord-admin.go.altare.global/"
+            url = ("https://pepelord-backup.go.altare.global/"
                    if here == "SillyDev" else
                    "https://pepelord-admin.sillydev.app/")
             try:
@@ -325,7 +325,7 @@ def make_app(bot) -> web.Application:
                                   "Nothing was switched."}, status=502)
 
                 async def _stop_self():
-                    url = ("https://pepelord-admin.go.altare.global/"
+                    url = ("https://pepelord-backup.go.altare.global/"
                            if other == "Altare" else
                            "https://pepelord-admin.sillydev.app/")
                     async with aiohttp.ClientSession(
