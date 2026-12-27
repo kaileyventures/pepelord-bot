@@ -887,9 +887,14 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                        _Img.LANCZOS)
         img.paste(wm, (W - 24 - wm.width, 18), wm)
         if opts.get("chart_watermark_bottom", True):
-            bw = wm.convert("L").convert("RGBA")
-            a = bw.split()[3].point(lambda v: v * int(opts.get("chart_watermark_opacity", 40)) // 100)
-            bw.putalpha(a)
+            bw = wm.copy()
+            px = bw.load()
+            for yy in range(bw.height):
+                for xx in range(bw.width):
+                    r, g, b, a0 = px[xx, yy]
+                    if a0:
+                        v = 255 if (r + g + b) / 3 > 90 else 0
+                        px[xx, yy] = (v, v, v, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
             img.paste(bw, (24, H - 58 - bw.height - 8), bw)
     except Exception:
         pass
