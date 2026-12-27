@@ -4,7 +4,9 @@
 ### Added
 - Price alerts: tag the bot, get a DM when price hits
 - Scheduled posts: Asia, London and New York open post their relevant pairs on weekdays
-- Best indicators only: VWAP, Supertrend, Stochastic, auto-Fibonacci, swing zigzag with HH/LL/HL/LH and BOS
+- Best indicators only: VWAP, Supertrend, Stochastic, auto-Fibonacci with dashboard-editable levels, zigzag with HH/LL/HL/LH and BOS
+- Any custom timeframe you type (17m, 90m, 5h) charts exactly that timeframe
+- README How to use section: charts, indicators, grid, compare, alerts, news, all with examples
 - Compare chart (dxy vs eurusd) and 2x2 grid chart, one symbol across timeframes too, bare 15 means 15m in a grid, grid text not squeezed, grid clean no OHLC repeat, up to 6 charts
 ### Improved
 - README and roadmap brought up to date with the modular code and current data feeds

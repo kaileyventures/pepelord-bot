@@ -26,6 +26,7 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#commands">Commands</a> ·
+  <a href="#how-to-use">How to use</a> ·
   <a href="#charts">Charts</a> ·
   <a href="#admin-dashboard">Dashboard</a> ·
   <a href="#how-it-stays-free-and-online">Free setup</a> ·
@@ -58,6 +59,9 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | <img src="assets/icons/spark.svg" width="20" alt=""> | **Self-learning** | Silently watches server chat and learns people, hot topics and slang. Correct him once and it becomes a lesson he never repeats. Personal facts like your style and timezone are remembered per person |
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Trading brain** | SMC/ICT, support and resistance, supply and demand, price action, risk management. Asks your style and timeframe, answers in your style |
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked. Typos and shorthand still chart the real pair: `guldd 4h`, `eu 1h` and `golddd` all work, chart comes even when the market is closed, title always shows the broker pair name |
+| <img src="assets/icons/chart.svg" width="20" alt=""> | **Grid and compare** | Up to 6 charts in one image, many pairs or one pair across timeframes, and side by side compare as a percent chart |
+| <img src="assets/icons/target.svg" width="20" alt=""> | **Price alerts** | Tag him with a level, he DMs you when price hits it, once |
+| <img src="assets/icons/book.svg" width="20" alt=""> | **Session posts** | Asia, London and New York open post their relevant pairs with charts on weekdays |
 | <img src="assets/icons/book.svg" width="20" alt=""> | **Economic calendar** | `/news` or tag him with `news`, today's high and medium impact events in New York time, winter and summer handled on its own |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Rate limit** | Replies per user per minute, dashboard-controlled, spam gets ignored |
 | <img src="assets/icons/sliders.svg" width="20" alt=""> | **Admin dashboard** | Private web dashboard with full live control, see below |
@@ -81,6 +85,82 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | `/help` | Command list |
 
 Or skip commands entirely and just mention him like a normal person. He prefers that, honestly.
+
+## <img src="assets/icons/command.svg" width="22" alt=""> How to use
+
+Everything works by tagging him in the server, or DMing him. Slash commands work too where listed. He only replies in the server when he himself is tagged.
+
+**Ask anything**
+
+```text
+@Pepe Lord what is a liquidity sweep, explain with an example
+@Pepe Lord gold buy or sell, I am on 1h, SMC style
+@Pepe Lord remember I trade London session only
+```
+
+Real questions get a proper answer first, joke second. Tell him a fact about yourself and he remembers it for you. Correct him once and he learns the lesson for everyone.
+
+**Charts**
+
+```text
+@Pepe Lord chart gold 1h
+@Pepe Lord eu 15m
+@Pepe Lord guldd 4h
+/chart gold 1h fib
+```
+
+- Pair names: `gold`, `silver`, `oil`, `EURUSD`, `BTC`, `ETH`, any USDT coin, `NAS100`, `US30`, `SPX`, `DXY`. Shorthand works: `eu`, `gu`, `uj`, `gj`. Typos work too, he charts the real pair and the title always shows the broker name.
+- Timeframes: `1m` `3m` `5m` `10m` `15m` `30m` `45m` `1h` `2h` `3h` `4h` `6h` `12h` `1d` `1w` `1mo`, and any custom one you type, like `17m`, `90m` or `5h`. The chart title shows the exact timeframe you asked for.
+- Chart always comes, market open or closed. Closed market just shows the last candles with a red dot.
+- Follow-up works: ask `chart gold 1h`, then just say `4h` and he charts gold on 4h.
+
+**Indicators** (add the word, combos work)
+
+```text
+@Pepe Lord chart gold 1h fib
+@Pepe Lord chart gold 1h zigzag
+@Pepe Lord chart eurusd 1h fib zigzag
+@Pepe Lord chart gold 1h vwap supertrend
+@Pepe Lord chart btc 15m rsi macd
+```
+
+| Word | What you get |
+|---|---|
+| `fib` | Auto Fibonacci on the last real swing leg. Levels 0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1, lines only over the candles. Levels are editable in the dashboard |
+| `zigzag` | Swing zigzag with HH, LL, HL, LH labels and BOS marks where a swing broke |
+| `smc` | SMC / ICT overlay: BOS, CHoCH, order blocks, FVG, equal highs/lows, premium/discount, killzones |
+| `ema`, `rsi`, `volume`, `bb`, `macd`, `vwap`, `supertrend`, `stoch` | The usual ones, only when asked. Default chart stays clean |
+
+**Grid and compare**
+
+```text
+@Pepe Lord eu grid 5 15 30 1h 4h 1d
+@Pepe Lord chart grid gold eurusd gbpusd nas100 btc eth 1h
+@Pepe Lord chart dxy vs eurusd 1h
+```
+
+Grid takes up to 6 charts: one pair across timeframes (bare numbers mean minutes, so `15` is 15m), or many pairs on one timeframe. Compare draws both pairs as percent change on one chart.
+
+**Price alerts**
+
+```text
+@Pepe Lord alert gold 3650
+@Pepe Lord eurusd alert below 1.08
+@Pepe Lord my alerts
+@Pepe Lord remove alerts
+```
+
+He DMs you when price hits your level, once, then the alert is gone. If DMs are closed he posts in the channel where you set it.
+
+**News and heatmap**
+
+```text
+/news
+@Pepe Lord news
+/heatmap
+```
+
+Calendar is today, high and medium impact, New York time. High impact USD, EUR and GBP events also get an alert 30 minutes before and the result after, in forex-chat. Session open posts (Asia, London, New York) drop their relevant pairs with 1h charts on weekdays.
 
 ## <img src="assets/icons/chart.svg" width="22" alt=""> Charts
 
@@ -109,8 +189,8 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 | Option | Choices |
 |---|---|
 | Symbol | `gold`, `silver`, `oil`, `BTC`, `ETH`, `SOL`, any USDT coin, forex pairs like `EURUSD`, `NAS100`, `US30`, `SPX`, `DXY` |
-| Timeframe | `1m` `5m` `15m` `30m` `1h` `4h` `1d` `1w` |
-| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, VWAP, Supertrend, Stochastic, auto-Fibonacci, swing zigzag with HH/LL/HL/LH and BOS (0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1), SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
+| Timeframe | `1m` `3m` `5m` `10m` `15m` `30m` `45m` `1h` `2h` `3h` `4h` `6h` `12h` `1d` `1w` `1mo`, plus any custom `17m` / `90m` / `5h` you type |
+| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, VWAP, Supertrend, Stochastic, auto-Fibonacci (levels editable in dashboard), zigzag with HH/LL/HL/LH and BOS, SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
 | Style | dark (default) or light |
 | Kind | candles (default) or line |
 | Candles | 50, 90 (default), 150, 200 |
@@ -128,8 +208,8 @@ A private, password-gated web dashboard runs inside the bot process. Admins only
 
 - **Status:** separate cards, each with its own heading. Bot health scoreboard (latency, uptime, replies, charts), market sessions as a New York day timeline with a now marker, brain quota today with the main brain big and backups small, usage chart since launch (bars, line or area), and quick actions with a pause switch and a Test brains button
 - **Personality:** sarcasm level, reply length, slang level, humble mode, warmth, emojis, trading focus, roast target (plan, person or both), admin mode, catchphrase, confidence, question style, language mix, mood of the day, extra admin instructions, banned words
-- **Behaviour:** self-learning with a lessons learned list, DM replies, reply without tag, reactions and reaction chance, GIF mood and chance, reaction type, reply delay, channel lock, quiet hours, muted users, announce box, test reply box, typing indicator, brain order, rate limit, memory size, ping author, bot status text
-- **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain)
+- **Behaviour:** self-learning with a lessons learned list, DM replies, reply without tag, reactions and reaction chance, GIF mood and chance, reaction type, reply delay, channel lock, quiet hours, muted users, announce box, test reply box, price alerts on/off, scheduled session posts on/off, typing indicator, brain order, rate limit, memory size, ping author, bot status text
+- **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain), Fibonacci levels (type your own, like `0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1`)
 - **Session:** one-click host switch between the two hosts with a progress button, collapsible navigation bar settings (glass, liquid and bubble styles, frost, shape, pill colour, animation, labels, bar and icon colours), clear memory and clear learning behind a warning plus password confirmation, sign out
 
 Mobile gets an app-like layout with three navigation styles to choose from: glass dock, liquid bead and glass bubble. Desktop gets a sidebar. Search opens the matching section with only the matching controls. One tap saves with an Undo toast. Frog-eyes loading screen, favicon, home-screen icon and web manifest included, so it installs like an app. One private dashboard link follows whichever host is running.
@@ -225,6 +305,7 @@ pepelord-bot/
 ├── learn.py                lessons, personal facts, self-learning
 ├── news.py                 economic calendar, market clock
 ├── alerts.py               price alerts, DM when price hits
+├── scheduled.py            Asia, London, New York session posts
 ├── dashboard.py            private admin web dashboard
 ├── dashboard-page.html     dashboard page source
 ├── proxy-worker.js         one-link dashboard proxy logic

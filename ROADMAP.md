@@ -4,4 +4,5 @@
 - [x] Modular code, deep audit, dashboard tests
 - [x] Personal assistant learning: lessons from corrections, personal facts
 - [x] Price alerts with DM, scheduled session posts
+- [x] Auto Fibonacci, zigzag HH/LL/HL/LH + BOS, any custom timeframe, grid up to 6, compare
 - [ ] Paper trading, watchlist
