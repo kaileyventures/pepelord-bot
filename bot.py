@@ -1474,7 +1474,8 @@ class PepeLordBot(discord.Client):
                                             style="light" if chart_req[4] else self.settings["chart_style"],
                                             count=150 if (chart_req[3] or self.settings.get("chart_wide")) else int(self.settings.get("chart_candles", 90)),
                                             grid=chart_req[5] and self.settings.get("chart_grid", True), wide=chart_req[3] or bool(self.settings.get("chart_wide")), opts=await self.chart_opts())
-                except Exception:
+                except Exception as e:
+                    print('chart error', repr(e), flush=True)
                     made = None
             if made:
                 display, tf, png, last, change = made
