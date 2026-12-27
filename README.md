@@ -127,7 +127,7 @@ Real questions get a proper answer first, joke second. Tell him a fact about you
 | Word | What you get |
 |---|---|
 | `fib` | Auto Fibonacci on the last real swing leg. Levels 0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1, lines only over the candles. Levels are editable in the dashboard |
-| `ict` | ICT indicator: zigzag HH/LL/HL/LH, BOS line, buy/sell order blocks and breaker blocks, valid FVG, killzones (editable in dashboard) |
+| `ict` | ICT indicator: zigzag HH/LL/HL/LH, BOS line, buy/sell order blocks and breaker blocks, valid FVG, killzones. Killzones are fully editable in the dashboard popup: name, New York start/end time, colour picker with hex, opacity, show/hide, tint opacity, names on/off, Reset and trade-only buttons |
 | `smc` | SMC / ICT overlay: BOS, CHoCH, order blocks, FVG, equal highs/lows, premium/discount, killzones |
 | `ema`, `rsi`, `volume`, `bb`, `macd`, `vwap`, `supertrend`, `stoch` | The usual ones, only when asked. Default chart stays clean |
 
@@ -183,7 +183,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 | `e` | EMA on | `nr` | no RSI |
 | `l` | light mode | `ng` | no grid |
 
-<details>
+<details open>
 <summary><b>Full chart options</b></summary>
 
 | Option | Choices |
@@ -209,7 +209,7 @@ A private, password-gated web dashboard runs inside the bot process. Admins only
 - **Status:** separate cards, each with its own heading. Bot health scoreboard (latency, uptime, replies, charts), market sessions as a New York day timeline with a now marker, brain quota today with the main brain big and backups small, usage chart since launch (bars, line or area), and quick actions with a pause switch and a Test brains button
 - **Personality:** sarcasm level, reply length, slang level, humble mode, warmth, emojis, trading focus, roast target (plan, person or both), admin mode, catchphrase, confidence, question style, language mix, mood of the day, extra admin instructions, banned words
 - **Behaviour:** self-learning with a lessons learned list, DM replies, reply without tag, reactions and reaction chance, GIF mood and chance, reaction type, reply delay, channel lock, quiet hours, muted users, announce box, test reply box, price alerts on/off, scheduled session posts on/off, typing indicator, brain order, rate limit, memory size, ping author, bot status text
-- **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain), Fibonacci levels (type your own, like `0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1`)
+- **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain), Fibonacci levels (type your own, like `0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1`), ICT killzones popup (Asian, London, NY AM, London close, NY PM: name, New York time, colour picker with presets and hex, opacity slider, show/hide, tint opacity, names on/off, Reset, trade-only)
 - **Session:** one-click host switch between the two hosts with a progress button, collapsible navigation bar settings (glass, liquid and bubble styles, frost, shape, pill colour, animation, labels, bar and icon colours), clear memory and clear learning behind a warning plus password confirmation, sign out
 
 Mobile gets an app-like layout with three navigation styles to choose from: glass dock, liquid bead and glass bubble. Desktop gets a sidebar. Search opens the matching section with only the matching controls. One tap saves with an Undo toast. Frog-eyes loading screen, favicon, home-screen icon and web manifest included, so it installs like an app. One private dashboard link follows whichever host is running.

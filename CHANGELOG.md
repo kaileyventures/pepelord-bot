@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Added
+- ICT killzones fully editable in a dashboard popup: name, New York time, colour picker (presets, square, hue slider, hex), opacity, show/hide, tint opacity, names on/off, Reset and trade-only buttons
 - Price alerts: tag the bot, get a DM when price hits
 - Scheduled posts: Asia, London and New York open post their relevant pairs on weekdays
 - Best indicators only: VWAP, Supertrend, Stochastic, auto-Fibonacci with dashboard-editable levels, ICT indicator (zigzag HH/LL/HL/LH, BOS, order blocks, breaker blocks, valid FVG, killzones)
