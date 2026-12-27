@@ -620,14 +620,18 @@ def help_embed():
     e = discord.Embed(title="Pepe Lord help",
         description="Tag me or DM me and just talk. Commands below if u want the fancy way.",
         color=0x2EE66B)
-    e.add_field(name="/chart symbol timeframe", inline=False,
-        value="Live Full HD chart. Examples: `/chart gold 1h`, `/chart BTC 15m`, `/chart NAS100 4h`\nTag me instead: `@Pepe Lord chart gold 1h nv w` (nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid)")
+    e.add_field(name="Charts", inline=False,
+        value="`/chart gold 1h` or tag me: `chart gold 1h`, `eu 15m`, even `guldd 4h`, typos still chart the real pair. Chart always comes, market open or closed.\nTimeframes: 1m 3m 5m 10m 15m 30m 45m 1h 2h 3h 4h 6h 12h 1d 1w 1mo, or any custom one like `17m`, `90m`, `5h`. After a chart just say `4h` for the same pair on 4h.\nFlags: nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid.")
+    e.add_field(name="Indicators", inline=False,
+        value="Add the word, combos work: `chart gold 1h fib`, `chart gold 1h zigzag`, `chart eurusd 1h fib zigzag`, `chart gold 1h vwap supertrend`, `chart btc 15m rsi macd`.\nfib = auto Fibonacci on the last swing. zigzag = HH LL HL LH + BOS. smc = order blocks, FVG, killzones. Also ema, bb, stoch. Default chart stays clean.")
+    e.add_field(name="Grid and compare", inline=False,
+        value="Grid up to 6 charts: `eu grid 5 15 30 1h 4h 1d` (bare number = minutes) or `chart grid gold eurusd gbpusd nas100 btc eth 1h`.\nCompare: `chart dxy vs eurusd 1h`, both pairs as % change on one chart.")
     e.add_field(name="Price alerts", inline=False,
-        value="Compare: `chart dxy vs eurusd 1h`. Grid: `chart grid gold eurusd nas100 btc 1h`. Alerts: `alert gold 3650` and i DM u when price hits. `my alerts` lists them, `remove alerts` clears them. Indicators by name too: `chart gold 1h vwap`, `supertrend`, `stoch`, `fib`, `zigzag`.")
+        value="`alert gold 3650` or `eurusd alert below 1.08`, I DM u when price hits, once. `my alerts` lists them, `remove alerts` clears them.")
     e.add_field(name="/heatmap", inline=False, value="Forex heatmap, today % change per pair. Or tag me with `heatmap`.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
-    e.add_field(name="/ask question", inline=False, value="Ask anything, get a witty answer. Tagging me works the same.")
+    e.add_field(name="/ask question", inline=False, value="Ask anything, get a proper answer with an example. Tagging me works the same. Tell me a fact about u and I remember it.")
     e.add_field(name="/roast member [topic]", inline=False, value="Roast someone, sarcastically.")
     e.add_field(name="/ping", inline=False, value="Check if I am alive.")
     e.add_field(name="/reset", inline=False, value="Clear my memory for this channel.")
@@ -636,7 +640,6 @@ def help_embed():
         value="Ask like `gold buy or sell?` or `EURUSD setup?` I answer SMC/ICT style and ask your timeframe if u did not give one. No sure-shot calls, ever.")
     e.set_footer(text="Tradingo x Pepe Lord")
     return e
-
 
 bot = PepeLordBot()
 
