@@ -957,8 +957,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         for i, c in enumerate(candles):
             if c[0] <= _ts < (candles[i+1][0] if i + 1 < len(candles) else _ts + 1):
                 _x = left + step * (i + .5)
-                d.line([(_x, top), (_x, bottom)], fill=(229,72,77), width=2)
-                d.text((_x + 4, top + 6), "NEWS", font=font(13, True), fill=(229,72,77))
+                _bg = (17,21,33) if dark else (250,252,250)
+                _band = tuple(int(229*.1+_bg[0]*.9) if j==0 else int((72 if j==1 else 77)*.1+_bg[j]*.9) for j in range(3))
+                d.rectangle([_x-step*.5, top, _x+step*.5, bottom], fill=_band)
+                d.text((_x + step*.5 + 4, top + 6), "NEWS", font=font(13, True), fill=(229,72,77))
                 break
 
     if "smc" in indicators:
