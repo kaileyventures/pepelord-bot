@@ -12,12 +12,12 @@ class FakeBrain(bot.Brain):
         self._g, self._q = gemini, groq
         self.usage = {}
 
-    async def _gemini(self, mode, full):
+    async def _gemini(self, mode, full, deep=False):
         if isinstance(self._g, Exception):
             raise self._g
         return self._g
 
-    async def _groq(self, mode, full):
+    async def _groq(self, mode, full, deep=False):
         if isinstance(self._q, Exception):
             raise self._q
         return self._q

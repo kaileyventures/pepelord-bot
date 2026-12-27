@@ -33,6 +33,7 @@
 - Brain quota section: main brain big, backup brains small below
 - Dashboard cleanup: smaller header, green online dot, grouped Personality and Behaviour controls, Save buttons marked, nav look settings closed by default, danger zone separated
 ### Fixed
+- Deep audit fixes: brain question mode per request, env example complete, Procfile run.py, dead code and duplicate font removed, memory caps, dashboard tests
 - Chart title shows the broker pair name (XAUUSD), not the typed alias (xau/gold)
 - Host switch finishes inside the button, no reload into the plain switching page
 - Brain test pings count toward quota, usage counts sync between hosts and save atomically

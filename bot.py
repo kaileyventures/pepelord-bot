@@ -22,23 +22,18 @@ import discord
 from discord import app_commands
 
 import dashboard
-from brain import *  # noqa: F401,F403
-from brain import Brain, RateLimiter, clean_reply, fallback_reply, pick_gif
-from brain import pick_reaction, save_usage, should_reply, system_prompt
-from charts import *  # noqa: F401,F403
-from charts import fetch_candles, make_chart, render_chart_png
-from config import *  # noqa: F401,F403
-from config import (ALLOWED_CHANNELS, BOT_NAME, DEFAULT_MODE, GUILD_ID,
-                    MODES, NY_TZ, SETTINGS, log)
-from learn import *  # noqa: F401,F403
-from learn import LEARN, LEARN_FILE, _save_learn, learn_from_reply, learn_observe
-from learn import learned_context
-from news import *  # noqa: F401,F403
-from news import fetch_calendar, forex_open_at, format_calendar, market_status
-from symbols import *  # noqa: F401,F403
-from symbols import (TIMEFRAMES, corrected_symbol, fmt_price,
-                     is_crypto_symbol, parse_chart_request, resolve_symbol,
-                     typo_note)
+from brain import (  # noqa: F401
+    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
+from charts import (  # noqa: F401
+    fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, chart_font, render_chart_png, make_chart)
+from config import (  # noqa: F401
+    log, BOT_NAME, NY_TZ, GEMINI_MODEL, GROQ_MODEL, DEFAULT_MODE, ALLOWED_CHANNELS, GUILD_ID, MODES, FALLBACKS, SETTINGS)
+from learn import (  # noqa: F401
+    LEARN_FILE, TOPIC_WORDS, SLANG_WORDS, _load_learn, LEARN, _learn_dirty, learn_observe, _save_learn, _CORRECTION, _FACT, learn_from_reply, learned_context)
+from news import (  # noqa: F401
+    _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status)
+from symbols import (  # noqa: F401
+    TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request)
 
 
 @contextlib.asynccontextmanager
@@ -263,6 +258,9 @@ class PepeLordBot(discord.Client):
         # Memory is per person: each user has their own ongoing chat
         # with the bot in this channel, nobody else's words mixed in.
         key = (channel_id, user_id)
+        if len(self.memory) > 1000:  # old chats out, RAM stays sane
+            for old in list(self.memory)[:500]:
+                del self.memory[old]
         history = list(self.memory[key])[-self.settings["memory_size"]:] if self.settings["memory_size"] else []
         prev = next((t for n, t in reversed(history) if n == BOT_NAME), "")
         learn_from_reply(user_id, user_name, prompt, prev)
@@ -465,14 +463,7 @@ async def make_heatmap():
     W, H = 1920, 1080
     img = Image.new("RGB", (W, H), (17, 21, 33))
     d = ImageDraw.Draw(img)
-    def font(size, bold=False):
-        try:
-            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
-            try: f.set_variation_by_axes([14, 750 if bold else 500])
-            except Exception: pass
-            return f
-        except Exception:
-            return ImageFont.load_default()
+    font = chart_font
     d.text((40, 30), "Forex heatmap", font=font(34, True), fill=(240,248,243))
     d.text((40, 92), "today % change - Yahoo Finance - Tradingo x Pepe Lord",
            font=font(17), fill=(150,165,185))

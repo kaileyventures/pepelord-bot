@@ -220,6 +220,26 @@ def _rsi(values, period=14):
     return out
 
 
+def chart_font(size, bold=False):
+    """One font loader for charts and heatmap, Inter with fallbacks."""
+    from PIL import ImageFont
+    try:
+        f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
+        try:
+            f.set_variation_by_axes([14, 750 if bold else 500])
+        except Exception:
+            pass
+        return f
+    except Exception:
+        pass
+    path = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
+            else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+    try:
+        return ImageFont.truetype(path, size)
+    except OSError:
+        return ImageFont.load_default()
+
+
 def render_chart_png(display: str, tf: str, candles, indicators="none",
                      style="dark", kind="candles", grid=True, source="", wide=False, opts=None) -> bytes:
     opts = opts or {}
@@ -229,23 +249,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (255, 255, 255))
     d = ImageDraw.Draw(img)
-    def font(size, bold=False):
-        try:
-            f = ImageFont.truetype("assets/fonts/Inter.ttf", int(size * 4 / 3))
-            try:
-                f.set_variation_by_axes([14, 750 if bold else 500])
-            except Exception:
-                pass
-            return f
-        except Exception:
-            pass
-        for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
-                     else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",):
-            try:
-                return ImageFont.truetype(path, size)
-            except OSError:
-                pass
-        return ImageFont.load_default()
+    font = chart_font
     closes = [c[4] for c in candles]
     last, first = closes[-1], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0

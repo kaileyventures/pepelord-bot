@@ -280,6 +280,9 @@ class RateLimiter:
     def allow(self, user_id: int, limit: int | None = None,
               now: float | None = None) -> bool:
         now = time.monotonic() if now is None else now
+        if len(self.hits) > 1000:
+            for old in list(self.hits)[:500]:
+                del self.hits[old]
         q = self.hits[user_id]
         while q and now - q[0] > self.window:
             q.popleft()
@@ -289,10 +292,6 @@ class RateLimiter:
         return True
 
 
-# --- Self-learning: watches server chat, learns people + server vibe ---
-import json
-import pathlib
-import re as _re
 
 def save_usage(usage: dict) -> None:
     """Write usage.json atomically so a crash mid-write cannot wipe counts."""
@@ -323,7 +322,7 @@ class Brain:
     async def ask(self, mode: str, history: list[tuple[str, str]], user: str, prompt: str) -> str:
         # A real question needs room for a proper answer with an example.
         # Banter stays short. 120 tokens was cutting answers mid-thought.
-        self._deep = bool(_re.search(
+        deep = bool(_re.search(
             r"\?|\b(how|what|why|when|where|which|explain|example|difference|"
             r"vs|versus|better|should i|can you|tell me|teach|meaning|"
             r"calculate|convert|setup|analysis|analyse|analyze)\b",
@@ -337,7 +336,7 @@ class Brain:
             order = (order[1], order[0], order[2])
         for name, fn in order:
             try:
-                reply = await fn(mode, full)
+                reply = await fn(mode, full, deep)
                 if reply:
                     # Count into the bot's own usage dict: the dashboard
                     # reads that same dict, never a separate copy.
@@ -369,7 +368,7 @@ class Brain:
                              "note": type(exc).__name__}
         return out
 
-    async def _gemini(self, mode: str, full: str) -> str:
+    async def _gemini(self, mode: str, full: str, deep: bool = False) -> str:
         if not self.gemini_key:
             return ""
         url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -377,7 +376,7 @@ class Brain:
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt(mode)}]},
             "contents": [{"role": "user", "parts": [{"text": full}]}],
-            "generationConfig": {"temperature": 0.4 if getattr(self, "_deep", False) else 0.9, "maxOutputTokens": 700 if getattr(self, "_deep", False) else 160},
+            "generationConfig": {"temperature": 0.4 if deep else 0.9, "maxOutputTokens": 700 if deep else 160},
         }
         async with self.session.post(
             url, json=payload,
@@ -389,7 +388,7 @@ class Brain:
                 return ""
             return parse_gemini(await resp.json())
 
-    async def _groq(self, mode: str, full: str) -> str:
+    async def _groq(self, mode: str, full: str, deep: bool = False) -> str:
         if not self.groq_key:
             return ""
         payload = {
@@ -398,8 +397,8 @@ class Brain:
                 {"role": "system", "content": system_prompt(mode)},
                 {"role": "user", "content": full},
             ],
-            "temperature": 0.4 if getattr(self, "_deep", False) else 0.9,
-            "max_tokens": 700 if getattr(self, "_deep", False) else 160,
+            "temperature": 0.4 if deep else 0.9,
+            "max_tokens": 700 if deep else 160,
         }
         async with self.session.post(
             "https://api.groq.com/openai/v1/chat/completions", json=payload,
@@ -411,7 +410,7 @@ class Brain:
                 return ""
             return parse_groq(await resp.json())
 
-    async def _openrouter(self, mode: str, full: str) -> str:
+    async def _openrouter(self, mode: str, full: str, deep: bool = False) -> str:
         """Third brain: OpenRouter free models router, no card."""
         if not self.openrouter_key:
             return ""
@@ -421,8 +420,8 @@ class Brain:
                 {"role": "system", "content": system_prompt(mode)},
                 {"role": "user", "content": full},
             ],
-            "temperature": 0.4 if getattr(self, "_deep", False) else 0.9,
-            "max_tokens": 700 if getattr(self, "_deep", False) else 160,
+            "temperature": 0.4 if deep else 0.9,
+            "max_tokens": 700 if deep else 160,
         }
         async with self.session.post(
             "https://openrouter.ai/api/v1/chat/completions", json=payload,
