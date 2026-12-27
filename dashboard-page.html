@@ -397,6 +397,34 @@ function dangerConfirm(action,title,msg){
   if(r.ok){d.remove();toast('Done.');load()}
   else{$('dangerErr').textContent=r.error||'Wrong password. Nothing was deleted.';$('dangerPw').select()}};
  $('dangerPw').onkeydown=e=>{if(e.key==='Enter')$('dangerGo').click()}}
+function kzHsv(h,s,v){const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))};
+ return '#'+[f(5),f(3),f(1)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function kzPalette(key){
+ const box=$(key+'pal'),open=box.style.display!=='none';
+ document.querySelectorAll('[id$="pal"]').forEach(b=>b.style.display='none');
+ if(open)return;
+ box.innerHTML='<div id="'+key+'sq" style="position:relative;width:100%;height:180px;border-radius:12px;cursor:crosshair;touch-action:none;'
+ +'background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(187,100%,50%))">'
+ +'<span id="'+key+'cur" style="position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0008;transform:translate(-50%,-50%);left:80%;top:20%;pointer-events:none"></span></div>'
+ +'<input type="range" min="0" max="360" value="187" id="'+key+'hue" style="width:100%;margin-top:10px;accent-color:var(--green)" oninput="kzHue(&quot;'+key+'&quot;)">'
+ +'<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="color:var(--dim);font-size:13px">Hex</span>'
+ +'<input type="text" id="'+key+'hex2" maxlength="7" value="'+$(key+'h').value+'" style="width:90px;padding:5px 9px;font-size:13px" '
+ +'oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))kzPick(&quot;'+key+'&quot;,this.value,1)"></div>';
+ box.style.display='block';
+ const sq=$(key+'sq'),move=e=>{const r=sq.getBoundingClientRect();
+  const x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
+  sq.dataset.s=x;sq.dataset.v=1-y;
+  const cur=$(key+'cur');cur.style.left=(x*100)+'%';cur.style.top=(y*100)+'%';
+  kzPick(key,kzHsv(+$(key+'hue').value,x,1-y),1)};
+ sq.dataset.s=.8;sq.dataset.v=.8;
+ sq.onpointerdown=e=>{sq.setPointerCapture(e.pointerId);move(e);
+  sq.onpointermove=ev=>{if(ev.buttons)move(ev)}}}
+function kzHue(key){const h=+$(key+'hue').value,sq=$(key+'sq');
+ sq.style.background='linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl('+h+',100%,50%))';
+ kzPick(key,kzHsv(h,+(sq.dataset.s||.8),+(sq.dataset.v||.8)),1)}
+function kzPick(key,c,keep){$(key+'h').value=c;$(key+'c').style.background=c;
+ const h2=$(key+'hex2');if(h2&&h2.value!==c)h2.value=c;
+ if(!keep)$(key+'pal').style.display='none'}
 function kzModal(){
  const st=(window._st&&window._st.settings)||{};
  const defs=[['kz_asian','Asian killzone','Asian|20:00|00:00|#26c6da|35'],
@@ -413,15 +441,15 @@ function kzModal(){
   rows+='<div style="padding:10px 0;border-bottom:1px solid var(--line)">'
   +'<div style="font-weight:700;font-size:14px;margin-bottom:7px">'+label+'</div>'
   +'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
-  +'<input type="color" id="'+key+'c" value="'+a[3]+'" title="Pick any colour" style="width:30px;height:30px;padding:0;border:none;border-radius:50%;background:none;cursor:pointer" oninput="document.getElementById(&quot;'+key+'h&quot;).value=this.value">'
+  +'<button type="button" id="'+key+'c" title="Pick colour" onclick="kzPalette(&quot;'+key+'&quot;)" style="width:30px;height:30px;flex:0 0 30px;border-radius:50%;border:2px solid var(--line);background:'+a[3]+';padding:0;cursor:pointer"></button>'
   +'<input type="text" id="'+key+'n" maxlength="24" value="'+a[0].replaceAll('"','&quot;')+'" title="Name" style="width:86px;padding:5px 9px;font-size:13px">'
   +'<input type="time" id="'+key+'s" value="'+a[1]+'" title="Start, New York" style="width:102px;padding:5px 7px;font-size:13px;color-scheme:dark">'
   +'<span style="color:var(--dim)">-</span>'
   +'<input type="time" id="'+key+'e" value="'+a[2]+'" title="End, New York" style="width:102px;padding:5px 7px;font-size:13px;color-scheme:dark">'
-  +'<input type="text" id="'+key+'h" value="'+a[3]+'" maxlength="7" title="Hex colour" style="width:70px;padding:5px 7px;font-size:13px" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))document.getElementById(&quot;'+key+'c&quot;).value=this.value">'
+  +'<input type="text" id="'+key+'h" value="'+a[3]+'" maxlength="7" title="Hex colour" style="width:70px;padding:5px 7px;font-size:13px" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))document.getElementById(&quot;'+key+'c&quot;).style.background=this.value">'
   +'<input type="number" id="'+key+'o" min="0" max="100" value="'+a[4]+'" title="Band opacity" style="width:50px;padding:5px 7px;font-size:13px">'
   +'<label style="display:flex;gap:4px;align-items:center;color:var(--dim);font-size:12px;cursor:pointer"><input type="checkbox" id="'+key+'v" '+(a[5]!=='0'?'checked':'')+' style="accent-color:var(--green)">Show</label>'
-  +'</div></div>'});
+  +'</div><div id="'+key+'pal" style="display:none;flex-wrap:wrap;gap:7px;margin-top:9px"></div></div>'});
  d.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:620px;width:100%;max-height:92vh;overflow:auto">'
  +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">ICT killzones</b>'
  +'<button class="btn" onclick="document.getElementById(&quot;kzModal&quot;).remove()">Close</button></div>'
