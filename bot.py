@@ -1142,7 +1142,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                fill=(66, 165, 245))
     # dotted last-price line + tag, inset from right edge
     for x in range(left, right, 10):
-        d.line([(x, y(last)), (x + 5, y(last))], fill=accent, width=1)
+        d.line([(x, y(last)), (x + 6, y(last))], fill=accent, width=3)
     tag = f"{last:,.5g}"
     tw = d.textlength(tag, font=font(16, True)) + 16
     d.rounded_rectangle([right + 8, y(last) - 17, right + 8 + tw, y(last) + 17],
