@@ -903,7 +903,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
         if source in _map:
             _logo = _LI.open(f"assets/logos/{_map[source]}.png").convert("RGBA")
-            _logo.thumbnail((72, 36))
+            _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
             img.paste(_logo, (24, 52), _logo)
             _lx = 24 + _logo.width + 10
     except Exception:
