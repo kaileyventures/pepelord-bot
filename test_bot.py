@@ -160,6 +160,13 @@ class ChartTests(unittest.TestCase):
         counts = asyncio.run(go())
         self.assertEqual(counts, {"gemini": 1, "groq": 1, "openrouter": 1})
 
+    def test_alias_shows_broker_pair_name(self):
+        for typed, shown in [("xau", "XAUUSD"), ("gold", "XAUUSD"),
+                             ("silver", "XAGUSD"), ("oil", "USOIL"),
+                             ("nasdaq", "NAS100"), ("dow", "US30"),
+                             ("sp500", "SPX500"), ("eurusd", "EURUSD")]:
+            self.assertEqual(bot.resolve_symbol(typed)[0], shown, typed)
+
     def test_crypto_never_market_closed(self):
         # crypto is 24/7: every USDT pair counts, not just big coins
         for sym in ("PEPEUSDT", "BNBUSDT", "pepe", "bnb", "BTCUSD"):

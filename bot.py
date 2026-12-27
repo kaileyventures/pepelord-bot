@@ -603,7 +603,13 @@ def resolve_symbol(raw: str):
     if not s:
         return None
     if s in _YAHOO_SYMBOLS:
-        return s, "yahoo", _YAHOO_SYMBOLS[s]
+        # Chart shows the broker pair name, not whatever alias was typed:
+        # xau and gold both read XAUUSD on the chart.
+        canon = {"GOLD": "XAUUSD", "XAU": "XAUUSD", "SILVER": "XAGUSD",
+                 "OIL": "USOIL", "WTI": "USOIL", "NAS": "NAS100",
+                 "NASDAQ": "NAS100", "DOW": "US30", "SPX": "SPX500",
+                 "SP500": "SPX500", "US500": "SPX500"}
+        return canon.get(s, s), "yahoo", _YAHOO_SYMBOLS[s]
     if s.endswith("USDT") and len(s) > 4:
         return s, "kucoin", s[:-4] + "-USDT"
     if s in _CRYPTO:
