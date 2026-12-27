@@ -887,7 +887,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                        _Img.LANCZOS)
         img.paste(wm, (W - 24 - wm.width, 18), wm)
         if opts.get("chart_watermark_bottom", True):
-            bw = wm.copy()
+            _pct=int(opts.get("chart_watermark_size_pct",100))
+            bw = wm.resize((wm.width*_pct//100, wm.height*_pct//100)) if _pct!=100 else wm.copy()
             px = bw.load()
             for yy in range(bw.height):
                 for xx in range(bw.width):
