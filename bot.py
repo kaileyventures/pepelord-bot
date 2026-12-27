@@ -896,9 +896,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         if source in _map:
             _logo = _LI.open(f"assets/logos/{_map[source]}{'' if dark or source!='OANDA' else '-light'}.png").convert("RGBA")
             _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
-            img.paste(_logo, (int(24+tw+16), 14), _logo)
+            img.paste(_logo, (int(24+tw+16), 18), _logo)
             if source != "OANDA":
-                d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=accent)
+                d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=(240,248,243) if dark else (20,35,28))
                 tw = tw + 16 + _logo.width + 8 + d.textlength(source, font=font(25, True))
             else:
                 tw = tw + 16 + _logo.width
