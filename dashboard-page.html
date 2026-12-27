@@ -546,7 +546,7 @@ row('Funny GIFs','Sometimes drop a Pepe GIF under the reply, matching the mood.'
 row('GIF chance','How often a GIF shows up with a reply.',
 seg('gif_chance',st.gif_chance,[10,20,35,50]))+
 row('Typing indicator','Show “PepeLord is typing…” while it thinks.',tog('typing',st.typing))+
-row('Brain','Auto tries Gemini first, Groq if it fails.',
+row('Brain','Auto tries Gemini, Groq, OpenRouter. Free limits can run out for the day, then canned replies. Charts still work.',
 seg('brain',st.brain,['auto','gemini','groq']))+
 row('Rate limit','Replies allowed per user per minute.',
 num('rate_limit','rl',st.rate_limit,1,30))+
