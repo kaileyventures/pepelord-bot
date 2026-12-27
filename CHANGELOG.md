@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Quick actions: pause is a switch, refresh button removed, test brains beside its label
 - Usage Bars/Line/Area green pill slides smoothly between options
 - Status is separate cards now: Bot health, Market sessions, Brain quota, Usage, Quick actions, each with its own heading
 - Sessions are a New York day timeline now, now marker and next session line below
