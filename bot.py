@@ -1156,6 +1156,10 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     # Nishant caught it). Yahoo forex candles are clean: use Yahoo first
     # for currency pairs, TwelveData stays for gold/silver/oil.
     is_forex = len(display) == 6 and display[:3] in _FOREX_CCYS and display[3:] in _FOREX_CCYS
+    if is_forex:
+        candles = await fetch_oanda(display, tf, count)
+        if len(candles) >= 5:
+            src_name = "OANDA"
     if source == "yahoo" and not is_forex:
         candles = await fetch_twelvedata(display, tf, count)
         if len(candles) >= 5:
