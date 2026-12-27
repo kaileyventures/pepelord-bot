@@ -402,6 +402,16 @@ def learned_context(user_id, user_name):
             "mention learning): " + "; ".join(bits) + ".")
 
 
+def save_usage(usage: dict) -> None:
+    """Write usage.json atomically so a crash mid-write cannot wipe counts."""
+    try:
+        tmp = pathlib.Path("usage.json.tmp")
+        tmp.write_text(json.dumps(usage))
+        tmp.replace("usage.json")
+    except Exception:
+        pass
+
+
 class Brain:
     """Gemini first, Groq backup, canned sarcasm if both are down or out of quota."""
 
@@ -411,6 +421,12 @@ class Brain:
         self.gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.groq_key = os.getenv("GROQ_API_KEY", "").strip()
         self.openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+
+    def count(self, name: str) -> None:
+        day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
+        self.usage.setdefault(day, {})[name] = \
+            self.usage.get(day, {}).get(name, 0) + 1
+        save_usage(self.usage)
 
     async def ask(self, mode: str, history: list[tuple[str, str]], user: str, prompt: str) -> str:
         transcript = "\n".join(f"{name}: {text}" for name, text in history[-12:])
@@ -424,16 +440,9 @@ class Brain:
             try:
                 reply = await fn(mode, full)
                 if reply:
-                    # Count into the bot's own usage dict: the dashboard reads
-                    # that dict, and bump() rewrites usage.json from it, so a
-                    # separate file write here got wiped and quota stayed 0.
-                    day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
-                    self.usage.setdefault(day, {})[name] = \
-                        self.usage.get(day, {}).get(name, 0) + 1
-                    try:
-                        pathlib.Path("usage.json").write_text(json.dumps(self.usage))
-                    except Exception:
-                        pass
+                    # Count into the bot's own usage dict: the dashboard
+                    # reads that same dict, never a separate copy.
+                    self.count(name)
                     return clean_reply(reply)
             except Exception as exc:  # quota, timeout, network: fall through to backup
                 log.warning("%s failed: %s", name, exc)
@@ -452,6 +461,8 @@ class Brain:
             t0 = _t.time()
             try:
                 reply = await fn("full", "Say the single word: ok")
+                if reply:
+                    self.count(name)  # a test ping spends real quota too
                 out[name] = {"ok": bool(reply), "ms": round((_t.time() - t0) * 1000),
                              "note": "replied" if reply else "empty or quota"}
             except Exception as exc:
@@ -1445,10 +1456,7 @@ class PepeLordBot(discord.Client):
         # would split brain quota counts from what the dashboard reads.
         while len(self.usage) > 30:
             del self.usage[min(self.usage)]
-        try:
-            pathlib.Path("usage.json").write_text(json.dumps(self.usage))
-        except Exception:
-            pass
+        save_usage(self.usage)
 
     async def setup_hook(self):
         self.session = aiohttp.ClientSession()

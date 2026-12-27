@@ -2,6 +2,7 @@ import asyncio
 import unittest
 
 import bot
+import dashboard
 
 
 class FakeBrain(bot.Brain):
@@ -136,6 +137,28 @@ class ChartTests(unittest.TestCase):
         brain.usage.setdefault("2026-12-27", {})["gemini"] = 1
         self.assertIs(brain.usage, b.usage)
         self.assertEqual(b.usage["2026-12-27"]["gemini"], 1)
+
+    def test_merge_usage_keeps_higher_and_same_dict(self):
+        dst = {"2026-12-27": {"gemini": 3, "replies": 50}}
+        out = dashboard.merge_usage(dst, {
+            "2026-12-27": {"gemini": 1, "charts": 67},
+            "2026-12-26": {"replies": 8},
+            "bad": "nope", "2026-12-25": {"gemini": "x"}})
+        self.assertIs(out, dst)
+        self.assertEqual(dst["2026-12-27"], {"gemini": 3, "replies": 50, "charts": 67})
+        self.assertEqual(dst["2026-12-26"]["replies"], 8)
+
+    def test_brain_health_ping_counts_quota(self):
+        async def go():
+            brain = bot.Brain(None, {})
+            brain.gemini_key = brain.groq_key = brain.openrouter_key = "k"
+            async def ok(mode, full):
+                return "ok"
+            brain._gemini = brain._groq = brain._openrouter = ok
+            await brain.health()
+            return list(brain.usage.values())[0]
+        counts = asyncio.run(go())
+        self.assertEqual(counts, {"gemini": 1, "groq": 1, "openrouter": 1})
 
     def test_crypto_never_market_closed(self):
         # crypto is 24/7: every USDT pair counts, not just big coins

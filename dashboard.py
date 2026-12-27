@@ -16,6 +16,23 @@ import time
 import aiohttp
 from aiohttp import web
 
+def merge_usage(dst: dict, src) -> dict:
+    """Merge another host's usage counts in place, keeping the higher
+    number per day and kind so a stale host can never lower counts.
+    In place matters: Brain holds this same dict."""
+    if isinstance(src, dict):
+        for day, kinds in src.items():
+            if not (isinstance(day, str) and isinstance(kinds, dict)):
+                continue
+            for kind, val in kinds.items():
+                if isinstance(kind, str) and isinstance(val, int) and val >= 0:
+                    cur = dst.setdefault(day, {})
+                    cur[kind] = max(cur.get(kind, 0), val)
+    while len(dst) > 30:
+        del dst[min(dst)]
+    return dst
+
+
 SILLYDEV_SERVER = "775398fd"
 ALTARE_SERVER = "f02bf670-f87c-4af4-9753-4ae424bff55e"
 
@@ -279,7 +296,7 @@ def make_app(bot) -> web.Application:
                 async with aiohttp.ClientSession(
                         timeout=aiohttp.ClientTimeout(total=5)) as s:
                     await s.post(url + "api/sync-settings",
-                                 json={"settings": bot.settings},
+                                 json={"settings": bot.settings, "usage": getattr(bot, "usage", {})},
                                  headers={"X-Sync-Token": _token()})
             except Exception:
                 pass
@@ -294,6 +311,16 @@ def make_app(bot) -> web.Application:
             if k in DEFAULTS:
                 bot.settings[k] = v
         save_settings(bot.settings)
+        if getattr(bot, "usage", None) is not None and data.get("usage"):
+            merge_usage(bot.usage, data["usage"])
+            bot.stats = {k: sum(day.get(k, 0) for day in bot.usage.values())
+                         for k in ("replies", "charts", "reactions", "gifs")}
+            try:
+                with open("usage.json.tmp", "w", encoding="utf-8") as fh:
+                    json.dump(bot.usage, fh)
+                os.replace("usage.json.tmp", "usage.json")
+            except Exception:
+                pass
         return web.json_response({"ok": True})
 
     async def action(request):
@@ -344,7 +371,7 @@ def make_app(bot) -> web.Application:
                         async with aiohttp.ClientSession(
                                 timeout=aiohttp.ClientTimeout(total=8)) as s:
                             await s.post(url + "api/sync-settings",
-                                         json={"settings": bot.settings},
+                                         json={"settings": bot.settings, "usage": getattr(bot, "usage", {})},
                                          headers={"X-Sync-Token": _token()})
                     except Exception:
                         pass
