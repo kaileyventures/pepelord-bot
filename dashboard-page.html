@@ -525,6 +525,9 @@ row('Trading focus','Which method he leans on first in trading answers.',
 seg('trading_focus',st.trading_focus||'balanced',['smc','balanced','priceaction']))+
 row('Roast target','Roast the plan only, the person lightly, or both.',seg('roast_target',st.roast_target||'plan',['plan','person','both']))+
 row('Admin mode','AJ and Crowley both get extra respect, no roasting them.',tog('admin_mode',st.admin_mode!==false))+
+row('AJ names','Comma separated, bot picks randomly. Repeat a name to make it come up more.',txt('admin_names_aj','ajnames',st.admin_names_aj||'AJ, AJ, AJ, Boss, Boss Man',200,'AJ'))+
+row('Crowley names','Comma separated, bot picks randomly.',txt('admin_names_crowley','crnames',st.admin_names_crowley||'Crowley',200,'Crowley'))+
+row('Admin name use','How often bot uses those names.',seg('admin_name_freq',st.admin_name_freq||'sometimes',['never','sometimes','often']))+
 row('Catchphrase','End replies with gg / skill issue style lines.',seg('catchphrase',st.catchphrase||'sometimes',['never','sometimes','often']))+
 row('Confidence','Careful hedges, sure sounds direct. Never promises profit.',seg('confidence',st.confidence||'balanced',['careful','balanced','sure']))+
 row('Question style','Direct answer, or ask timeframe/style first on trading questions.',seg('question_style',st.question_style||'direct',['direct','ask']))+

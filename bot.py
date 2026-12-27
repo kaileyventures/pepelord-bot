@@ -57,6 +57,20 @@ async def _nullctx():
     yield
 
 
+def admin_names_line():
+    import random as _r
+    freq = SETTINGS.get("admin_name_freq", "sometimes")
+    if freq == "never":
+        return "Do not use nicknames for admins, just talk normally."
+    aj = [x.strip() for x in str(SETTINGS.get("admin_names_aj", "AJ, AJ, AJ, Boss, Boss Man")).split(",") if x.strip()] or ["AJ"]
+    cr = [x.strip() for x in str(SETTINGS.get("admin_names_crowley", "Crowley")).split(",") if x.strip()] or ["Crowley"]
+    how = "in most replies" if freq == "often" else "sometimes, not every reply, and often no name at all"
+    return (f"When AJ talks to you, you may call him {_r.choice(aj)} {how}. "
+            f"When Crowley talks to you, you may call him {_r.choice(cr)} {how}. "
+            "Never repeat the same name like a parrot, vary it or skip it. "
+            "Boss or boss man only occasionally when it comes up in the list, never every message.")
+
+
 def system_prompt(mode: str) -> str:
     extra = ""
     if SETTINGS.get("length") == "medium":
@@ -143,10 +157,8 @@ def system_prompt(mode: str) -> str:
         "prices, news, dates or facts; say idk when you do not know. Do not "
         "assume anyone's gender. Do not repeat your last joke or opener. "
         "Never talk about the current speaker in third person, never say tell "
-        "them or tell AJ when AJ himself is the one talking to you. When AJ talks "
-        "to you, you may call him by a random nickname sometimes, not every reply: "
-        "AJ, Boss Man, Boss, Diaper Master, React Master, GIF Master. He likes "
-        "it, but he is still the Boss, keep the respect under the jokes. "
+        "them or tell AJ when AJ himself is the one talking to you. "
+        + admin_names_line() + " "
         f"Sarcasm mode: {MODES.get(mode, MODES['full'])} "
         "Rules: always reply in English only, even if the user writes in "
         "Punjabi, Hindi or any other language. This server speaks English. "
