@@ -33,7 +33,7 @@ async def _power(host, signal):
                 headers={"Authorization": f"Bearer {token}",
                          "Accept": "application/json"})
             return r.status in (200, 204)
-        token = os.getenv("ALTARE_API_TOKEN", "").strip()
+        token = os.getenv("ALTARE_TOKEN", "").strip()
         head = {"Authorization": f"Bearer {token}"}
         r = await s.get("https://console.altare.gg/api/api-tokens/self",
                         headers=head)
@@ -311,7 +311,7 @@ def make_app(bot) -> web.Application:
         elif data.get("action") == "switch_host":
             if True:
                 if not (os.getenv("SILLYDEV_API_TOKEN", "").strip()
-                        and os.getenv("ALTARE_API_TOKEN", "").strip()):
+                        and os.getenv("ALTARE_TOKEN", "").strip()):
                     return web.json_response(
                         {"ok": False,
                          "error": "Host API tokens not set yet. "
