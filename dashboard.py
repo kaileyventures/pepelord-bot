@@ -221,7 +221,7 @@ def make_app(bot) -> web.Application:
             elif key == "chart_caption" and value in ("funny", "plain"):
                 bot.settings[key] = value
             elif key == "chart_watermark_opacity" and str(value).isdigit() and 0 <= int(value) <= 100:
-                clean[key] = int(value)
+                bot.settings[key] = int(value)
             elif key == "chart_watermark_size" and value in ("small", "normal", "large"):
                 bot.settings[key] = value
             elif key == "chart_size" and value in ("hd", "fhd", "4k"):
