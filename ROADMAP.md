@@ -3,5 +3,5 @@
 - [x] Auto news channel, high impact alerts
 - [x] Modular code, deep audit, dashboard tests
 - [x] Personal assistant learning: lessons from corrections, personal facts
-- [ ] Price alerts after broker verification
+- [x] Price alerts with DM, scheduled session posts
 - [ ] Paper trading, watchlist

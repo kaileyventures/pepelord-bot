@@ -77,6 +77,7 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | `/news` | Today's economic calendar, high and medium impact, New York time |
 | `/ping` | Check if he is alive and which brains are set |
 | `/heatmap` | Forex strength heatmap image |
+| Tag: `alert gold 3650` | Price alert, bot DMs you when it hits. `my alerts`, `remove alerts` |
 | `/help` | Command list |
 
 Or skip commands entirely and just mention him like a normal person. He prefers that, honestly.
@@ -109,7 +110,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 |---|---|
 | Symbol | `gold`, `silver`, `oil`, `BTC`, `ETH`, `SOL`, any USDT coin, forex pairs like `EURUSD`, `NAS100`, `US30`, `SPX`, `DXY` |
 | Timeframe | `1m` `5m` `15m` `30m` `1h` `4h` `1d` `1w` |
-| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
+| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, VWAP, Supertrend, Stochastic, SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
 | Style | dark (default) or light |
 | Kind | candles (default) or line |
 | Candles | 50, 90 (default), 150, 200 |
@@ -223,6 +224,7 @@ pepelord-bot/
 ├── brain.py                prompt, Gemini/Groq/OpenRouter, reactions
 ├── learn.py                lessons, personal facts, self-learning
 ├── news.py                 economic calendar, market clock
+├── alerts.py               price alerts, DM when price hits
 ├── dashboard.py            private admin web dashboard
 ├── dashboard-page.html     dashboard page source
 ├── proxy-worker.js         one-link dashboard proxy logic

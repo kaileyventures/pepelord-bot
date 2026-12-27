@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-28
+### Added
+- Price alerts: tag the bot, get a DM when price hits
+- Scheduled posts: gold chart at London and New York open on weekdays
+- Best indicators only: VWAP, Supertrend, Stochastic
 ### Improved
 - README and roadmap brought up to date with the modular code and current data feeds
 - Deep audit fixes: brain question mode per request, env example complete, Procfile run.py, dead code and duplicate font removed, memory caps, dashboard tests

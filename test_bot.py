@@ -218,6 +218,24 @@ class ChartTests(unittest.TestCase):
             self.assertFalse(bot.is_crypto_symbol(sym), sym)
         self.assertEqual(bot.fmt_price(3.81e-06), "0.00000381")
         self.assertEqual(bot.fmt_price(469.9), "469.9")
+    def test_price_alert_parse_and_fire(self):
+        self.assertEqual(bot.parse_alert("alert gold 3650"), ("XAUUSD", 3650.0, ""))
+        self.assertEqual(bot.parse_alert("eurusd alert below 1.08"), ("EURUSD", 1.08, "below"))
+        self.assertIsNone(bot.parse_alert("gold 1h chart"))
+        self.assertTrue(bot.alert_fired({"dir": "above", "price": 3650}, 3651))
+        self.assertFalse(bot.alert_fired({"dir": "above", "price": 3650}, 3649))
+        self.assertTrue(bot.alert_fired({"dir": "below", "price": 1.08}, 1.07))
+
+    def test_best_indicators_only(self):
+        candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
+        self.assertEqual(len(bot._vwap(candles)), 90)
+        self.assertEqual(len(bot._supertrend(candles)), 90)
+        self.assertTrue(all(0 <= v <= 100 for v in bot._stoch(candles)))
+        self.assertEqual(bot.parse_chart_request("chart gold 1h vwap")[2], "vwap")
+        self.assertEqual(bot.parse_chart_request("chart gold 1h supertrend")[2], "supertrend")
+        png = bot.render_chart_png("TEST", "1h", candles, "vwap+supertrend+stoch")
+        self.assertTrue(png.startswith(b"\x89PNG"))
+
     def test_render(self):
         candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
         png = bot.render_chart_png("TEST", "1h", candles)

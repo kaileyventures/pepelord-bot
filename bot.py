@@ -25,13 +25,14 @@ import dashboard
 from brain import (  # noqa: F401
     admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
 from charts import (  # noqa: F401
-    fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, chart_font, render_chart_png, make_chart)
+    fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price)
 from config import (  # noqa: F401
     log, BOT_NAME, NY_TZ, GEMINI_MODEL, GROQ_MODEL, DEFAULT_MODE, ALLOWED_CHANNELS, GUILD_ID, MODES, FALLBACKS, SETTINGS)
 from learn import (  # noqa: F401
     LEARN_FILE, TOPIC_WORDS, SLANG_WORDS, _load_learn, LEARN, _learn_dirty, learn_observe, _save_learn, _CORRECTION, _FACT, learn_from_reply, learned_context)
 from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status)
+from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 from symbols import (  # noqa: F401
     TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request)
 
@@ -139,6 +140,63 @@ class PepeLordBot(discord.Client):
         if not getattr(self, "_news_task", None):
             self._news_task = asyncio.ensure_future(self.news_loop())
             self._impact_task = asyncio.ensure_future(self.impact_loop())
+            self._alert_task = asyncio.ensure_future(self.alert_loop())
+            self._sched_task = asyncio.ensure_future(self.scheduled_loop())
+
+    async def alert_loop(self):
+        while True:
+            try:
+                alerts = load_alerts()
+                if alerts and self.settings.get("price_alerts", True):
+                    by_symbol = {}
+                    for a in alerts:
+                        by_symbol.setdefault(a["symbol"], []).append(a)
+                    keep = []
+                    for symbol, group in by_symbol.items():
+                        price = await last_price(symbol)
+                        for a in group:
+                            if price is not None and alert_fired(a, price):
+                                text = (f"{symbol} hit {fmt_price(price)}, "
+                                        f"your alert was {fmt_price(a['price'])}. wake up bro.")
+                                try:
+                                    user = await self.fetch_user(a["user"])
+                                    await user.send(text)
+                                except Exception:
+                                    ch = self.get_channel(a["channel"])
+                                    if ch:
+                                        await ch.send(f"<@{a['user']}> {text}")
+                            else:
+                                keep.append(a)
+                    if len(keep) != len(alerts):
+                        save_alerts(keep)
+            except Exception:
+                pass
+            await asyncio.sleep(60)
+
+    async def scheduled_loop(self):
+        sent = set()
+        while True:
+            try:
+                if self.settings.get("sched_posts", True):
+                    now = _dt.datetime.now(NY_TZ)
+                    slot = (now.date(), now.hour)
+                    # London open 3am NY, New York open 8am NY, weekdays only
+                    if now.weekday() < 5 and now.hour in (3, 8) and now.minute < 5 and slot not in sent:
+                        sent.add(slot)
+                        ch = self.get_channel(784490845143302175)
+                        if ch and forex_open_at(now):
+                            name = "London open" if now.hour == 3 else "New York open"
+                            made = await make_chart("XAUUSD", "1h", opts=await self.chart_opts("XAUUSD"))
+                            if made:
+                                display, tf, png, last, change = made
+                                await ch.send(
+                                    f"{name}. {display} {tf}, {fmt_price(last)} ({change:+.2f}%). "
+                                    "session start, no dumb entries bro.",
+                                    file=discord.File(_io.BytesIO(png), filename="chart.png"))
+                                self.bump("charts")
+            except Exception:
+                pass
+            await asyncio.sleep(120)
 
     async def impact_loop(self):
         import datetime as _d
@@ -348,6 +406,32 @@ class PepeLordBot(discord.Client):
             except Exception:
                 await message.reply("calendar feed is down rn bro, try again in a bit.", mention_author=False)
             return
+        if "alert" in prompt.lower() and self.settings.get("price_alerts", True):
+            low = prompt.lower()
+            mine = [a for a in load_alerts() if a["user"] == message.author.id]
+            if any(w in low for w in ("my alerts", "list alert", "show alert")):
+                txt = ("\n".join(f"{a['symbol']} {a['dir']} {fmt_price(a['price'])}" for a in mine)
+                       or "no alerts set bro. try: alert gold 3650")
+                await message.reply(txt, mention_author=False)
+                return
+            if any(w in low for w in ("remove alert", "delete alert", "clear alert")):
+                save_alerts([a for a in load_alerts() if a["user"] != message.author.id])
+                await message.reply("your alerts are gone bro.", mention_author=False)
+                return
+            parsed_alert = parse_alert(prompt)
+            if parsed_alert:
+                display, target, direction = parsed_alert
+                if not direction:
+                    now_price = await last_price(display)
+                    direction = "above" if now_price is None or target >= now_price else "below"
+                alerts = load_alerts()
+                alerts.append({"user": message.author.id, "channel": message.channel.id,
+                               "symbol": display, "price": target, "dir": direction})
+                save_alerts(alerts[-200:])
+                await message.reply(
+                    f"done bro. i will DM u when {display} goes {direction} {fmt_price(target)}.",
+                    mention_author=False)
+                return
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
         if chart_req:
             self._last_symbol = getattr(self, "_last_symbol", {})
@@ -495,6 +579,8 @@ def help_embed():
         color=0x2EE66B)
     e.add_field(name="/chart symbol timeframe", inline=False,
         value="Live Full HD chart. Examples: `/chart gold 1h`, `/chart BTC 15m`, `/chart NAS100 4h`\nTag me instead: `@Pepe Lord chart gold 1h nv w` (nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid)")
+    e.add_field(name="Price alerts", inline=False,
+        value="Tag me: `alert gold 3650` and i DM u when price hits. `my alerts` lists them, `remove alerts` clears them. Indicators by name too: `chart gold 1h vwap`, `supertrend`, `stoch`.")
     e.add_field(name="/heatmap", inline=False, value="Forex heatmap, today % change per pair. Or tag me with `heatmap`.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
@@ -603,6 +689,8 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
                 ("Bollinger Bands", "bb"), ("EMA + Bollinger", "ema+bb"),
                 ("MACD", "macd"), ("EMA + MACD", "ema+macd"),
                 ("SMC / ICT", "smc"), ("SMC + EMA", "smc+ema"),
+                ("VWAP", "vwap"), ("Supertrend", "supertrend"),
+                ("Stochastic", "stoch"), ("EMA + VWAP", "ema+vwap"),
                 ("All indicators", "ema+rsi+volume+bb+macd")]],
     style=[app_commands.Choice(name=n, value=v) for n, v in
            [("Dark", "dark"), ("Light", "light")]],

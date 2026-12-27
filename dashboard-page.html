@@ -628,6 +628,8 @@ row('Channel lock','Only reply in #general-chat, ignore other channels.',tog('ch
 row('Quiet hours','Night: no replies midnight to 6am New York.',seg('quiet_hours',st.quiet_hours||'off',['off','night']))+
 row('Muted users','Names or IDs the bot ignores, comma separated.',txt('muted_users','muted',st.muted_users,300,'name1, name2'))+
 grp('News and tools')+row('Auto news','Live forex, crypto and markets news in #news-.',tog('news_auto',st.news_auto!==false))+
+row('Price alerts','Members set alerts by chat, bot DMs them when price hits.',tog('price_alerts',st.price_alerts!==false))+
+row('Scheduled posts','Gold chart auto-posts at London and New York open, weekdays.',tog('sched_posts',st.sched_posts!==false))+
 row('Announce','Send a message to #general-chat as the bot.','<span class="inline"><input id="announce" maxlength="1500" placeholder="message to send"><button class="btn" onclick="announce()">Send</button></span>')+
 row('Try a reply','See what the bot would answer, without Discord.','<span class="inline"><input id="testq" maxlength="500" placeholder="ask something"><button class="btn" onclick="testReply()">Test</button></span><div id="testout" class="legend"></div>')+
 row('Status text','Shown under the bot name as Listening to …',
@@ -641,7 +643,7 @@ seg('chart_tf',st.chart_tf,['15m','1h','4h','1d']))+
 row('Default candles','How many candles a tagged chart shows.',
 seg('chart_candles',st.chart_candles,[50,90,150,200]))+
 row('Default indicator','Shown on tagged charts when none is named.',
-seg('chart_indicator',st.chart_indicator,['none','ema','rsi','volume']))+
+seg('chart_indicator',st.chart_indicator,['none','ema','rsi','volume','vwap','supertrend']))+
 grp('Look')+row('Grid lines','Background grid on tagged charts. The ng flag still wins.',
 tog('chart_grid',st.chart_grid!==false))+
 row('Wide by default','Tagged charts come ultra-wide with 150 candles.',

@@ -220,6 +220,48 @@ def _rsi(values, period=14):
     return out
 
 
+def _vwap(candles):
+    out, pv, vol = [], 0.0, 0.0
+    for c in candles:
+        typical = (c[2] + c[3] + c[4]) / 3
+        v = c[5] if len(c) > 5 and c[5] else 1.0
+        pv += typical * v; vol += v
+        out.append(pv / vol)
+    return out
+
+
+def _supertrend(candles, period=10, mult=3.0):
+    out, trend, final_up, final_lo = [], 1, None, None
+    trs = []
+    for i, c in enumerate(candles):
+        prev = candles[i - 1][4] if i else c[4]
+        trs.append(max(c[2] - c[3], abs(c[2] - prev), abs(c[3] - prev)))
+        atr = sum(trs[-period:]) / len(trs[-period:])
+        mid = (c[2] + c[3]) / 2
+        up, lo = mid + mult * atr, mid - mult * atr
+        if final_up is None or up < final_up or candles[i - 1][4] > final_up:
+            final_up = up
+        if final_lo is None or lo > final_lo or candles[i - 1][4] < final_lo:
+            final_lo = lo
+        if trend == 1 and c[4] < final_lo:
+            trend = -1
+        elif trend == -1 and c[4] > final_up:
+            trend = 1
+        out.append(final_lo if trend == 1 else final_up)
+    if len(out) > period:
+        out[:period] = [out[period]] * period
+    return out
+
+
+def _stoch(candles, period=14):
+    out = []
+    for i in range(len(candles)):
+        win = candles[max(0, i - period + 1):i + 1]
+        hi = max(c[2] for c in win); lo = min(c[3] for c in win)
+        out.append(50.0 if hi == lo else (candles[i][4] - lo) / (hi - lo) * 100)
+    return out
+
+
 def chart_font(size, bold=False):
     """One font loader for charts and heatmap, Inter with fallbacks."""
     from PIL import ImageFont
@@ -309,7 +351,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     except Exception:
         pass
     left, right, top = 24, W - 132, 104
-    panels = [n for n in ("volume", "rsi", "macd") if n in indicators]
+    panels = [n for n in ("volume", "rsi", "macd", "stoch") if n in indicators]
     bottom = H - 58 - 96 * len(panels)
     hi = max(c[2] for c in candles)
     lo = min(c[3] for c in candles)
@@ -486,6 +528,18 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line(pts, fill=(255, 138, 101), width=2)
         d.text((left + 230, top - 36), "BB", font=font(18, True),
                fill=(255, 138, 101))
+    if "vwap" in indicators:
+        pts = [(left + step * (i + 0.5), y(v))
+               for i, v in enumerate(_vwap(candles))]
+        d.line(pts, fill=(255, 213, 79), width=2)
+        d.text((left + 560, top - 36), "VWAP", font=font(18, True),
+               fill=(255, 213, 79))
+    if "supertrend" in indicators:
+        pts = [(left + step * (i + 0.5), y(v))
+               for i, v in enumerate(_supertrend(candles))]
+        d.line(pts, fill=(46, 230, 107), width=2)
+        d.text((left + 660, top - 36), "SUPERTREND", font=font(18, True),
+               fill=(46, 230, 107))
     panel_y = bottom + 10
     if "volume" in indicators:
         vmax = max((c[5] for c in candles), default=0) or 1
@@ -535,6 +589,18 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line(pts, fill=col, width=2)
         d.text((left, mtop - 2), "MACD", font=font(16, True),
                fill=(66, 165, 245))
+    if "stoch" in indicators:
+        stop_, sbot = panel_y, panel_y + 72
+        stoch = _stoch(candles)
+        for level in (20, 50, 80):
+            yy = sbot - level / 100 * (sbot - stop_)
+            d.line([(left, yy), (right, yy)],
+                   fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
+        pts = [(left + step * (i + 0.5), sbot - v / 100 * (sbot - stop_))
+               for i, v in enumerate(stoch)]
+        d.line(pts, fill=(255, 213, 79), width=2)
+        d.text((left + 8, stop_ + 4), f"STOCH {stoch[-1]:.0f}", font=font(16, True),
+               fill=(255, 213, 79))
     # dotted last-price line + tag, inset from right edge
     for x in range(left, right, 10):
         d.line([(x, y(last)), (x + 6, y(last))], fill=accent, width=3)
@@ -645,3 +711,9 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
     return display, tf, png, last, change
 
 
+
+
+async def last_price(raw_symbol: str):
+    """Latest close for price alerts, same feeds as charts."""
+    made = await make_chart(raw_symbol, "1m", count=5)
+    return made[3] if made else None
