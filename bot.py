@@ -897,7 +897,18 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(46, 230, 107))
     o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
     src_txt = f"{source}   " if source else ""
-    d.text((24, 56), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
+    _lx = 24
+    try:
+        from PIL import Image as _LI
+        _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
+        if source in _map:
+            _logo = _LI.open(f"assets/logos/{_map[source]}.png").convert("RGBA")
+            _logo.thumbnail((72, 36))
+            img.paste(_logo, (24, 52), _logo)
+            _lx = 24 + _logo.width + 10
+    except Exception:
+        pass
+    d.text((_lx, 56), f"{src_txt}O {o_:,.5g}  H {h_:,.5g}  L {l_:,.5g}  "
            f"C {last:,.5g}  {change:+.2f}%", font=font(19, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
