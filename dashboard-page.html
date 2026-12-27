@@ -658,6 +658,9 @@ row('Watermark preview','Live look on a chart background.',`<span style="display
 row('Session shading','Asia, London and New York colour behind candles.',tog('chart_sessions',!!st.chart_sessions))+
 row('Chart size','HD, Full HD or 4K image.',seg('chart_size',st.chart_size||'fhd',['hd','fhd','4k']))+
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+
+grp('Fibonacci')+row('Fib levels','Comma separated, used by chart gold 1h fib.',txt('fib_levels','fiblevels',st.fib_levels||'0,0.5,0.62,0.705,0.79,0.886,1,1.1',80,'0,0.5,0.62,0.79,1'))+
+row('OTE zone','Blue band between two levels.',tog('fib_ote',st.fib_ote!==false))+
+row('OTE zone range','Start-end level for the blue band.',txt('fib_ote_zone','fibote',st.fib_ote_zone||'0.62-0.79',20,'0.62-0.79'))+
 grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
 row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
 ${`<section class="${query||tab==='session'?'on':''}"><h2>Session</h2><div class="stack">

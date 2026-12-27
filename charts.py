@@ -595,13 +595,27 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         up = hi_i > lo_i
         x0 = left + step * (len(candles) - len(win) + min(hi_i, lo_i) + 0.5)
         grey = (150, 160, 175)
-        levels = [(0.0, (0, 191, 165)), (0.5, grey), (0.62, (41, 121, 255)),
-                  (0.705, (41, 121, 255)), (0.79, (41, 121, 255)),
-                  (0.886, grey), (1.0, grey), (1.1, (255, 23, 68))]
-        ote = [hi_p - (hi_p-lo_p)*r if up else lo_p + (hi_p-lo_p)*r
-               for r in (0.62, 0.79)]
-        d.rectangle([x0, y(max(ote)), right - 190, y(min(ote))],
-                    fill=(24, 38, 78) if dark else (219, 234, 254))
+        try:
+            nums = [float(x) for x in str(opts.get("fib_levels") or
+                    "0,0.5,0.62,0.705,0.79,0.886,1,1.1").replace(" ", ",").split(",") if x.strip()]
+            nums = [n for n in nums if -1 <= n <= 2][:12] or [0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1]
+        except Exception:
+            nums = [0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1]
+        def _fib_col(r):
+            if r == 0: return (0, 191, 165)
+            if r > 1: return (255, 23, 68)
+            if 0.6 <= r <= 0.8: return (41, 121, 255)
+            return grey
+        levels = [(r, _fib_col(r)) for r in nums]
+        if opts.get("fib_ote") is not False:
+            try:
+                a, b = [float(x) for x in str(opts.get("fib_ote_zone") or "0.62-0.79").split("-")]
+            except Exception:
+                a, b = 0.62, 0.79
+            ote = [hi_p - (hi_p-lo_p)*r if up else lo_p + (hi_p-lo_p)*r
+                   for r in (a, b)]
+            d.rectangle([x0, y(max(ote)), right - 190, y(min(ote))],
+                        fill=(24, 38, 78) if dark else (219, 234, 254))
         for r, col in levels:
             price = hi_p - (hi_p-lo_p)*r if up else lo_p + (hi_p-lo_p)*r
             yy = y(price)
