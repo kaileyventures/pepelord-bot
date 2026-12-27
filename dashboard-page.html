@@ -279,6 +279,12 @@ transition:color .25s}
 .swbar{height:10px;border-radius:99px;background:var(--bg);overflow:hidden}
 .swbar i{display:block;height:100%;width:0;background:var(--bright);border-radius:99px;transition:width .6s}
 .navsec summary{cursor:pointer;padding:18px 20px;font-weight:800;font-size:16px;list-style:none;display:flex;align-items:center;gap:12px;background:transparent;border-bottom:1px solid var(--line)}.navsec summary::-webkit-details-marker{display:none}.navsec summary:after{content:'⌄';margin-left:auto;width:30px;height:30px;border-radius:50%;background:rgba(46,230,107,.16);color:var(--bright);display:flex;align-items:center;justify-content:center;font-size:18px;transition:transform .3s}.navsec[open] summary:after{transform:rotate(180deg)}
+.qmain .qrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:10px 0}
+.qmain b{font-size:19px}.qbar{height:12px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.qbar i{display:block;height:100%;border-radius:99px}
+.qsub{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.qsub>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.qsub .qbar{height:6px;margin-top:8px}
 .grp{padding:16px 22px 4px;font-size:13px;font-weight:750;color:var(--bright)}
 .grp:first-child{padding-top:18px}
 .btn.savebtn{border-color:var(--green);color:var(--bright)}
@@ -497,7 +503,7 @@ ${sec('status','Status',`<div class="stats">
 <div class="stat"><b>${(s.stats||{}).gifs||0}</b><span>GIFs dropped</span></div></div>
 <div class="sess" id="sess"></div>
 ${(s.hot_topics&&s.hot_topics.length)?'<div class="chips"><span class="chips-label">Hot topics in chat</span>'+s.hot_topics.map(([k,v])=>'<span>'+k.toUpperCase()+' · '+v+' mention'+(v>1?'s':'')+'</span>').join('')+'</div>':''}
-<div class="usage"><div class="uhead"><span class="legend">Brain quota today</span></div>${[['Gemini',1000,'gemini'],['Groq',1000,'groq'],['OpenRouter',50,'openrouter']].map(([n,tot,k])=>{const u=((s.usage||{})[new Date().toISOString().slice(0,10)]||{})[k]||0;return '<div style="margin:12px 0"><div style="display:flex;justify-content:space-between"><b><span style="color:#2ee66b">●</span> '+n+'</b><span class="legend">'+u+' / '+tot+' · '+(tot-u)+' left</span></div><div style="height:10px;background:#1e263d;border-radius:99px;overflow:hidden;margin-top:6px"><div style="height:100%;width:'+Math.min(100,u/tot*100)+'%;background:#2ee66b"></div></div></div>'}).join('')}<p class="legend">Free limits reset in ${(()=>{const n=new Date(),m=new Date(n);m.setUTCHours(24,0,0,0);const s=Math.floor((m-n)/1000);return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'})()}. Charts still work if quota ends.</p></div><div class="usage" id="usage"></div>
+<div class="usage"><div class="uhead"><span class="legend">Brain quota today</span></div>${(()=>{const day=(s.usage||{})[new Date().toISOString().slice(0,10)]||{};const q=[['Gemini',1000,'gemini','#2ee66b',''],['Groq',1000,'groq','#26c6da','backup'],['OpenRouter',50,'openrouter','#e91e63','third']].map(([n,tot,k,c,tag])=>({n,tot,c,tag,u:day[k]||0}));const bar=x=>'<div class="qbar"><i style="background:'+x.c+';width:'+(x.u?'max(8px,'+Math.min(100,x.u/x.tot*100)+'%)':'0')+'"></i></div>';const m=q[0];return '<div class="qmain"><div class="qrow"><b>'+m.n+'</b><span>'+m.u+' / '+m.tot+' · <span class="legend">'+(m.tot-m.u)+' left</span></span></div>'+bar(m)+'</div><div class="qsub">'+q.slice(1).map(x=>'<div><b>'+x.n+'</b> <span class="legend">'+x.tag+'</span><div class="legend" style="margin-top:2px">'+x.u+' / '+x.tot+' · '+(x.tot-x.u)+' left</div>'+bar(x)+'</div>').join('')+'</div>'})()}<p class="legend">Free limits reset in ${(()=>{const n=new Date(),m=new Date(n);m.setUTCHours(24,0,0,0);const s=Math.floor((m-n)/1000);return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'})()}. Charts still work if quota ends.</p></div><div class="usage" id="usage"></div>
 <div class="quick"><button class="btn" onclick="set('paused',${!st.paused})">${st.paused?'Resume replies':'Pause replies'}</button>
 <button class="btn" onclick="load()">Refresh status</button>
 <button class="btn" id="braintest" onclick="brainTest()">Test brains</button>

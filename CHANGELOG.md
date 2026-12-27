@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Brain quota section: main brain big, backup brains small below
 - Dashboard cleanup: smaller header, green online dot, grouped Personality and Behaviour controls, Save buttons marked, nav look settings closed by default, danger zone separated
 ### Fixed
 - Brain quota stayed at 0: replies counted into a file the dashboard never read, and the next stats save wiped it. Now counted in the shared usage the dashboard shows
