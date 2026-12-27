@@ -645,7 +645,7 @@ const key=d.toISOString().slice(0,10);const v=(s.usage||{})[key]||{};
 days.push({key,label:d.getDate()+' '+MON[d.getMonth()],replies:v.replies||0,charts:v.charts||0})}
 const max=Math.max(4,...days.map(d=>d.replies+d.charts));
 let type='bars';try{type=localStorage.getItem('usageType')||'bars'}catch(e){}
-const W=920,H=260,L=44,R=14,T=18,B=36,PW=W-L-R,PH=H-T-B;
+const W=920,H=220,L=44,R=14,T=18,B=36,PW=W-L-R,PH=H-T-B;
 const y=v=>T+PH-(v/max)*PH;
 let grid='';
 for(let i=0;i<=4;i++){const v=Math.round(max*i/4),yy=y(v);
@@ -653,7 +653,7 @@ grid+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#252e47" 
 +'<text x="'+(L-8)+'" y="'+(yy+4)+'" fill="#98a3b3" font-size="11" text-anchor="end">'+v+'</text>'}
 let body='';
 if(type==='bars'){const bw=PW/days.length;
-days.forEach((d,i)=>{const x=L+i*bw+bw*0.22,w=bw*0.56;
+days.forEach((d,i)=>{const w=Math.min(bw*0.56,46),x=L+i*bw+(bw-w)/2;
 const rh=(d.replies/max)*PH,ch=(d.charts/max)*PH;
 body+='<rect x="'+x+'" y="'+y(d.replies)+'" width="'+w+'" height="'+rh+'" rx="3" fill="#0fa35c"><title>'+d.label+': '+d.replies+' replies, '+d.charts+' charts</title></rect>'
 +(d.charts?'<rect x="'+x+'" y="'+y(d.replies+d.charts)+'" width="'+w+'" height="'+ch+'" rx="3" fill="#26c6da"><title>'+d.label+': '+d.charts+' charts</title></rect>':'')
