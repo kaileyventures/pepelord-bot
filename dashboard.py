@@ -72,7 +72,8 @@ DEFAULTS = {"mode": "full", "paused": False, "reactions": True,
             "catchphrase": "sometimes", "confidence": "balanced",
             "question_style": "direct",
             "language_mix": "english", "mood": "normal", "nav_style": "glass", "nav_frost": False,
-            "nav_frost_level": 50}
+            "nav_frost_level": 50, "admin_names_aj": "AJ, AJ, AJ, Boss, Boss Man",
+            "admin_names_crowley": "Crowley", "admin_name_freq": "sometimes"}
 STARTED = time.time()
 
 
@@ -256,7 +257,31 @@ def make_app(bot) -> web.Application:
                 bot.settings[key] = str(value)[:60] or "your bad takes"
                 bot.apply_presence()
         save_settings(bot.settings)
+        async def _push():
+            here = os.getenv("HOST_NAME", "SillyDev").strip() or "SillyDev"
+            url = ("https://pepelord-admin.go.altare.global/"
+                   if here == "SillyDev" else
+                   "https://pepelord-admin.sillydev.app/")
+            try:
+                async with aiohttp.ClientSession(
+                        timeout=aiohttp.ClientTimeout(total=5)) as s:
+                    await s.post(url + "api/sync-settings",
+                                 json={"settings": bot.settings},
+                                 headers={"X-Sync-Token": _token()})
+            except Exception:
+                pass
+        asyncio.create_task(_push())
         return web.json_response({"ok": True, "settings": bot.settings})
+
+    async def sync_settings(request):
+        if request.headers.get("X-Sync-Token") != _token():
+            return web.json_response({"ok": False}, status=401)
+        data = await request.json()
+        for k, v in (data.get("settings") or {}).items():
+            if k in DEFAULTS:
+                bot.settings[k] = v
+        save_settings(bot.settings)
+        return web.json_response({"ok": True})
 
     async def action(request):
         if not _authed(request):
@@ -302,6 +327,14 @@ def make_app(bot) -> web.Application:
                             except Exception:
                                 pass
                             await asyncio.sleep(1)
+                    try:
+                        async with aiohttp.ClientSession(
+                                timeout=aiohttp.ClientTimeout(total=8)) as s:
+                            await s.post(url + "api/sync-settings",
+                                         json={"settings": bot.settings},
+                                         headers={"X-Sync-Token": _token()})
+                    except Exception:
+                        pass
                     await _power(here, "stop")
                 asyncio.create_task(_stop_self())
                 return web.json_response(
@@ -357,6 +390,7 @@ def make_app(bot) -> web.Application:
     app.router.add_post("/api/login", login)
     app.router.add_post("/api/settings", update)
     app.router.add_post("/api/action", action)
+    app.router.add_post("/api/sync-settings", sync_settings)
     return app
 
 
