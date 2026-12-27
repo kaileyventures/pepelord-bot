@@ -435,6 +435,17 @@ function kzHue(key){const h=+$(key+'hue').value,sq=$(key+'sq');
 function kzPick(key,c,keep){$(key+'h').value=c;$(key+'c').style.background=c;
  const h2=$(key+'hex2');if(h2&&h2.value!==c)h2.value=c;
  if(!keep)$(key+'pal').style.display='none'}
+function kzReset(){const defs={kz_asian:'Asian|20:00|00:00|#26c6da|35|1',kz_london:'London|02:00|05:00|#ab47bc|35|1',
+ kz_nyam:'NY AM|07:00|10:00|#2ee66b|35|1',kz_ldnclose:'LDN Close|10:00|12:00|#ffa726|35|1',kz_nypm:'NY PM|13:30|16:00|#ec407a|35|1'};
+ Object.entries(defs).forEach(([k,v])=>{const a=v.split('|');
+  $(k+'n').value=a[0];$(k+'s').value=a[1];$(k+'e').value=a[2];$(k+'h').value=a[3];
+  $(k+'c').style.background=a[3];$(k+'o').value=a[4];$(k+'v').checked=true});
+ toast('Default bhar dita, Save all dabao.')}
+function kzTrade(){['kz_asian','kz_ldnclose','kz_nypm'].forEach(k=>$(k+'v').checked=false);
+ ['kz_london','kz_nyam'].forEach(k=>$(k+'v').checked=true);
+ toast('London + NY AM show, Save all dabao.')}
+async function kzNames(){const st=(window._st&&window._st.settings)||{};
+ await set('kz_names',String(st.kz_names)==='0'?1:0);kzModal()}
 function kzModal(){
  const st=(window._st&&window._st.settings)||{};
  const defs=[['kz_asian','Asian killzone','Asian|20:00|00:00|#26c6da|35'],
@@ -463,7 +474,11 @@ function kzModal(){
  d.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:620px;width:100%;max-height:92vh;overflow:auto">'
  +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">ICT killzones</b>'
  +'<button class="btn" onclick="document.getElementById(&quot;kzModal&quot;).remove()">Close</button></div>'
- +'<p style="color:var(--dim);font-size:13px;margin:6px 0 2px">New York time. Colour dot te click, hex type v ho janda.</p>'
+ +'<p style="color:var(--dim);font-size:13px;margin:6px 0 8px">New York time. Colour dot te click, hex type v ho janda.</p>'
+ +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
+ +'<button class="btn" onclick="kzReset()">Reset</button>'
+ +'<button class="btn" onclick="kzTrade()">Sirf trade wale</button>'
+ +'<button class="btn" onclick="kzNames()">Naam '+(String(st.kz_names)==='0'?'off':'on')+'</button></div>'
  +rows
  +'<div style="display:flex;gap:6px;align-items:center;padding:12px 0 2px;flex-wrap:wrap"><span style="color:var(--dim);font-size:13px;flex:1">Tint opacity</span>'
  +[0,4,7,12,20].map(v=>'<button class="btn" onclick="set(&quot;kz_tint&quot;,'+v+')">'+v+'</button>').join('')

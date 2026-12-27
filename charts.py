@@ -842,7 +842,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     od.rectangle([_x0, top, _x1, top + 20], fill=_col + (_alpha,))
                     od.line([(_x0, top), (_x0, bottom)], fill=_col + (120,), width=1)
                     od.line([(_x1, top), (_x1, bottom)], fill=_col + (120,), width=1)
-                    if _x1 - _x0 > 34:
+                    if _x1 - _x0 > 34 and str(opts.get("kz_names", 1)) != "0":
                         _kz_labels.append(((_x0 + _x1) / 2, _name.strip(), _col))
                     _run = None
         img.paste(Image.alpha_composite(img.convert("RGBA"), overlay)
