@@ -10,6 +10,7 @@
 - Admin names control in dashboard
 - Settings sync between both hosts
 ### Improved
+- Every option switch slides one pill smoothly, no jump
 - Every button is a pill now, one shape across the dashboard
 - Session redesign: host card with plain switch button, danger zone collapsed
 - Dashboard tidy: one Off/On order, pause in one place, filler lines removed, charts grouped
