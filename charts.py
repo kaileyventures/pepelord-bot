@@ -686,19 +686,28 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             prev[side] = p
         if True:
             # mark where a swing broke the one before it
+            breaks = []
             for j in range(2, len(swings)):
                 i, p, side = swings[j]
                 pp = swings[j-2][1]
                 if (side > 0 and p > pp) or (side < 0 and p < pp):
-                    col = (46, 230, 107) if side > 0 else (255, 82, 82)
-                    d.line([(SX(swings[j-2][0]), y(pp)), (SX(i) + step * 4, y(pp))],
+                    breaks.append((swings[j-2][0], i, pp, side))
+            for x0i, i, pp, side in breaks[-3:]:
+                col = (255, 183, 77)  # BOS light orange
+                x = SX(x0i)
+                while x < SX(i) + step * 4:
+                    d.line([(x, y(pp)), (min(x + 14, SX(i) + step * 4), y(pp))],
                            fill=col, width=3)
+                    x += 24
+                d.text(((SX(x0i) + SX(i) + step * 4) / 2, y(pp) - 14), "BOS",
+                       font=font(16, True), fill=col, anchor="mm")
         # ICT OB: last opposite candle before the displacement leg that
         # broke structure (BOS). Zone runs right until price mitigates it.
         overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
         od = ImageDraw.Draw(overlay)
         labels = []
         obs = []
+        seen_ob = set()
         for j in range(2, len(swings)):
             i1, p1, s1 = swings[j]
             pp = swings[j-2][1]
@@ -712,22 +721,62 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 if (up and c < o) or (not up and c > o):
                     ob = i
                     break
-            if ob is None:
+            if ob is None or ob in seen_ob:
                 continue
+            # accuracy filters: leg must be real displacement, not noise
+            if abs(p1 - swings[j-1][1]) < rng * 0.18:
+                continue
+            seen_ob.add(ob)
             ob_lo, ob_hi = candles[ob][3], candles[ob][2]
-            # mitigated once price trades back into the zone after the leg
-            end = len(candles) - 1
+            # premium/discount: buy OB only in discount, sell OB only
+            # in premium, of the recent dealing range
+            _win = candles[max(0, len(candles) - 80):]
+            _mid = (max(c[2] for c in _win) + min(c[3] for c in _win)) / 2
+            if up and ob_lo > _mid:
+                continue
+            if not up and ob_hi < _mid:
+                continue
+            # ICT breaker: OB fails when price closes through the whole
+            # zone the other way. Failed bullish OB = bearish breaker,
+            # failed bearish OB = bullish breaker.
+            broke = None
             for i in range(i1, len(candles)):
-                if candles[i][3] <= ob_hi and candles[i][2] >= ob_lo:
-                    end = i
+                if up and candles[i][4] < ob_lo:
+                    broke = i
                     break
-            obs.append((ob, ob_lo, ob_hi, up, end))
-        for ob, ob_lo, ob_hi, up, end in obs[-2:]:
-            col = (46, 230, 107) if up else (255, 82, 82)
-            od.rectangle([SX(ob), y(ob_hi), SX(end), y(ob_lo)],
+                if not up and candles[i][4] > ob_hi:
+                    broke = i
+                    break
+            if broke is not None:
+                # breaker zone runs from the break until mitigated again
+                end = len(candles) - 1
+                for i in range(broke + 1, len(candles)):
+                    if candles[i][3] <= ob_hi and candles[i][2] >= ob_lo:
+                        end = i
+                        break
+                obs.append((ob, ob_lo, ob_hi, not up, end, True, broke))
+            else:
+                end = len(candles) - 1
+                for i in range(i1, len(candles)):
+                    if candles[i][3] <= ob_hi and candles[i][2] >= ob_lo:
+                        end = i
+                        break
+                obs.append((ob, ob_lo, ob_hi, up, end, False, ob))
+        # last valid one of each: Bu-OB, Be-OB, Bu-BB, Be-BB
+        picked = {}
+        for item in obs:
+            picked[(item[3], item[5])] = item
+        for ob, ob_lo, ob_hi, up, end, is_bb, start in picked.values():
+            if is_bb:
+                col = (0, 191, 165) if up else (255, 145, 0)
+                name = "Bu-BB" if up else "Be-BB"
+            else:
+                col = (46, 230, 107) if up else (255, 82, 82)
+                name = "Bu-OB" if up else "Be-OB"
+            od.rectangle([SX(start), y(ob_hi), SX(end), y(ob_lo)],
                          fill=col + (28,), outline=col + (255,), width=2)
             labels.append((SX(end) - 10, (y(ob_hi)+y(ob_lo))/2,
-                           "Bu-OB" if up else "Be-OB", col))
+                           name, col, 19))
         # ICT FVG: 3-candle imbalance, zone runs right until filled
         fvgs = []
         for i in range(2, len(candles)):
@@ -739,23 +788,29 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 continue
             if gap[1] - gap[0] < rng * 0.008:
                 continue
+            # ICT valid only: middle candle is displacement, body bigger
+            # than the recent average body
+            bodies = [abs(c[4] - c[1]) for c in candles[max(0, i-15):i]]
+            if bodies and abs(candles[i-1][4] - candles[i-1][1]) < sum(bodies)/len(bodies):
+                continue
             end = len(candles) - 1
             for k in range(i + 1, len(candles)):
                 if candles[k][3] <= gap[0] if gap[2] > 0 else candles[k][2] >= gap[1]:
                     end = k
                     break
-            fvgs.append((i, gap, end))
+            if end == len(candles) - 1:  # still unfilled, only valid ones
+                fvgs.append((i, gap, end))
         for i, (f_lo, f_hi, side), end in fvgs[-3:]:
-            col = (46, 230, 107) if side > 0 else (233, 30, 99)
+            col = (255, 255, 255)
             od.rectangle([SX(i-1), y(f_hi), SX(end), y(f_lo)],
-                         fill=col + (55,), outline=col + (200,), width=2)
-            labels.append((SX(end) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col))
+                         fill=col + (51,))
+            labels.append((SX(end) - 8, (y(f_hi) + y(f_lo)) / 2, "FVG", col, 12))
         img.paste(Image.alpha_composite(img.convert("RGBA"), overlay)
                   .convert("RGB"), (0, 0))
         d = ImageDraw.Draw(img)
-        for lx, ly, text, col in labels:
-            d.text((lx, ly), text, font=font(19, True), fill=col, anchor="rm")
-        d.text((left + 830, top - 36), "ZIGZAG", font=font(18, True),
+        for lx, ly, text, col, fsz in labels:
+            d.text((lx, ly), text, font=font(fsz, True), fill=col, anchor="rm")
+        d.text((left + 830, top - 36), "ICT", font=font(18, True),
                fill=(150, 160, 175))
     panel_y = bottom + 10
     if "volume" in indicators:

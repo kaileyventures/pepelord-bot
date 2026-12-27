@@ -118,8 +118,8 @@ Real questions get a proper answer first, joke second. Tell him a fact about you
 
 ```text
 @Pepe Lord chart gold 1h fib
-@Pepe Lord chart gold 1h zigzag
-@Pepe Lord chart eurusd 1h fib zigzag
+@Pepe Lord chart gold 1h ict
+@Pepe Lord chart eurusd 1h fib ict
 @Pepe Lord chart gold 1h vwap supertrend
 @Pepe Lord chart btc 15m rsi macd
 ```
@@ -127,7 +127,7 @@ Real questions get a proper answer first, joke second. Tell him a fact about you
 | Word | What you get |
 |---|---|
 | `fib` | Auto Fibonacci on the last real swing leg. Levels 0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1, lines only over the candles. Levels are editable in the dashboard |
-| `zigzag` | Swing zigzag with HH, LL, HL, LH labels and BOS marks where a swing broke |
+| `ict` | ICT indicator: zigzag HH/LL/HL/LH, BOS line, buy/sell order blocks and breaker blocks, valid FVG |
 | `smc` | SMC / ICT overlay: BOS, CHoCH, order blocks, FVG, equal highs/lows, premium/discount, killzones |
 | `ema`, `rsi`, `volume`, `bb`, `macd`, `vwap`, `supertrend`, `stoch` | The usual ones, only when asked. Default chart stays clean |
 
@@ -190,7 +190,7 @@ Default chart is clean candles, **no indicator at all**. Short flags in a tagged
 |---|---|
 | Symbol | `gold`, `silver`, `oil`, `BTC`, `ETH`, `SOL`, any USDT coin, forex pairs like `EURUSD`, `NAS100`, `US30`, `SPX`, `DXY` |
 | Timeframe | `1m` `3m` `5m` `10m` `15m` `30m` `45m` `1h` `2h` `3h` `4h` `6h` `12h` `1d` `1w` `1mo`, plus any custom `17m` / `90m` / `5h` you type |
-| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, VWAP, Supertrend, Stochastic, auto-Fibonacci (levels editable in dashboard), zigzag with HH/LL/HL/LH, ICT order blocks and FVG, SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
+| Indicator | none (default), EMA, RSI, volume, Bollinger, MACD, VWAP, Supertrend, Stochastic, auto-Fibonacci (levels editable in dashboard), ICT indicator (zigzag HH/LL/HL/LH, BOS, order blocks, breaker blocks, valid FVG), SMC / ICT overlay (BOS, CHoCH, order blocks, FVG, equal highs/lows liquidity, premium/discount, killzones), and combos |
 | Style | dark (default) or light |
 | Kind | candles (default) or line |
 | Candles | 50, 90 (default), 150, 200 |
