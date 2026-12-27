@@ -828,7 +828,7 @@ async def fetch_coinbase(symbol: str, tf: str, limit: int = 90):
 async def fetch_binance(symbol: str, tf: str, limit: int = 90):
     try:
         pair = symbol.replace("-", "")
-        url = f"https://api.binance.com/api/v3/klines?symbol={pair}&interval={tf}&limit={limit}"
+        url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={tf}&limit={limit}"
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
             async with session.get(url) as r:
                 rows = await r.json()
