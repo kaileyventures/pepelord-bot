@@ -512,7 +512,7 @@ function kzModal(){
  const d=document.createElement('div');d.id='kzModal';
  d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;padding:14px';
  let rows='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px">'
-  +defs.map(([key,label],i)=>'<button type="button" class="btn kztab" data-k="'+key+'" onclick="kzTab(&quot;'+key+'&quot;)" style="'+(i===0?'background:var(--green);color:#062b14;border-color:var(--green);font-weight:800':'')+'">'+label.replace(' killzone','')+'</button>').join('')+'</div>';
+  +defs.map(([key,label,dflt],i)=>'<button type="button" class="btn kztab" data-k="'+key+'" onclick="kzTab(&quot;'+key+'&quot;)" style="'+(i===0?'background:var(--green);color:#062b14;border-color:var(--green);font-weight:800':'')+'">'+String(st[key]||dflt).split('|')[0]+'</button>').join('')+'</div>';
  const cols=['#26c6da','#ab47bc','#2ee66b','#ffa726','#ec407a','#42a5f5','#ffee58','#ff5252'];
  defs.forEach(([key,label,dflt],i)=>{
   const a=String(st[key]||dflt).split('|');
@@ -532,11 +532,11 @@ function kzModal(){
  +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">ICT killzones</b>'
  +'<button class="btn" onclick="document.getElementById(&quot;kzModal&quot;).remove()">Close</button></div>'
  +'<p style="color:var(--dim);font-size:13px;margin:6px 0 8px">New York time.</p>'
- +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
- +'<button class="btn" onclick="kzReset()">Reset</button>'
- +'<button class="btn" onclick="kzTrade()">Trade sessions only</button>'
- +'<button class="btn" onclick="kzNames()">Naam '+(String(st.kz_names)==='0'?'off':'on')+'</button></div>'
  +rows
+ +'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px">'
+ +'<button type="button" onclick="kzReset()" style="background:none;border:0;color:var(--dim);font-size:13px;cursor:pointer;padding:0">Reset</button>'
+ +'<button type="button" onclick="kzTrade()" style="background:none;border:0;color:var(--dim);font-size:13px;cursor:pointer;padding:0">Trade sessions only</button>'
+ +'<button type="button" onclick="kzNames()" style="background:none;border:0;color:var(--dim);font-size:13px;cursor:pointer;padding:0">Naam '+(String(st.kz_names)==='0'?'off':'on')+'</button></div>'
  +'<div style="display:flex;gap:6px;align-items:center;padding:12px 0 2px;flex-wrap:wrap"><span style="color:var(--dim);font-size:13px;flex:1">Tint opacity</span>'
  +[0,2,4,7,12,20].map(v=>'<button class="btn" onclick="set(&quot;kz_tint&quot;,'+v+')">'+v+'</button>').join('')
  +'</div><button class="btn savebtn" id="kzSaveAll" style="width:100%;margin-top:12px">Save all</button></div>';

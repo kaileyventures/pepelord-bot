@@ -12,6 +12,7 @@
 - Default indicator is now a searchable modern dropdown with every bot indicator and combo
 - Indicators can be turned on and off in the dropdown, multiple at once
 ### Fixed
+- Killzone tab shows saved name, top buttons separated
 - ICT zone preview updates live with background, border and text opacity sliders
 - ICT zones popup is simple now, one colour tap sets background, outline and text
 - Whole dashboard is more compact, less empty space in cards and rows
