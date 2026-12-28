@@ -120,14 +120,14 @@ padding:17px 22px;transition:background .15s;border-bottom:1px solid var(--line)
 .row:hover{background:rgba(30,38,61,.45)}
 .row:last-child{border-bottom:0}.row.hide{display:none}
 .lbl{font-weight:600}.hint{color:var(--dim);font-size:13.5px;margin-top:2px;max-width:470px}
-.seg{position:relative;display:flex;background:var(--bg);border:1px solid var(--line);
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border:1px solid var(--line);
 border-radius:999px;padding:3px;gap:3px;flex:none}
 .seg::before{content:"";position:absolute;left:3px;top:3px;bottom:3px;
 width:calc((100% - 6px - (var(--n,2) - 1)*3px)/var(--n,2));background:var(--green);
 border-radius:999px;transform:translateX(calc(var(--i,0)*(100% + 3px)));
 transition:transform .34s cubic-bezier(.32,.72,.24,1)}
 .seg button{position:relative;z-index:1;flex:1;background:transparent;color:var(--dim);border:0;border-radius:999px;
-padding:8px 14px;font-weight:550;text-transform:capitalize;min-height:38px;
+padding:8px 14px;font-weight:550;text-transform:capitalize;min-height:38px;white-space:nowrap;
 transition:color .2s}
 .seg button:hover{color:var(--ink)}
 .seg button.on{color:#fff}
