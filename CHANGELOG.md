@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Improved
+- ICT settings inside Charts, separate ICT tab removed
 - New BOS-OB chart indicator, BOS and CHoCH breaks with OB and BB zones
 - Fib levels open as a tick list, numbers editable and your own level can be added
 - ICT has its own dashboard section now, fib levels, zones and killzones together

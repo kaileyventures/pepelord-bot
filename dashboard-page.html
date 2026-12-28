@@ -355,7 +355,7 @@ ict:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 session:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg>',
 search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'};
 const TABS=[['status','Status'],['personality','Personality'],
-['behaviour','Behaviour'],['charts','Charts'],['ict','ICT'],['session','Session']];
+['behaviour','Behaviour'],['charts','Charts'],['session','Session']];
 let tab=sessionStorage.getItem('tab')||'status', query='';
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
 headers:{'Content-Type':'application/json'},
@@ -688,7 +688,7 @@ if(nav.classList.contains('style-liquid')){liquidPaint(nav);
 if(liq.slots){liq.target=liq.slots[i];liquidRun(nav)}}
 nav.classList.remove('min');
 document.querySelectorAll('nav button').forEach((b,j)=>
-b.classList.toggle('on',TABS[j%6][0]===t));
+b.classList.toggle('on',TABS[j%5][0]===t));
 document.querySelectorAll('section').forEach((s,j)=>
 s.classList.toggle('on',TABS[j][0]===t));
 const q=$('q');if(q)q.value='';
@@ -946,12 +946,12 @@ row('Watermark preview','Live look on a chart background.',`<span style="display
 row('Session shading','Asia, London and New York colour behind candles.',tog('chart_sessions',!!st.chart_sessions))+
 row('Chart size','HD, Full HD or 4K image.',seg('chart_size',st.chart_size||'fhd',['hd','fhd','4k']))+
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+
-grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
-row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
-${sec('ict','ICT',
+grp('ICT')+
 row('Fib levels',st.fib_levels||'0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1','<button class="btn" onclick="fibModal()">Open</button>')+
 row('Zones','Bu-OB, Be-OB, Bu-BB, Be-BB, FVG','<button class="btn" onclick="ictModal()">Open</button>')+
-row('Killzones','Asian, London, NY AM, LDN Close, NY PM','<button class="btn" onclick="kzModal()">Open</button>'))}
+row('Killzones','Asian, London, NY AM, LDN Close, NY PM','<button class="btn" onclick="kzModal()">Open</button>')+
+grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
+row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
 ${`<section class="${query||tab==='session'?'on':''}"><h2>Session</h2><div class="stack">
 <div class="panel"><div class="cardhead"><b>Host</b><span></span></div>
 <div class="hostbox"><span class="segwrap hostwrap" style="--i:${s.host==='Altare'?1:0}"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span>
