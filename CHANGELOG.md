@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Improved
+- Killzones popup simple, one killzone at a time, all editable
 - Dashboard groups as separate cards with proper space, like Status
 - Dashboard group headings separated with clear space
 - ICT settings inside Charts, separate ICT tab removed

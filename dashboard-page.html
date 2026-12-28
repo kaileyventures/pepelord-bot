@@ -483,20 +483,24 @@ function kzPalette(key){
 function kzHue(key){const h=+$(key+'hue').value,sq=$(key+'sq');
  sq.style.background='linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl('+h+',100%,50%))';
  kzPick(key,kzHsv(h,+(sq.dataset.s||.8),+(sq.dataset.v||.8)),1)}
-function kzPick(key,c,keep){$(key+'h').value=c;$(key+'c').style.background=c;
+function kzPick(key,c,keep){$(key+'h').value=c;const dot=$(key+'c');if(dot)dot.style.background=c;
  const h2=$(key+'hex2');if(h2&&h2.value!==c)h2.value=c;
- if(!keep)$(key+'pal').style.display='none'}
+ if(!keep){const pal=$(key+'pal');if(pal)pal.style.display='none'}}
 function kzReset(){const defs={kz_asian:'Asian|20:00|00:00|#26c6da|35|1',kz_london:'London|02:00|05:00|#ab47bc|35|1',
  kz_nyam:'NY AM|07:00|10:00|#2ee66b|35|1',kz_ldnclose:'LDN Close|10:00|12:00|#ffa726|35|1',kz_nypm:'NY PM|13:30|16:00|#ec407a|35|1'};
  Object.entries(defs).forEach(([k,v])=>{const a=v.split('|');
   $(k+'n').value=a[0];$(k+'s').value=a[1];$(k+'e').value=a[2];$(k+'h').value=a[3];
-  $(k+'c').style.background=a[3];$(k+'o').value=a[4];$(k+'v').checked=true});
+$(k+'o').value=a[4];$(k+'v').checked=true});
  toast('Defaults loaded. Tap Save all.')}
 function kzTrade(){['kz_asian','kz_ldnclose','kz_nypm'].forEach(k=>$(k+'v').checked=false);
  ['kz_london','kz_nyam'].forEach(k=>$(k+'v').checked=true);
  toast('London + NY AM shown. Tap Save all.')}
 async function kzNames(){const st=window._st||{};
  await set('kz_names',String(st.kz_names)==='0'?1:0);kzModal()}
+function kzTab(key){document.querySelectorAll('.kzrow').forEach(r=>r.style.display=r.id===key+'row'?'block':'none');
+ document.querySelectorAll('.kztab').forEach(b=>{const on=b.dataset.k===key;
+  b.style.background=on?'var(--green)':'';b.style.color=on?'#062b14':'';
+  b.style.borderColor=on?'var(--green)':'';b.style.fontWeight=on?'800':''})}
 function kzModal(){
  const st=window._st||{};
  const defs=[['kz_asian','Asian killzone','Asian|20:00|00:00|#26c6da|35'],
@@ -507,25 +511,27 @@ function kzModal(){
  const old=$('kzModal');if(old)old.remove();
  const d=document.createElement('div');d.id='kzModal';
  d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;padding:14px';
- let rows='';
- defs.forEach(([key,label,dflt])=>{
+ let rows='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px">'
+  +defs.map(([key,label],i)=>'<button type="button" class="btn kztab" data-k="'+key+'" onclick="kzTab(&quot;'+key+'&quot;)" style="'+(i===0?'background:var(--green);color:#062b14;border-color:var(--green);font-weight:800':'')+'">'+label.replace(' killzone','')+'</button>').join('')+'</div>';
+ const cols=['#26c6da','#ab47bc','#2ee66b','#ffa726','#ec407a','#42a5f5','#ffee58','#ff5252'];
+ defs.forEach(([key,label,dflt],i)=>{
   const a=String(st[key]||dflt).split('|');
-  rows+='<div style="padding:10px 0;border-bottom:1px solid var(--line)">'
-  +'<div style="font-weight:700;font-size:14px;margin-bottom:7px">'+label+'</div>'
-  +'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
-  +'<button type="button" id="'+key+'c" title="Pick colour" onclick="kzPalette(&quot;'+key+'&quot;)" style="width:30px;height:30px;flex:0 0 30px;border-radius:50%;border:2px solid var(--line);background:'+a[3]+';padding:0;cursor:pointer"></button>'
-  +'<input type="text" id="'+key+'n" maxlength="24" value="'+a[0].replaceAll('"','&quot;')+'" title="Name" style="width:86px;padding:5px 9px;font-size:13px">'
-  +'<input type="time" id="'+key+'s" value="'+a[1]+'" title="Start, New York" style="width:102px;padding:5px 7px;font-size:13px;color-scheme:dark">'
-  +'<span style="color:var(--dim)">-</span>'
-  +'<input type="time" id="'+key+'e" value="'+a[2]+'" title="End, New York" style="width:102px;padding:5px 7px;font-size:13px;color-scheme:dark">'
-  +'<input type="text" id="'+key+'h" value="'+a[3]+'" maxlength="7" title="Hex colour" style="width:70px;padding:5px 7px;font-size:13px" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))document.getElementById(&quot;'+key+'c&quot;).style.background=this.value">'
-  +'<label style="display:flex;gap:4px;align-items:center;color:var(--dim);font-size:12px">Opacity <input type="number" id="'+key+'o" min="0" max="100" value="'+a[4]+'" title="Band opacity" style="width:50px;padding:5px 7px;font-size:13px"></label>'
-  +'<label style="display:flex;gap:4px;align-items:center;color:var(--dim);font-size:12px;cursor:pointer"><input type="checkbox" id="'+key+'v" '+(a[5]!=='0'?'checked':'')+' style="accent-color:var(--green)">Show</label>'
-  +'</div><div id="'+key+'pal" style="display:none;flex-wrap:wrap;gap:7px;margin-top:9px"></div></div>'});
+  rows+='<div class="kzrow" id="'+key+'row" style="display:'+(i===0?'block':'none')+';padding:12px 0">'
+  +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'
+  +'<input type="text" id="'+key+'n" maxlength="24" value="'+a[0].replaceAll('"','&quot;')+'" title="Name" style="width:140px;padding:7px 10px;font-weight:700">'
+  +'<label style="display:flex;gap:5px;align-items:center;color:var(--dim);font-size:13px;cursor:pointer"><input type="checkbox" id="'+key+'v" '+(a[5]!=='0'?'checked':'')+' style="accent-color:var(--green)">Show</label></div>'
+  +'<div style="display:flex;gap:8px;align-items:center;margin-top:12px">'
+  +'<input type="time" id="'+key+'s" value="'+a[1]+'" title="Start, New York" style="padding:7px 9px;color-scheme:dark"><span style="color:var(--dim)">-</span>'
+  +'<input type="time" id="'+key+'e" value="'+a[2]+'" title="End, New York" style="padding:7px 9px;color-scheme:dark"></div>'
+  +'<input type="hidden" id="'+key+'h" value="'+a[3]+'">'
+  +'<div style="display:flex;gap:9px;margin-top:14px">'
+  +cols.map(c=>'<button type="button" title="'+c+'" onclick="kzPick(&quot;'+key+'&quot;,&quot;'+c+'&quot;)" style="width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:'+c+';padding:0;cursor:pointer"></button>').join('')+'</div>'
+  +'<label style="display:flex;gap:10px;align-items:center;color:var(--dim);font-size:13px;margin-top:14px">Opacity <input type="range" id="'+key+'o" min="0" max="100" value="'+a[4]+'" style="flex:1" oninput="this.nextElementSibling.textContent=this.value"><b>'+a[4]+'</b></label>'
+  +'</div>'});
  d.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:620px;width:100%;max-height:92vh;overflow:auto">'
  +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">ICT killzones</b>'
  +'<button class="btn" onclick="document.getElementById(&quot;kzModal&quot;).remove()">Close</button></div>'
- +'<p style="color:var(--dim);font-size:13px;margin:6px 0 8px">New York time. Tap the colour dot, or type a hex code.</p>'
+ +'<p style="color:var(--dim);font-size:13px;margin:6px 0 8px">New York time.</p>'
  +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">'
  +'<button class="btn" onclick="kzReset()">Reset</button>'
  +'<button class="btn" onclick="kzTrade()">Trade sessions only</button>'
