@@ -459,10 +459,10 @@ function kzReset(){const defs={kz_asian:'Asian|20:00|00:00|#26c6da|35|1',kz_lond
 function kzTrade(){['kz_asian','kz_ldnclose','kz_nypm'].forEach(k=>$(k+'v').checked=false);
  ['kz_london','kz_nyam'].forEach(k=>$(k+'v').checked=true);
  toast('London + NY AM shown. Tap Save all.')}
-async function kzNames(){const st=(window._st&&window._st.settings)||{};
+async function kzNames(){const st=window._st||{};
  await set('kz_names',String(st.kz_names)==='0'?1:0);kzModal()}
 function kzModal(){
- const st=(window._st&&window._st.settings)||{};
+ const st=window._st||{};
  const defs=[['kz_asian','Asian killzone','Asian|20:00|00:00|#26c6da|35'],
  ['kz_london','London killzone','London|02:00|05:00|#ab47bc|35'],
  ['kz_nyam','New York AM killzone','NY AM|07:00|10:00|#2ee66b|35'],
@@ -508,7 +508,7 @@ function kzModal(){
  try{
   const r=await api('/api/settings',body);
   if(!r.ok)throw new Error('save failed');
-  if(window._st&&window._st.settings)Object.assign(window._st.settings,body);
+  if(window._st)Object.assign(window._st,body);
   d.remove();toast('Killzones saved and synced.');load()}
  catch(err){b.disabled=false;b.textContent='Save all';toast('Save failed. Try again.')}}}
 const ICT_DEFS=[['ict_buob','Bu-OB','#2ee66b|5|#2ee66b|45|16|#2ee66b|100|1'],
@@ -524,7 +524,7 @@ function ictReset(){ICT_DEFS.forEach(([k,,v])=>{const a=v.split('|');
  $(k+'ts').value=a[4];$(k+'tsv').textContent=a[4];$(k+'to').value=a[6];$(k+'tov').textContent=a[6];
  $(k+'v').checked=true});
  $('ict_extend').value=20;$('ict_max').value=6;toast('Defaults loaded. Tap Save.')}
-async function ictLabels(){const st=(window._st&&window._st.settings)||{};
+async function ictLabels(){const st=window._st||{};
  await set('ict_labels',String(st.ict_labels)==='0'?1:0);ictModal()}
 function ictColourRow(id,label,hex){
  return '<div style="display:flex;align-items:center;gap:7px;padding:5px 0">'
@@ -541,7 +541,7 @@ function fillSliders(root){(root||document).querySelectorAll('input[type=range]'
  const upd=()=>r.style.setProperty('--fill',((r.value-r.min)/(r.max-r.min)*100)+'%');
  r.addEventListener('input',upd);upd()})}
 function ictModal(){
- const st=(window._st&&window._st.settings)||{};
+ const st=window._st||{};
  const old=$('ictModal');if(old)old.remove();
  const d=document.createElement('div');d.id='ictModal';
  d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;padding:14px';
