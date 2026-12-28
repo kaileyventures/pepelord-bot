@@ -500,10 +500,17 @@ function kzModal(){
  +'</div><button class="btn savebtn" id="kzSaveAll" style="width:100%;margin-top:12px">Save all</button></div>';
  document.body.appendChild(d);fillSliders(d);
  d.onclick=e=>{if(e.target===d)d.remove()};
- $('kzSaveAll').onclick=async()=>{
-  for(const [key] of defs){
-   await set(key,[$(''+key+'n').value,$(''+key+'s').value,$(''+key+'e').value,$(''+key+'h').value,$(''+key+'o').value,$(''+key+'v').checked?'1':'0'].join('|'))}
-  d.remove();toast('Killzones saved.');load()}}
+ $('kzSaveAll').onclick=async e=>{
+ const b=e.target;b.disabled=true;b.textContent='Saving...';
+ const body={};
+ for(const [key] of defs)
+  body[key]=[$(''+key+'n').value,$(''+key+'s').value,$(''+key+'e').value,$(''+key+'h').value,$(''+key+'o').value,$(''+key+'v').checked?'1':'0'].join('|');
+ try{
+  const r=await api('/api/settings',body);
+  if(!r.ok)throw new Error('save failed');
+  if(window._st&&window._st.settings)Object.assign(window._st.settings,body);
+  d.remove();toast('Killzones saved and synced.');load()}
+ catch(err){b.disabled=false;b.textContent='Save all';toast('Save failed. Try again.')}}}
 const ICT_DEFS=[['ict_buob','Bu-OB','#2ee66b|5|#2ee66b|45|16|#2ee66b|100|1'],
 ['ict_beob','Be-OB','#ff5252|5|#ff5252|45|16|#ff5252|100|1'],
 ['ict_bubb','Bu-BB','#00bfa5|5|#00bfa5|45|16|#00bfa5|100|1'],

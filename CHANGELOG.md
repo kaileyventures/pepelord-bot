@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Fixed
+- Killzones Save all now saves every killzone in one go and syncs once, instead of five separate saves racing each other
 - Market sessions now line sits on top of the session bars
 - Dashboard pill buttons: long labels like Sometimes and Balanced now fit inside the green pill, every option the same width
 ### Added
