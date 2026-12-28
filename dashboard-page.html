@@ -308,8 +308,7 @@ transition:color .25s}
 .qsub{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .qsub>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .qsub .qbar{height:6px;margin-top:8px}
-.grp{margin:22px 0 4px;padding:16px 18px 4px;border-top:8px solid var(--bg);font-size:15px;font-weight:800;color:var(--bright);letter-spacing:.02em}
-.grp:first-child{margin-top:0;border-top:0;padding-top:14px}
+.grp{padding:14px 18px 4px;font-size:15px;font-weight:800;color:var(--bright);letter-spacing:.02em}
 .btn.savebtn{border-color:var(--green);color:var(--bright)}
 .btn.danger{border-color:rgba(233,30,99,.55);background:rgba(233,30,99,.08)}
 .save{background:#2ee66b;color:#062b14;border:0;border-radius:999px;width:44px;height:44px;font-size:20px}
@@ -805,8 +804,9 @@ const navBtns=TABS.map(([k,l])=>
 const navCls='bottomnav style-'+(['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass')+' shape-'+(st.nav_shape||'pill')+' anim-'+(st.nav_anim||'elastic')
 +' pill-'+((st.nav_pill==='outline'?'none':st.nav_pill)||'none')+' bar-'+(st.nav_bar||'dark')+' icon-'+(st.nav_icon||'green')+(st.nav_labels===false?' labels-off':'');
 const navIdx=Math.max(0,TABS.findIndex(x=>x[0]===tab));
-const sec=(k,title,body)=>`<section class="${query||tab===k?'on':''}">
-<h2>${title}</h2><div class="panel">${body}</div></section>`;
+const sec=(k,title,body)=>{const parts=body.split(/(?=<div class="grp">)/).filter(x=>x.trim());
+return `<section class="${query||tab===k?'on':''}"><h2>${title}</h2><div class="stack">`+
+parts.map(x=>`<div class="panel">${x}</div>`).join('')+`</div></section>`};
 const txt=(key,id,val,max,ph)=>`<span class="inline">
 <input type="text" id="${id}" maxlength="${max}" placeholder="${ph}"
 value="${String(val||'').replaceAll('"','&quot;')}">

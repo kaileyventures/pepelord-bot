@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Improved
+- Dashboard groups as separate cards with proper space, like Status
 - Dashboard group headings separated with clear space
 - ICT settings inside Charts, separate ICT tab removed
 - New BOS-OB chart indicator, BOS and CHoCH breaks with OB and BB zones
