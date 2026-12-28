@@ -213,9 +213,9 @@ def parse_chart_request(text: str):
     elif _re.search(r"\b1w\b", low):
         tf = "1w"
     inds = []
-    for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict", "vwap", "supertrend", "stoch", "stochastic", "fib", "fibonacci", "swing", "zigzag"):
+    for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict", "vwap", "supertrend", "stoch", "stochastic", "fib", "fibonacci", "swing", "zigzag", "bosob", "bos-ob"):
         if name in low:
-            ind = "swing" if name in ("zigzag", "ict") else "bb" if name == "bollinger" else "stoch" if name == "stochastic" else "fib" if name == "fibonacci" else name
+            ind = "bosob" if name in ("bosob", "bos-ob") else "swing" if name in ("zigzag", "ict") else "bb" if name == "bollinger" else "stoch" if name == "stochastic" else "fib" if name == "fibonacci" else name
             if ind not in inds:
                 inds.append(ind)
     if "no ema" in low or "without ema" in low:

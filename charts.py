@@ -647,6 +647,37 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    anchor="lm")
         d.text((left + 830, top - 36), "FIB", font=font(18, True),
                fill=(41, 121, 255))
+
+    if "bosob" in indicators:
+        from bos_ob import bos_ob_events
+        from PIL import Image as _Im2
+        _ov = _Im2.new("RGBA", (W, H), (0, 0, 0, 0))
+        _od = ImageDraw.Draw(_ov)
+        def _X(i): return left + step * (i + 0.5)
+        _breaks, _boxes = bos_ob_events(candles)
+        _cols = {"Bu-OB": (76,175,80), "Be-OB": (244,67,54),
+                 "Bu-BB": (76,175,80), "Bu-MB": (76,175,80),
+                 "Be-BB": (244,67,54), "Be-MB": (244,67,54)}
+        for _name, _dir, _idx, _top, _bot, _spawn, _end in _boxes[-8:]:
+            _col = _cols[_name]
+            _x1 = _X(min(_end + 15, len(candles) - 1)) if _end >= len(candles) - 1 else _X(_end)
+            _od.rectangle([_X(_idx), y(_top), _x1, y(_bot)],
+                          fill=_col + (51,), outline=_col + (200,), width=1)
+            _od.text((_x1 - 6, (y(_top) + y(_bot)) / 2), _name,
+                     font=font(15, True), fill=_col + (255,), anchor="rm")
+        for _kind, _dir, _pi, _price, _bi in _breaks[-6:]:
+            if _kind == "BOS":
+                _col = (76,175,80) if _dir > 0 else (244,67,54)
+            else:
+                _col = (38,198,218) if _dir > 0 else (255,145,0)
+            _od.line([(_X(_pi), y(_price)), (_X(_bi), y(_price))],
+                     fill=_col + (220,), width=2)
+            _od.text(((_X(_pi) + _X(_bi)) / 2, y(_price) - 14), _kind,
+                     font=font(16, True), fill=_col + (255,), anchor="mm")
+        img.paste(_Im2.alpha_composite(img.convert("RGBA"), _ov).convert("RGB"), (0, 0))
+        d = ImageDraw.Draw(img)
+        d.text((left + 830, top - 36), "BOS-OB", font=font(18, True),
+               fill=(150, 160, 175))
     if "swing" in indicators:
         pts = []
         for i in range(2, len(candles) - 2):

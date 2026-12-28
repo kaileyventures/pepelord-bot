@@ -623,7 +623,7 @@ def help_embed():
     e.add_field(name="Charts", inline=False,
         value="`/chart gold 1h` or tag me: `chart gold 1h`, `eu 15m`, even `guldd 4h`, typos still chart the real pair. Chart always comes, market open or closed.\nTimeframes: 1m 3m 5m 10m 15m 30m 45m 1h 2h 3h 4h 6h 12h 1d 1w 1mo, or any custom one like `17m`, `90m`, `5h`. After a chart just say `4h` for the same pair on 4h.\nFlags: nv no volume, w wide, v volume, r RSI, e EMA, l light, ng no grid.")
     e.add_field(name="Indicators", inline=False,
-        value="Add the word, combos work: `chart gold 1h fib`, `chart gold 1h ict`, `chart eurusd 1h fib ict`, `chart gold 1h vwap supertrend`, `chart btc 15m rsi macd`.\nfib = auto Fibonacci on the last swing. ict = HH LL HL LH + BOS + order block + breaker block + valid FVG + killzones. smc = order blocks, FVG, killzones. Also ema, bb, stoch. Default chart stays clean.")
+        value="Add the word, combos work: `chart gold 1h fib`, `chart gold 1h ict`, `chart eurusd 1h fib ict`, `chart gold 1h vwap supertrend`, `chart btc 15m rsi macd`, `chart gold 1h bos-ob`.\nfib = auto Fibonacci on the last swing. ict = HH LL HL LH + BOS + order block + breaker block + valid FVG + killzones. smc = order blocks, FVG, killzones. Also ema, bb, stoch. Default chart stays clean.")
     e.add_field(name="Grid and compare", inline=False,
         value="Grid up to 6 charts: `eu grid 5 15 30 1h 4h 1d` (bare number = minutes) or `chart grid gold eurusd gbpusd nas100 btc eth 1h`.\nCompare: `chart dxy vs eurusd 1h`, both pairs as % change on one chart.")
     e.add_field(name="Price alerts", inline=False,
@@ -736,7 +736,7 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
                 ("MACD", "macd"), ("EMA + MACD", "ema+macd"),
                 ("SMC / ICT", "smc"), ("SMC + EMA", "smc+ema"),
                 ("VWAP", "vwap"), ("Supertrend", "supertrend"), ("Fibonacci", "fib"), ("ICT", "ict"),
-                ("Stochastic", "stoch"), ("EMA + VWAP", "ema+vwap"),
+                ("Stochastic", "stoch"), ("EMA + VWAP", "ema+vwap"), ("BOS-OB", "bosob"),
                 ("All indicators", "ema+rsi+volume+bb+macd")]],
     style=[app_commands.Choice(name=n, value=v) for n, v in
            [("Dark", "dark"), ("Light", "light")]],

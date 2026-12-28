@@ -360,7 +360,7 @@ let tab=sessionStorage.getItem('tab')||'status', query='';
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
 headers:{'Content-Type':'application/json'},
 body:body?JSON.stringify(body):undefined});return r.json()}
-const IND_OPTS=[["ema","EMA"],["rsi","RSI"],["volume","Volume"],["bb","Bollinger Bands"],["macd","MACD"],["vwap","VWAP"],["supertrend","Supertrend"],["fib","Fibonacci"],["ict","ICT"],["smc","SMC"],["stoch","Stochastic"],["swing","Swing / Zigzag"]];
+const IND_OPTS=[["ema","EMA"],["rsi","RSI"],["volume","Volume"],["bb","Bollinger Bands"],["macd","MACD"],["vwap","VWAP"],["supertrend","Supertrend"],["fib","Fibonacci"],["ict","ICT"],["smc","SMC"],["stoch","Stochastic"],["swing","Swing / Zigzag"],["bosob","BOS-OB"]];
 function indDrop(val){
  const on=String(val||'none').split('+').filter(v=>v&&v!=='none');
  const names=IND_OPTS.filter(o=>on.includes(o[0])).map(o=>o[1]);
