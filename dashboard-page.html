@@ -203,7 +203,7 @@ box-shadow:0 16px 40px rgba(0,0,0,.5)}
 .bottomnav.shape-rounded{border-radius:22px}
 .bottomnav.shape-square{border-radius:10px}
 .bottomnav .slider{position:absolute;top:6px;bottom:6px;left:6px;
-width:calc((100% - 12px)/5);border-radius:999px;background:#232b3f;border:0;box-shadow:none;outline:none;
+width:calc((100% - 12px)/6);border-radius:999px;background:#232b3f;border:0;box-shadow:none;outline:none;
 transition:transform .5s cubic-bezier(.34,1.45,.5,1);will-change:transform}
 .bottomnav.shape-rounded .slider{border-radius:16px}
 .bottomnav.shape-square .slider{border-radius:7px}
@@ -351,10 +351,11 @@ status:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=
 personality:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg>',
 behaviour:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.4"/><circle cx="10" cy="16" r="2.4"/></svg>',
 charts:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M15 6h3v3"/></svg>',
+ict:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="6" rx="2"/><rect x="3" y="14" width="12" height="6" rx="2"/></svg>',
 session:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg>',
 search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'};
 const TABS=[['status','Status'],['personality','Personality'],
-['behaviour','Behaviour'],['charts','Charts'],['session','Session']];
+['behaviour','Behaviour'],['charts','Charts'],['ict','ICT'],['session','Session']];
 let tab=sessionStorage.getItem('tab')||'status', query='';
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
 headers:{'Content-Type':'application/json'},
@@ -650,7 +651,7 @@ if(nav.classList.contains('style-liquid')){liquidPaint(nav);
 if(liq.slots){liq.target=liq.slots[i];liquidRun(nav)}}
 nav.classList.remove('min');
 document.querySelectorAll('nav button').forEach((b,j)=>
-b.classList.toggle('on',TABS[j%5][0]===t));
+b.classList.toggle('on',TABS[j%6][0]===t));
 document.querySelectorAll('section').forEach((s,j)=>
 s.classList.toggle('on',TABS[j][0]===t));
 const q=$('q');if(q)q.value='';
@@ -908,11 +909,12 @@ row('Watermark preview','Live look on a chart background.',`<span style="display
 row('Session shading','Asia, London and New York colour behind candles.',tog('chart_sessions',!!st.chart_sessions))+
 row('Chart size','HD, Full HD or 4K image.',seg('chart_size',st.chart_size||'fhd',['hd','fhd','4k']))+
 row('Caption change %','Show change percent in the chart caption.',tog('caption_pct',st.caption_pct!==false))+
-grp('Fibonacci')+row('Fib levels','Comma separated, used by chart gold 1h fib.',txt('fib_levels','fiblevels',st.fib_levels||'0,0.5,0.62,0.705,0.79,0.886,1,1.1',80,'0,0.5,0.62,0.79,1'))+
-grp('ICT zones')+row('OB / BB / FVG','Colour, opacity, show or hide, labels, extend candles, max zones. Unmitigated old zones stay.','<button class="btn savebtn" onclick="ictModal()">Open</button>')+
-grp('ICT killzones')+row('Killzones','Asian, London, NY AM, London close, NY PM. Name, time, colour, opacity, show or hide.','<button class="btn savebtn" onclick="kzModal()">Open</button>')+
 grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
 row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
+${sec('ict','ICT',
+row('Fib levels',st.fib_levels||'0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1',txt('fib_levels','fiblevels',st.fib_levels||'0,0.5,0.62,0.705,0.79,0.886,1,1.1',80,'0,0.5,0.62,0.79,1'))+
+row('Zones','Bu-OB, Be-OB, Bu-BB, Be-BB, FVG','<button class="btn" onclick="ictModal()">Open</button>')+
+row('Killzones','Asian, London, NY AM, LDN Close, NY PM','<button class="btn" onclick="kzModal()">Open</button>'))}
 ${`<section class="${query||tab==='session'?'on':''}"><h2>Session</h2><div class="stack">
 <div class="panel"><div class="cardhead"><b>Host</b><span></span></div>
 <div class="hostbox"><span class="segwrap hostwrap" style="--i:${s.host==='Altare'?1:0}"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span>
