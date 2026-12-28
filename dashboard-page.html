@@ -559,6 +559,7 @@ function ictReset(){ICT_DEFS.forEach(([k,,v])=>{const a=v.split('|');
  $(k+'bo').value=a[1];$(k+'bov').textContent=a[1];$(k+'oo').value=a[3];$(k+'oov').textContent=a[3];
  $(k+'ts').value=a[4];$(k+'tsv').textContent=a[4];$(k+'to').value=a[6];$(k+'tov').textContent=a[6];
  $(k+'v').checked=true});
+ ICT_DEFS.forEach(([k])=>ictPreview(k));
  $('ict_extend').value=20;$('ict_max').value=6;toast('Defaults loaded. Tap Save.')}
 async function ictLabels(){const st=window._st||{};
  await set('ict_labels',String(st.ict_labels)==='0'?1:0);ictModal()}
@@ -567,18 +568,24 @@ function ictColourBlock(key,label,a){
  return '<input type="hidden" id="'+key+'h" value="'+a[0]+'">'
  +'<input type="hidden" id="'+key+'xh" value="'+a[0]+'">'
  +'<input type="hidden" id="'+key+'th" value="'+a[0]+'">'
- +'<div id="'+key+'prev" style="margin:10px 0;border:2px solid '+a[0]+';background:'+a[0]+'14;border-radius:10px;padding:12px;color:'+a[0]+';font-weight:700;font-size:14px">'+label+' preview</div>'
+ +'<div id="'+key+'prev" style="margin:10px 0;border:2px solid '+a[0]+';background:'+a[0]+'14;border-radius:10px;padding:12px;color:'+a[0]+';font-weight:700;font-size:'+a[4]+'px">'+label+' preview</div>'
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
  +cols.map(c=>'<button type="button" title="'+c+'" onclick="ictSetColour(&quot;'+key+'&quot;,&quot;'+c+'&quot;)" style="width:28px;height:28px;flex:0 0 28px;border-radius:50%;border:2px solid var(--line);background:'+c+';padding:0;cursor:pointer"></button>').join('')
  +'</div>'}
 function ictSetColour(key,c){
  [key+'h',key+'xh',key+'th'].forEach(id=>$(id).value=c);
- const p=$(key+'prev');p.style.borderColor=c;p.style.color=c;p.style.background=c+'14';
- $(key+'dot').style.background=c}
-function ictSlider(id,label,val,max){
+ $(key+'dot').style.background=c;ictPreview(key)}
+function ictAlpha(hex,pct){return hex+Math.round(pct/100*255).toString(16).padStart(2,'0')}
+function ictPreview(key){
+ const c=$(key+'h').value,p=$(key+'prev');if(!p)return;
+ p.style.background=ictAlpha(c,+$(key+'bo').value);
+ p.style.borderColor=ictAlpha(c,+$(key+'oo').value);
+ p.style.color=ictAlpha(c,+$(key+'to').value);
+ p.style.fontSize=$(key+'ts').value+'px'}
+function ictSlider(id,label,val,max,key){
  return '<div style="display:flex;align-items:center;gap:7px;padding:3px 0">'
  +'<span style="width:95px;font-size:13px;color:var(--dim)">'+label+'</span>'
- +'<input type="range" id="'+id+'" min="0" max="'+max+'" value="'+val+'" style="flex:1;accent-color:var(--green)" oninput="document.getElementById(&quot;'+id+'v&quot;).textContent=this.value">'
+ +'<input type="range" id="'+id+'" min="0" max="'+max+'" value="'+val+'" style="flex:1;accent-color:var(--green)" oninput="document.getElementById(&quot;'+id+'v&quot;).textContent=this.value;ictPreview(&quot;'+key+'&quot;)">'
  +'<span id="'+id+'v" style="width:26px;text-align:right;font-size:13px;color:var(--dim)">'+val+'</span></div>'}
 function fillSliders(root){(root||document).querySelectorAll('input[type=range]').forEach(r=>{
  const upd=()=>r.style.setProperty('--fill',((r.value-r.min)/(r.max-r.min)*100)+'%');
@@ -598,10 +605,10 @@ function ictModal(){
   +'<label style="color:var(--dim);font-size:12px;cursor:pointer" onclick="event.stopPropagation()"><input type="checkbox" id="'+key+'v" '+(a[7]!=='0'?'checked':'')+' style="accent-color:var(--green)"> Show</label></div>'
   +'<div id="'+key+'body" style="display:none;padding:2px 0 12px">'
   +ictColourBlock(key,label,a)
-  +ictSlider(key+'bo','Background',a[1],100)
-  +ictSlider(key+'oo','Outline',a[3],100)
-  +ictSlider(key+'to','Text',a[6],100)
-  +ictSlider(key+'ts','Text size',a[4],40)
+  +ictSlider(key+'bo','Background opacity',a[1],100,key)
+  +ictSlider(key+'oo','Border opacity',a[3],100,key)
+  +ictSlider(key+'to','Text opacity',a[6],100,key)
+  +ictSlider(key+'ts','Text size',a[4],40,key)
   +'</div></div>'});
  d.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto">'
  +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">ICT zones</b>'
@@ -614,7 +621,7 @@ function ictModal(){
  +'<button class="btn" onclick="ictLabels()">Label '+(String(st.ict_labels)==='0'?'off':'on')+'</button>'
  +'<button class="btn" onclick="ictReset()">Reset</button>'
  +'<button class="btn savebtn" id="ictSaveAll" style="flex:1">Save</button></div></div>';
- document.body.appendChild(d);fillSliders(d);
+ document.body.appendChild(d);fillSliders(d);ICT_DEFS.forEach(([k])=>ictPreview(k));
  d.onclick=e=>{if(e.target===d)d.remove()};
  $('ictSaveAll').onclick=async e=>{
  const b=e.target;b.disabled=true;b.textContent='Saving...';
