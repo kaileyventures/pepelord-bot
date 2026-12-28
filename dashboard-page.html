@@ -637,6 +637,43 @@ function ictModal(){
   d.remove();toast('ICT zones saved and synced.');load()}
  catch(err){b.disabled=false;b.textContent='Save';toast('Save failed. Try again.')}}}
 
+function fibModal(){
+ const st=window._st||{};
+ const cur=String(st.fib_levels||'0,0.5,0.62,0.705,0.79,0.886,1,1.1').split(',').map(Number).filter(v=>!isNaN(v));
+ let lv=[0,0.236,0.382,0.5,0.618,0.62,0.705,0.786,0.79,0.886,1,1.1,1.272,1.618]
+  .map(v=>[v,cur.includes(v)?1:0]);
+ cur.forEach(v=>{if(!lv.some(x=>x[0]===v))lv.push([v,1])});
+ lv.sort((a,b)=>a[0]-b[0]);
+ const old=$('fibModal');if(old)old.remove();
+ const d=document.createElement('div');d.id='fibModal';
+ d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;padding:14px';
+ d.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;max-width:440px;width:100%;max-height:92vh;overflow:auto">'
+ +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Fib levels</b>'
+ +'<button class="btn" onclick="document.getElementById(&quot;fibModal&quot;).remove()">Close</button></div>'
+ +'<div id="fibList" style="margin-top:8px"></div>'
+ +'<div style="display:flex;gap:8px;margin-top:12px"><input type="text" id="fibOwn" placeholder="Apna level likho, jiven 0.65" style="flex:1;padding:9px 12px">'
+ +'<button class="btn" id="fibAdd">Add</button></div>'
+ +'<button class="btn savebtn" id="fibSave" style="width:100%;margin-top:10px">Save</button></div>';
+ document.body.appendChild(d);
+ const draw=()=>{$('fibList').innerHTML=lv.map((x,i)=>
+  '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)">'
+  +'<input type="text" value="'+x[0]+'" data-n="'+i+'" style="width:90px;background:transparent;border:0;color:var(--ink);font-size:14px;padding:4px 6px">'
+  +'<input type="checkbox" data-i="'+i+'" '+(x[1]?'checked':'')+' style="accent-color:var(--green);width:17px;height:17px"></div>').join('');
+  d.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>lv[c.dataset.i][1]=c.checked?1:0);
+  d.querySelectorAll('[data-n]').forEach(r=>r.onchange=()=>{const v=parseFloat(r.value);
+   if(!isNaN(v))lv[r.dataset.n][0]=v;draw()})};
+ draw();
+ $('fibAdd').onclick=()=>{const v=parseFloat($('fibOwn').value);
+  if(isNaN(v))return;lv.push([v,1]);lv.sort((a,b)=>a[0]-b[0]);$('fibOwn').value='';draw()};
+ d.onclick=e=>{if(e.target===d)d.remove()};
+ $('fibSave').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='Saving...';
+  const val=lv.filter(x=>x[1]).map(x=>x[0]).sort((a,b)=>a-b).join(',');
+  try{const r=await api('/api/settings',{fib_levels:val});
+   if(!r.ok)throw new Error('save failed');
+   if(window._st)window._st.fib_levels=val;
+   d.remove();toast('Fib levels saved and synced.');load()}
+  catch(err){b.disabled=false;b.textContent='Save';toast('Save failed. Try again.')}}}
+
 function go(t){tab=t;query='';
 sessionStorage.setItem('tab',t);
 document.querySelectorAll('.row.hide').forEach(r=>r.classList.remove('hide'));
@@ -912,7 +949,7 @@ row('Caption change %','Show change percent in the chart caption.',tog('caption_
 grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
 row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
 ${sec('ict','ICT',
-row('Fib levels',st.fib_levels||'0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1',txt('fib_levels','fiblevels',st.fib_levels||'0,0.5,0.62,0.705,0.79,0.886,1,1.1',80,'0,0.5,0.62,0.79,1'))+
+row('Fib levels',st.fib_levels||'0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1','<button class="btn" onclick="fibModal()">Open</button>')+
 row('Zones','Bu-OB, Be-OB, Bu-BB, Be-BB, FVG','<button class="btn" onclick="ictModal()">Open</button>')+
 row('Killzones','Asian, London, NY AM, LDN Close, NY PM','<button class="btn" onclick="kzModal()">Open</button>'))}
 ${`<section class="${query||tab==='session'?'on':''}"><h2>Session</h2><div class="stack">

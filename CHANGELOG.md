@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Improved
+- Fib levels open as a tick list, numbers editable and your own level can be added
 - ICT has its own dashboard section now, fib levels, zones and killzones together
 - Default indicator is now a searchable modern dropdown with every bot indicator and combo
 - Indicators can be turned on and off in the dropdown, multiple at once
