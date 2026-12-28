@@ -572,12 +572,18 @@ function ictModal(){
  +'<button class="btn savebtn" id="ictSaveAll" style="flex:1">Save</button></div></div>';
  document.body.appendChild(d);fillSliders(d);
  d.onclick=e=>{if(e.target===d)d.remove()};
- $('ictSaveAll').onclick=async()=>{
-  for(const [key] of ICT_DEFS){
-   await set(key,[$(''+key+'h').value,$(''+key+'bo').value,$(''+key+'xh').value,$(''+key+'oo').value,
-    $(''+key+'ts').value,$(''+key+'th').value,$(''+key+'to').value,$(''+key+'v').checked?'1':'0'].join('|'))}
-  await set('ict_extend',$('ict_extend').value);await set('ict_max',$('ict_max').value);
-  d.remove();toast('ICT zones saved.');load()}}
+ $('ictSaveAll').onclick=async e=>{
+ const b=e.target;b.disabled=true;b.textContent='Saving...';
+ const body={ict_extend:$('ict_extend').value,ict_max:$('ict_max').value};
+ for(const [key] of ICT_DEFS)
+  body[key]=[$(''+key+'h').value,$(''+key+'bo').value,$(''+key+'xh').value,$(''+key+'oo').value,
+   $(''+key+'ts').value,$(''+key+'th').value,$(''+key+'to').value,$(''+key+'v').checked?'1':'0'].join('|');
+ try{
+  const r=await api('/api/settings',body);
+  if(!r.ok)throw new Error('save failed');
+  if(window._st)Object.assign(window._st,body);
+  d.remove();toast('ICT zones saved and synced.');load()}
+ catch(err){b.disabled=false;b.textContent='Save';toast('Save failed. Try again.')}}}
 
 function go(t){tab=t;query='';
 sessionStorage.setItem('tab',t);
