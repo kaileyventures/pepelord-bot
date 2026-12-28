@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-28
+### Improved
+- Default indicator is now a searchable modern dropdown with every bot indicator and combo
 ### Fixed
 - Whole dashboard is more compact, less empty space in cards and rows
 - Dashboard pill buttons are smaller now
