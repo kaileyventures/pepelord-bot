@@ -338,6 +338,10 @@ input[type=number]:focus,input[type=text]:focus,input[type=time]:focus{outline:2
 .indlist button{width:100%;text-align:left;background:transparent;border:0;color:var(--ink);padding:8px 10px;border-radius:9px;font-size:13.5px}
 .indlist button:hover{background:var(--panel2)}
 .indlist button.on{color:var(--bright);font-weight:700}
+.indlist label{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;font-size:13.5px;cursor:pointer}
+.indlist label:hover{background:var(--panel2)}
+.indlist input{accent-color:var(--green);width:16px;height:16px;flex:none}
+.indapply{width:100%;margin-top:8px;background:var(--green);color:#fff;border:0;border-radius:10px;padding:9px;font-weight:700}
 </style></head><body>
 <div id="app"><div class="loader"><div class="eyes"><i></i><i></i></div><div class="lt">Pepe<b>Lord</b> loading</div></div></div><div id="msg"></div>
 <script>
@@ -355,20 +359,26 @@ let tab=sessionStorage.getItem('tab')||'status', query='';
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
 headers:{'Content-Type':'application/json'},
 body:body?JSON.stringify(body):undefined});return r.json()}
-const IND_OPTS=[("none", "None"), ("ema", "EMA"), ("rsi", "RSI"), ("volume", "Volume"), ("bb", "Bollinger Bands"), ("macd", "MACD"), ("vwap", "VWAP"), ("supertrend", "Supertrend"), ("fib", "Fibonacci"), ("ict", "ICT"), ("smc", "SMC"), ("stoch", "Stochastic"), ("swing", "Swing / Zigzag"), ("ema+rsi", "EMA + RSI"), ("ema+volume", "EMA + Volume"), ("ema+rsi+volume", "EMA + RSI + Volume"), ("ema+bb", "EMA + Bollinger"), ("ema+macd", "EMA + MACD"), ("ema+vwap", "EMA + VWAP"), ("smc+ema", "SMC + EMA"), ("ema+rsi+volume+bb+macd", "All indicators")];
+const IND_OPTS=[["ema","EMA"],["rsi","RSI"],["volume","Volume"],["bb","Bollinger Bands"],["macd","MACD"],["vwap","VWAP"],["supertrend","Supertrend"],["fib","Fibonacci"],["ict","ICT"],["smc","SMC"],["stoch","Stochastic"],["swing","Swing / Zigzag"]];
 function indDrop(val){
- const cur=IND_OPTS.find(o=>o[0]===val)||IND_OPTS[0];
- return '<div class="inddrop"><button type="button" onclick="indToggle(event)">'+cur[1]+'<span>▾</span></button>'
- +'<div class="indmenu" id="indMenu" style="display:none">'
+ const on=String(val||'none').split('+').filter(v=>v&&v!=='none');
+ const names=IND_OPTS.filter(o=>on.includes(o[0])).map(o=>o[1]);
+ const label=names.length?names.join(' + '):'None';
+ return '<div class="inddrop"><button type="button" onclick="indToggle(event)"><span style="color:var(--ink);font-size:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+label+'</span><span>▾</span></button>'
+ +'<div class="indmenu" id="indMenu" style="display:none" onclick="event.stopPropagation()">'
  +'<input type="text" placeholder="Search indicator..." oninput="indFilter(this.value)">'
- +'<div class="indlist">'+IND_OPTS.map(o=>'<button type="button" data-name="'+o[1].toLowerCase()+'" class="'+(o[0]===cur[0]?'on':'')+'" onclick="indPick(\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div></div></div>'}
+ +'<div class="indlist">'+IND_OPTS.map(o=>'<label data-name="'+o[1].toLowerCase()+'"><input type="checkbox" value="'+o[0]+'" '+(on.includes(o[0])?'checked':'')+'>'+o[1]+'</label>').join('')+'</div>'
+ +'<button type="button" class="indapply" onclick="indApply()">Apply</button></div></div>'}
 function indToggle(e){e.stopPropagation();const m=$('indMenu');const open=m.style.display!=='none';
  m.style.display=open?'none':'block';
- if(!open){const i=m.querySelector('input');i.value='';indFilter('');i.focus();
+ if(!open){const i=m.querySelector('input[type=text]');i.value='';indFilter('');i.focus();
   document.onclick=()=>{m.style.display='none';document.onclick=null}}}
 function indFilter(q){q=q.trim().toLowerCase();
- document.querySelectorAll('#indMenu .indlist button').forEach(b=>b.style.display=b.dataset.name.includes(q)?'':'none')}
-async function indPick(v){$('indMenu').style.display='none';await set('chart_indicator',v);load()}
+ document.querySelectorAll('#indMenu .indlist label').forEach(b=>b.style.display=b.dataset.name.includes(q)?'':'none')}
+async function indApply(){
+ const on=[...document.querySelectorAll('#indMenu input[type=checkbox]:checked')].map(i=>i.value);
+ $('indMenu').style.display='none';
+ await set('chart_indicator',on.length?on.join('+'):'none');load()}
 function seg(key,val,opts){const i=Math.max(0,opts.findIndex(o=>String(o)===String(val)));
 return `<div class="seg" style="--n:${opts.length};--i:${i}">`+opts.map(o=>
 `<button class="${String(val)===String(o)?'on':''}" onclick="set('${key}',${typeof o==='number'?o:`'${o}'`},this)">${o}</button>`
