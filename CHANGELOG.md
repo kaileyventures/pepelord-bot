@@ -5,6 +5,7 @@
 - Default indicator is now a searchable modern dropdown with every bot indicator and combo
 - Indicators can be turned on and off in the dropdown, multiple at once
 ### Fixed
+- ICT zones popup is simple now, one colour tap sets background, outline and text
 - Whole dashboard is more compact, less empty space in cards and rows
 - Dashboard pill buttons are smaller now
 - ICT zones Save now saves every zone in one go and syncs once
