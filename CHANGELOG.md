@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Fixed
+- Market sessions now line sits on top of the session bars
 - Dashboard pill buttons: long labels like Sometimes and Balanced now fit inside the green pill, every option the same width
 ### Added
 - ICT zones fully editable in a dashboard popup: background, outline and text colour, each opacity, text size, show/hide, extend candles, max zones, labels on/off, Reset. Modern dropdown and thin scrollbar; slider and tick box kept original
