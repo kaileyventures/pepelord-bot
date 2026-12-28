@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 ### Fixed
+- Whole dashboard is more compact, less empty space in cards and rows
 - Dashboard pill buttons are smaller now
 - ICT zones Save now saves every zone in one go and syncs once
 - Killzone and ICT popups now reopen with the saved settings, unticked Show stays unticked
