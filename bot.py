@@ -32,7 +32,8 @@ from learn import (  # noqa: F401
     LEARN_FILE, TOPIC_WORDS, SLANG_WORDS, _load_learn, LEARN, _learn_dirty, learn_observe, _save_learn, _CORRECTION, _FACT, learn_from_reply, learned_context)
 from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status,
-    NEWS_CHANNEL_ID, news_score, same_story,
+    NEWS_CHANNEL_ID, FOREX_CHAT_CHANNEL_ID, news_score, news_impact,
+    news_channels, same_story, IMPACT_WARN_MIN, IMPACT_COLORS, impact_card_png,
     extract_news_image, news_topic, clean_news_summary)
 from scheduled import EYEBROW, SESSION_POSTS, session_embed  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
@@ -379,26 +380,40 @@ class PepeLordBot(discord.Client):
         while True:
             try:
                 if self.session:
-                    ch = self.get_channel(784490845143302175)
+                    ch = self.get_channel(FOREX_CHAT_CHANNEL_ID)
                     now = _d.datetime.now(_d.timezone.utc)
                     for e in await fetch_calendar(self.session):
-                        if e.get("impact") != "High" or e.get("country") not in ("USD", "EUR", "GBP"):
+                        if e.get("impact") not in ("High", "Medium") or e.get("country") not in ("USD", "EUR", "GBP"):
                             continue
                         when = _d.datetime.fromisoformat(str(e["date"]).replace("Z", "+00:00"))
                         key = e["date"] + e.get("title", "")
                         mins = (when - now).total_seconds() / 60
-                        if ch and 25 <= mins <= 35 and key not in sent:
-                            emb = discord.Embed(title=f"{e['country']} {e.get('title','')}", color=0xE5484D,
-                                description=f"in 30 min · {when.astimezone(NY_TZ):%H:%M} New York")
-                            emb.set_author(name="HIGH IMPACT")
+                        if ch and IMPACT_WARN_MIN - 2 <= mins <= IMPACT_WARN_MIN + 2 and key not in sent:
+                            high = e.get("impact") == "High"
+                            emb = discord.Embed(title=f"{e['country']} {e.get('title','')}",
+                                color=IMPACT_COLORS[e["impact"]],
+                                description=(f"in {IMPACT_WARN_MIN} min · "
+                                             f"<t:{int(when.timestamp())}:R> · "
+                                             f"{when.astimezone(NY_TZ):%H:%M} New York"))
+                            emb.set_author(name="HIGH IMPACT" if high else "MEDIUM IMPACT")
+                            banner = discord.File(_io.BytesIO(impact_card_png(
+                                e["impact"], emb.title,
+                                f"in {IMPACT_WARN_MIN} min · {when.astimezone(NY_TZ):%H:%M} New York",
+                                e.get("forecast"), e.get("previous"))),
+                                filename="impact-card.png")
+                            emb.set_image(url="attachment://impact-card.png")
                             emb.add_field(name="Forecast", value=e.get("forecast") or "-")
                             emb.add_field(name="Previous", value=e.get("previous") or "-")
                             emb.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
-                            # The one intentional @everyone in the bot.
-                            await _send_once(sent, key, lambda: ch.send(
-                                "@everyone", embed=emb,
-                                allowed_mentions=discord.AllowedMentions(
-                                    everyone=True, roles=False, users=False)))
+                            if high:
+                                # The one intentional @everyone in the bot.
+                                await _send_once(sent, key, lambda: ch.send(
+                                    "@everyone", embed=emb, file=banner,
+                                    allowed_mentions=discord.AllowedMentions(
+                                        everyone=True, roles=False, users=False)))
+                            else:
+                                await _send_once(sent, key,
+                                                 lambda: ch.send(embed=emb, file=banner))
                         if ch and -20 <= mins <= -5 and sent.get(key + "done") is None and key in sent:
                             emb = discord.Embed(title=f"{e['country']} {e.get('title','')} result", color=0x2EE66B,
                                 description=f"Actual {e.get('actual') or 'check calendar'} vs Forecast {e.get('forecast') or '-'}")
@@ -407,13 +422,14 @@ class PepeLordBot(discord.Client):
                                              lambda: ch.send(embed=emb))
             except Exception:
                 pass
-            await asyncio.sleep(300)
+            await asyncio.sleep(60)
 
     async def news_loop(self):
-        """Major trading news only into the news channel. Feeds are full
-        of filler, so every item must pass news_score, the same story
-        from two feeds posts once, stale items never post, and at most
-        3 go out per 5-minute cycle, biggest first."""
+        """Major trading news into the news channel, and High/Medium
+        impact Forex/Markets cards also into forex-chat. Feeds are
+        full of filler, so every item must pass news_score, the same
+        story from two feeds posts once, stale items never post, and
+        at most 3 go out per 5-minute cycle, biggest first."""
         import xml.etree.ElementTree as ET
         from email.utils import parsedate_to_datetime
         feeds = [
@@ -431,8 +447,9 @@ class PepeLordBot(discord.Client):
         while True:
             try:
                 if self.settings.get("news_auto", True) and self.session:
-                    ch = self.get_channel(NEWS_CHANNEL_ID)
-                    if ch:
+                    channels = {cid: self.get_channel(cid) for cid in
+                                (NEWS_CHANNEL_ID, FOREX_CHAT_CHANNEL_ID)}
+                    if any(channels.values()):
                         candidates = []
                         terminal = set()  # decided against for good
                         for cat, url in feeds:
@@ -472,36 +489,53 @@ class PepeLordBot(discord.Client):
                         candidates.sort(key=lambda c: -c[0])
                         for score, cat, title, link, img, summary in candidates[:3]:
                             topic = news_topic(title, cat)
-                            emb = discord.Embed(title=title[:256], url=link,
-                                                color=0x2EE66B,
-                                                description=summary or None)
-                            emb.set_author(name=f"{topic} · {cat} · Major")
-                            # Attach the image bytes: hotlinked covers
-                            # often fail Discord's proxy (blocked host,
-                            # webp, no extension) and show as nothing.
-                            file = None
+                            impact = news_impact(score)
+                            # Download the image bytes once: hotlinked
+                            # covers often fail Discord's proxy (blocked
+                            # host, webp, no extension) and show as
+                            # nothing. Each channel gets its own File.
+                            data = ext = None
                             if img:
                                 try:
                                     async with self.session.get(
                                             img, timeout=aiohttp.ClientTimeout(total=10),
                                             headers={"User-Agent": "Mozilla/5.0"}) as ir:
                                         kind = ir.headers.get("Content-Type", "")
-                                        data = await ir.read()
+                                        raw = await ir.read()
                                     if ir.status == 200 and kind.startswith("image/") \
-                                            and 0 < len(data) <= 8 * 1024 * 1024:
+                                            and 0 < len(raw) <= 8 * 1024 * 1024:
                                         ext = kind.split("/")[1].split(";")[0].strip()
                                         ext = {"jpeg": "jpg"}.get(ext, ext) or "jpg"
-                                        file = discord.File(
-                                            _io.BytesIO(data),
-                                            filename=f"news.{ext}")
-                                        emb.set_image(url=f"attachment://news.{ext}")
+                                        data = raw
                                 except Exception:
-                                    file = None
-                                if file is None:
+                                    data = ext = None
+                            sent_any = False
+                            for cid in news_channels(score, cat):
+                                ch = channels.get(cid)
+                                if not ch:
+                                    continue
+                                emb = discord.Embed(
+                                    title=title[:256], url=link,
+                                    color=0xE5484D if impact == "High"
+                                    else 0xFFB020,
+                                    description=summary or None)
+                                emb.set_author(
+                                    name=f"{topic} · {cat} · {impact} impact")
+                                file = None
+                                if data:
+                                    file = discord.File(
+                                        _io.BytesIO(data),
+                                        filename=f"news.{ext}")
+                                    emb.set_image(
+                                        url=f"attachment://news.{ext}")
+                                elif img:
                                     emb.set_image(url=img)
-                            try:
-                                await ch.send(embed=emb, file=file)
-                            except Exception:
+                                try:
+                                    await ch.send(embed=emb, file=file)
+                                    sent_any = True
+                                except Exception:
+                                    pass
+                            if not sent_any:
                                 continue  # not seen: retry next cycle
                             seen.add(link)
                             posted_titles.append(title)

@@ -338,6 +338,34 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(news.clean_news_summary(
             "<p>Hello <b>world</b> &amp; markets</p>"), "Hello world & markets")
 
+    def test_83d_news_impact_routing_forex_chat(self):
+        self.assertEqual(news.news_impact(6), "High")
+        self.assertEqual(news.news_impact(3), "Medium")
+        self.assertEqual(news.news_impact(0), "Low")
+        # High and Medium Forex/Markets go to #news and forex-chat.
+        self.assertEqual(news.news_channels(6, "Forex"),
+                         (news.NEWS_CHANNEL_ID,
+                          news.FOREX_CHAT_CHANNEL_ID))
+        self.assertEqual(news.news_channels(3, "Markets"),
+                         (news.NEWS_CHANNEL_ID,
+                          news.FOREX_CHAT_CHANNEL_ID))
+        # Crypto stays in #news, low impact never reaches forex-chat.
+        self.assertEqual(news.news_channels(6, "Crypto"),
+                         (news.NEWS_CHANNEL_ID,))
+        self.assertEqual(news.news_channels(0, "Forex"),
+                         (news.NEWS_CHANNEL_ID,))
+
+    def test_83e_impact_design1_countdown(self):
+        self.assertEqual(news.IMPACT_WARN_MIN, 15)
+        self.assertEqual(news.IMPACT_COLORS["High"], 0xE5484D)
+        self.assertEqual(news.IMPACT_COLORS["Medium"], 0xFF9800)
+        for impact in ("High", "Medium"):
+            png = news.impact_card_png(impact, "USD CPI", "in 15 min", "0.3%", "0.2%")
+            self.assertTrue(png.startswith(b"\x89PNG"))
+        src = open("bot.py").read()
+        self.assertIn("IMPACT_WARN_MIN - 2 <= mins <= IMPACT_WARN_MIN + 2", src)
+        self.assertIn("<t:{int(when.timestamp())}:R>", src)
+
 
 class AlertTests(unittest.TestCase):
     def test_84_alert_price_and_direction(self):

@@ -117,6 +117,83 @@ def market_status() -> str:
 import re as _re
 
 NEWS_CHANNEL_ID = 784503851209719809
+FOREX_CHAT_CHANNEL_ID = 784490845143302175
+
+
+def news_impact(score):
+    """English impact label from news_score: two or more strong
+    triggers is High, one strong trigger is Medium."""
+    if score >= 6:
+        return "High"
+    if score >= 3:
+        return "Medium"
+    return "Low"
+
+
+IMPACT_WARN_MIN = 15
+IMPACT_COLORS = {"High": 0xE5484D, "Medium": 0xFF9800}
+
+
+def impact_banner_png(impact):
+    """Design 1 bold banner. High always red, Medium always orange."""
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+    high = impact == "High"
+    color = (229, 72, 77) if high else (255, 152, 0)
+    img = Image.new("RGB", (1200, 120), color)
+    d = ImageDraw.Draw(img)
+    try:
+        font = ImageFont.truetype(
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 54)
+    except Exception:
+        font = ImageFont.load_default()
+    left = "HIGH IMPACT" if high else "MEDIUM IMPACT"
+    right = f"{IMPACT_WARN_MIN} MIN"
+    d.text((36, 30), left, font=font, fill="white")
+    w = d.textlength(right, font=font)
+    d.text((1200 - 36 - w, 30), right, font=font, fill="white")
+    out = io.BytesIO(); img.save(out, "PNG"); return out.getvalue()
+
+
+def impact_card_png(impact, title, when_text, forecast, previous):
+    """Full Design 1 card as one image, Discord embed image sits
+    below text so a banner alone would land at the bottom."""
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+    high = impact == "High"
+    color = (229, 72, 77) if high else (255, 152, 0)
+    img = Image.new("RGB", (1200, 560), (43, 45, 49))
+    d = ImageDraw.Draw(img)
+    def font(size):
+        try:
+            return ImageFont.truetype(
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size)
+        except Exception:
+            return ImageFont.load_default()
+    d.rectangle((0, 0, 14, 560), fill=color)
+    banner = Image.open(io.BytesIO(impact_banner_png(impact)))
+    img.paste(banner, (40, 30))
+    d.text((40, 150), title[:52], font=font(46), fill="white")
+    d.text((40, 215), when_text, font=font(36), fill=(200, 205, 215))
+    for x, label, val in ((40, "FORECAST", forecast or "-"),
+                          (620, "PREVIOUS", previous or "-")):
+        d.rounded_rectangle((x, 290, x + 540, 420), 18, fill=(30, 31, 34))
+        d.text((x + 28, 308), label, font=font(30), fill=(180, 185, 195))
+        d.text((x + 28, 348), str(val)[:18], font=font(52), fill="white")
+    d.text((40, 465), "Watch  Gold · EURUSD · GBPUSD",
+           font=font(38), fill=color)
+    out = io.BytesIO(); img.save(out, "PNG"); return out.getvalue()
+
+
+def news_channels(score, category):
+    """Where a news card goes. Every major card goes to #news; High
+    and Medium impact Forex/Markets cards also go to forex-chat so
+    traders see them where they trade. Crypto stays in #news only."""
+    channels = [NEWS_CHANNEL_ID]
+    if news_impact(score) in ("High", "Medium") and \
+            (category or "").strip().lower() in ("forex", "markets"):
+        channels.append(FOREX_CHAT_CHANNEL_ID)
+    return tuple(channels)
 
 _FILLER = _re.compile(
     r"price prediction|price forecast|technical analysis|analyst (says|predicts|"
