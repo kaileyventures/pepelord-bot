@@ -373,8 +373,12 @@ class ChartTests(unittest.TestCase):
         self.assertEqual((nxt.hour, (nxt - winter.replace(hour=8)).total_seconds()),
                          (19, 11 * 3600))
         content, file = bot.session_message(8, winter.replace(hour=8))
-        self.assertIn("<t:", content)
-        self.assertIn(":R>", content)
+        # Image only + countdown line: no duplicate title or
+        # next-session name, the card already shows both.
+        self.assertEqual(
+            content, f"Next session <t:{int(nxt.timestamp())}:R>")
+        self.assertNotIn("session started", content)
+        self.assertNotIn("Asia", content)
         self.assertNotIn("IST", content)
         self.assertEqual(file.filename, "session-card.png")
         src = open("bot.py").read()

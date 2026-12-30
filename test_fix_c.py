@@ -589,9 +589,12 @@ class WhaleSessionScheduledTests(unittest.TestCase):
         wed_7am = dt.datetime(2026, 12, 30, 7, 0, tzinfo=NY)
         content, file = botmod.killzone_message(
             "New York AM killzone", wed_7am)
-        self.assertIn("**NY AM killzone open**", content)
+        # Image only + countdown line: no duplicate title text,
+        # the card already says NY AM KILLZONE OPEN.
         closes = wed_7am.replace(hour=10)
-        self.assertIn(f"Closes <t:{int(closes.timestamp())}:R>", content)
+        self.assertEqual(
+            content, f"Closes <t:{int(closes.timestamp())}:R>")
+        self.assertNotIn("killzone open", content)
         self.assertNotIn("IST", content)
         self.assertEqual(file.filename, "killzone-card.png")
         self.assertTrue(file.fp.read(8).startswith(b"\x89PNG"))

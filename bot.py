@@ -181,14 +181,13 @@ def demo_news_messages(now=None):
 def killzone_message(name, now):
     """Design 6 gradient glass killzone open post for forex-chat.
 
-    New York time only, no IST. One content line carries a Discord
-    relative timestamp for the close, so the countdown ticks live;
-    the card pill shows the full window at open. No embed, so the
-    card is the whole post, exactly like the Design 6 preview.
+    Image only, plus one countdown line. The card already shows the
+    killzone name, New York range and note, so repeating the title
+    in text is duplicate. The Discord relative timestamp needs a
+    content line to tick live, so that line is all that stays.
     """
     closes = killzone_close_at(name, now)
-    content = (f"**{name.replace('New York', 'NY')} open** · "
-               f"Closes <t:{int(closes.timestamp())}:R>")
+    content = f"Closes <t:{int(closes.timestamp())}:R>"
     file = discord.File(
         _io.BytesIO(killzone_card_png(name, now)),
         filename="killzone-card.png")
@@ -198,14 +197,14 @@ def killzone_message(name, now):
 def session_message(hour, now):
     """Design 2 bold banner session open post for forex-chat.
 
-    New York time only, no IST. Content line carries a Discord
-    relative timestamp for the next session, countdown live.
-    No embed, card is the whole post like the preview.
+    Image only, plus one countdown line. The card already shows the
+    session name, focus pairs and next session, so repeating the
+    title or next-session name in text is duplicate. The Discord
+    relative timestamp needs a content line to tick live, so that
+    line is all that stays.
     """
-    s = session_embed(hour, now)
     nxt = next_session_at(hour, now)
-    content = (f"**{s['title']}** · Next session {s['next_name']} "
-               f"<t:{int(nxt.timestamp())}:R>")
+    content = f"Next session <t:{int(nxt.timestamp())}:R>"
     file = discord.File(
         _io.BytesIO(session_card_png(hour, now)),
         filename="session-card.png")
