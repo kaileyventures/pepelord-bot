@@ -338,13 +338,22 @@ class ChartTests(unittest.TestCase):
         png = bot.render_chart_png("TEST", "1h", candles, "vwap+supertrend+stoch")
         self.assertTrue(png.startswith(b"\x89PNG"))
 
-    def test_scheduled_session_start_text_only(self):
-        # Session start only informs which session started, no charts.
+    def test_scheduled_session_start_embed_only(self):
+        # Session start is one compact embed per session, no charts.
         self.assertEqual(bot.SESSION_POSTS[3], "London session started.")
         self.assertEqual(bot.SESSION_POSTS[8], "New York session started.")
         self.assertEqual(bot.SESSION_POSTS[19], "Asia session started.")
+        colors = set()
+        for hour, name in ((19, "Asia"), (3, "London"), (8, "New York")):
+            s = bot.session_embed(hour)
+            self.assertIn(f"{name} session started", s["title"])
+            self.assertIn("Focus:", s["description"])
+            self.assertIn("Pepe Lord", s["footer"])
+            colors.add(s["color"])
+        self.assertEqual(len(colors), 3)  # each session its own colour
         src = open("bot.py").read()
         block = src[src.index('sched_posts'):src.index('async def impact_loop')]
+        self.assertIn("discord.Embed", block)
         self.assertNotIn("make_chart", block)
         self.assertNotIn("discord.File", block)
 

@@ -3,7 +3,7 @@
 ## 2026-12-30
 ### Improved
 - News channel posts major trading news only: rate decisions, CPI/NFP/GDP, crashes, ETF rulings, big hacks, tariffs and war shocks pass; price predictions, technical analysis, analyst opinions, meme/NFT/airdrop filler and routine forex articles are blocked, the same story from two feeds posts once, stale items never post, max 3 per 5 minutes
-- Session start only informs which session started (Asia/London/New York, one line), the 3 charts with the same caption every session are gone
+- Session start is one compact colour embed in forex-chat (Asia violet, London green, New York amber: session, markets open, focus pairs), the 3 charts with the same caption every session are gone
 - Heatmap ordering is best first now: BTCUSDT always top, ETHUSDT second, then each coin by USD 24h volume, quote variants after, stablecoin pairs last; forex puts gold and the majors first, then crosses, then the rest A-Z
 - Heatmap now covers every pair with pages (48 tiles per page): forex/metal list comes live from OANDA account instruments, crypto list from Binance exchangeInfo with only TRADING spot pairs, so delisted pairs are removed automatically within a minute. Tag `heatmap crypto 3` or `/heatmap crypto 3` for later pages; forex candles are fetched only for the page shown
 - Heatmap data: forex and gold from OANDA, BTC from Binance, Yahoo only as a fallback and the image labels the actual feed per tile, so it never claims OANDA/Binance when fallback data was used. OANDA token stays in server env only
