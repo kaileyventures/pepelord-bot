@@ -502,18 +502,39 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 if a <= _mins < bb:
                     d.rectangle([left + step * i, top, left + step * (i + 1), bottom],
                                 fill=tuple(int(x * .12 + y * .88) for x, y in zip(col, (17,21,33) if dark else (250,252,250))))
+    # News impact window: 30 real minutes after the event, so its
+    # width follows the timeframe (30 candles on 1m, 6 on 5m, 2 on
+    # 15m). On 1h and above the news sits inside one candle, so it
+    # is a single vertical line. High red, Medium light orange.
+    # The band is a low-opacity tint only (8% colour), drawn behind
+    # the candles, so candles stay clearly visible through it.
     for _ev in opts.get("news_times", []):
         _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
         _col = (229,72,77) if _imp == "high" else (255,183,77)
         _span = candles[-1][0] - candles[-2][0] if len(candles) > 1 else 3600
-        for i, c in enumerate(candles):
-            if c[0] <= _ts < c[0] + _span:  # current candle counts too
-                _x = left + step * (i + .5)
-                _bg = (17,21,33) if dark else (255,255,255)
-                _band = tuple(int(_col[j]*.1+_bg[j]*.9) for j in range(3))
-                d.rectangle([_x-step*.5, top, _x+step*.5, bottom], fill=_band)
-                d.text((_x, bottom - 18*s), _label, font=font(20, True), fill=_col, anchor="mm", stroke_width=max(1, round(2*s)), stroke_fill=(0,0,0) if dark else (255,255,255))
-                break
+        if not candles[0][0] - _span <= _ts < candles[-1][0] + _span:
+            continue
+        # x of a timestamp: candle i spans [left+step*i, +step)
+        def _x_at(ts):
+            return left + step * ((ts - candles[0][0]) / _span)
+        _x = min(max(_x_at(_ts), left), right)
+        _bg = (17,21,33) if dark else (255,255,255)
+        if _span >= 3600:
+            d.line([(_x, top), (_x, bottom)], fill=_col,
+                   width=max(2, round(3*s)))
+        else:
+            _x2 = min(_x_at(_ts + 30 * 60), right)
+            _band = tuple(int(_col[j]*.08+_bg[j]*.92) for j in range(3))
+            d.rectangle([_x, top, _x2, bottom], fill=_band)
+            d.line([(_x, top), (_x, bottom)], fill=_col,
+                   width=max(2, round(3*s)))
+            d.line([(_x2, top), (_x2, bottom)], fill=_col,
+                   width=max(1, round(1*s)))
+        _lx = min(max(_x + 8*s, left + 8*s), right - 8*s)
+        d.text((_lx, bottom - 18*s), _label, font=font(20, True),
+               fill=_col, anchor="lm",
+               stroke_width=max(1, round(2*s)),
+               stroke_fill=(0,0,0) if dark else (255,255,255))
 
     if "smc" in indicators:
         from PIL import Image as _Im

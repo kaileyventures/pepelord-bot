@@ -165,6 +165,45 @@ class RenderTests(unittest.TestCase):
             opts={"news_times": [(cs[-1][0] + 600, "CPI", "high")]})
         self.assertNotEqual(plain, marked)
 
+    def test_news_window_30min_proportional(self):
+        # 30 real minutes: 30 candles on 1m, 6 on 5m, 2 on 15m,
+        # single line on 1h. High red, Medium light orange, band
+        # a low tint so candles stay clear.
+        for step_s, tf, want_candles in ((60, "1m", 30), (300, "5m", 6),
+                                         (900, "15m", 2)):
+            cs = candles(120, step=step_s)
+            img = pixels(charts.render_chart_png(
+                "XAUUSD", tf, cs, opts={"news_times": [
+                    (cs[40][0], "USD CPI", "high")]}))
+            # band tint pixel (8% red on dark bg) near top, above candles
+            tint = tuple(int(c * .08 + b * .92)
+                         for c, b in zip((229, 72, 77), (17, 21, 33)))
+            xs = [x for x in range(img.width)
+                  if img.getpixel((x, 120)) == tint]
+            self.assertTrue(xs, tf)
+            step_px = (1920 - 24 - 132) / (120 + 28)
+            self.assertAlmostEqual((max(xs) - min(xs)) / step_px,
+                                   want_candles, delta=1.5, msg=tf)
+        cs = candles(90)  # 1h: line only, no band tint
+        img = pixels(charts.render_chart_png(
+            "XAUUSD", "1h", cs, opts={"news_times": [
+                (cs[40][0] + 600, "USD CPI", "high")]}))
+        tint = tuple(int(c * .08 + b * .92)
+                     for c, b in zip((229, 72, 77), (17, 21, 33)))
+        self.assertFalse(any(img.getpixel((x, 120)) == tint
+                             for x in range(img.width)))
+        reds = [x for x in range(img.width)
+                if img.getpixel((x, 120)) == (229, 72, 77)]
+        self.assertTrue(reds)
+        self.assertLess(max(reds) - min(reds), 8)
+        # Medium light orange line + tint
+        cs = candles(120, step=300)
+        img = pixels(charts.render_chart_png(
+            "XAUUSD", "5m", cs, opts={"news_times": [
+                (cs[40][0], "USD Trump Speaks", "medium")]}))
+        self.assertTrue(any(img.getpixel((x, 120)) == (255, 183, 77)
+                            for x in range(img.width)))
+
     def test_header_normal_size_every_canvas(self):
         # Nishant's screenshots: FHD header was normal, the larger
         # canvas header was about half-size at the same display
