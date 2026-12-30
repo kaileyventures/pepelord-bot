@@ -5,7 +5,11 @@ Pair lists are fetched live, never hard-coded as the source of truth:
   stops offering drops off the list on the next fetch.
 - Crypto: Binance exchangeInfo, only symbols with status TRADING and
   spot trading allowed. Delisted/halted pairs (status BREAK etc.) are
-  removed automatically. All quote assets count, A to Z.
+  removed automatically. All quote assets count.
+Ordering is best first, not A to Z: BTCUSDT always first, ETHUSDT
+second, then each coin's best pair by USD 24h volume, then the other
+quote variants, stablecoin pairs last. Forex puts gold and the majors
+first, then major crosses, then the rest A to Z.
 Lists are cached 60s so a delist disappears within a minute without
 hammering either API. Tiles are paginated, PAGE_SIZE per image, and
 forex candles are only fetched for the page being shown.
@@ -44,6 +48,37 @@ _OANDA_FALLBACK_PAIRS = [
     "XAGUSD", "XAUUSD",
 ]
 _HEAT_PAIRS = _OANDA_FALLBACK_PAIRS  # back-compat name
+
+# Forex: gold first (this server trades it most), then the majors in
+# the order traders quote them, then major crosses. Everything else
+# follows A to Z, so a new OANDA pair still shows up on its own.
+_FOREX_FIRST = [
+    "XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD",
+    "USDCAD", "NZDUSD", "XAGUSD",
+    "EURGBP", "EURJPY", "GBPJPY", "EURCHF", "EURAUD", "EURNZD",
+    "EURCAD", "GBPAUD", "GBPCHF", "GBPNZD", "GBPCAD", "AUDJPY",
+    "AUDNZD", "AUDCAD", "AUDCHF", "NZDJPY", "CADJPY", "CHFJPY",
+]
+
+# Crypto: BTC and ETH pinned on top whatever the day's volume says,
+# the rest ranks itself by volume, so no stale top-20 list to maintain.
+_CRYPTO_PINNED = ("BTCUSDT", "ETHUSDT")
+# Stable/fiat bases (USDCUSDT etc.) are huge by volume but boring on a
+# heatmap, so they go last instead of crowding out real coins.
+_STABLE_BASES = {"USDT", "USDC", "FDUSD", "TUSD", "DAI", "BUSD",
+                 "USDP", "PYUSD", "USD1", "RLUSD", "U", "USDE", "USDG",
+                 "EURI", "EUR", "GBP", "AUD"}
+_QUOTE_RANK = {"USDT": 0, "USDC": 1, "FDUSD": 2, "BTC": 3, "ETH": 4,
+               "BNB": 5}
+_QUOTE_SUFFIXES = ("USDT", "USDC", "FDUSD", "TUSD", "TRY", "IDR", "BRL",
+                   "ARS", "THB", "COP", "UAH", "PLN", "RON", "ZAR",
+                   "JPY", "EUR", "GBP", "AUD", "BTC", "ETH", "BNB", "DAI")
+
+
+def order_forex_pairs(pairs):
+    """Gold + majors first, then major crosses, then the rest A to Z."""
+    rank = {p: i for i, p in enumerate(_FOREX_FIRST)}
+    return sorted(set(pairs), key=lambda p: (rank.get(p, len(rank)), p))
 
 
 def _cached(key):
@@ -88,24 +123,87 @@ def parse_heatmap_request(text):
 # ---- Binance: all live spot pairs, delisted auto-removed ----
 
 def parse_binance_rows(exchange_info, tickers):
-    """Live (TRADING + spot allowed) pairs A to Z with 24h % change.
-    Anything delisted or halted is simply not in the list."""
+    """Live (TRADING + spot allowed) pairs, best first, 24h % change.
+    Anything delisted or halted is simply not in the list.
+
+    Order: BTCUSDT, ETHUSDT pinned, then every other coin's best pair
+    by USD 24h volume (SOL, XRP, ... as the market ranks them that
+    day), then the remaining quote variants (BTCUSDC, SOLBTC, ...),
+    stablecoin pairs last. Raw quoteVolume cannot rank pairs across
+    quote assets (IDR/TRY volumes look billions big), so it is
+    converted to approx USD with the quote asset's own USDT price."""
     ticker = {t.get("symbol"): t for t in tickers or []}
-    rows = []
+
+    def last_price(sym):
+        try:
+            price = float((ticker.get(sym) or {})["lastPrice"])
+            return price if price > 0 else 0
+        except Exception:
+            return 0
+
+    def usd_price(quote):
+        if quote in _STABLE_BASES - {"EUR", "GBP", "AUD", "EURI"}:
+            return 1.0  # USD stablecoin quote; EUR/GBP price via ticker
+        price = last_price(quote + "USDT")
+        if price:
+            return price
+        price = last_price("USDT" + quote)  # fiat quotes: USDT per 1 fiat
+        return 1 / price if price else 0
+
+    items = []  # (row, base, quote, approx USD 24h volume)
     for s in (exchange_info or {}).get("symbols") or []:
         if s.get("status") != "TRADING" or not s.get("isSpotTradingAllowed"):
             continue
         sym = s.get("symbol") or ""
+        base, quote = s.get("baseAsset") or "", s.get("quoteAsset") or ""
+        if not base or not quote:  # real API sends both; stay safe anyway
+            quote = next((q for q in _QUOTE_SUFFIXES
+                          if sym.endswith(q) and len(sym) > len(q)), "")
+            base = sym[:-len(quote)] if quote else sym
         t = ticker.get(sym) or {}
+        try:
+            volume = float(t.get("quoteVolume") or 0) * usd_price(quote)
+        except Exception:
+            volume = 0
         try:
             last = float(t["lastPrice"]); pct = float(t["priceChangePercent"])
             if last <= 0:
                 raise ValueError
         except Exception:
-            rows.append((sym, None, None, "no data"))
+            row = (sym, None, None, "no data")
         else:
-            rows.append((sym, last, pct, "Binance"))
-    return sorted(rows)
+            row = (sym, last, pct, "Binance")
+        items.append((row, base, quote, volume))
+
+    # A coin ranks by its USDT pair volume where it has one, else by
+    # its biggest pair, so coins without a USDT pair still rank fairly.
+    base_volume = {}
+    for _row, base, quote, volume in items:
+        if quote == "USDT":
+            base_volume[base] = volume
+    for _row, base, _quote, volume in items:
+        if not base_volume.get(base):
+            base_volume[base] = max(base_volume.get(base, 0), volume)
+
+    def sort_key(item):
+        row, base, quote, volume = item
+        pinned = _CRYPTO_PINNED.index(row[0]) if row[0] in _CRYPTO_PINNED else 9
+        return (0 if pinned < 9 else 1, pinned,
+                base in _STABLE_BASES, -base_volume.get(base, 0),
+                _QUOTE_RANK.get(quote, 9), -volume, row[0])
+
+    leaders, variants, stable = [], [], []
+    seen_bases = set()
+    for item in sorted(items, key=sort_key):
+        row, base, _quote, _volume = item
+        if base in _STABLE_BASES and row[0] not in _CRYPTO_PINNED:
+            stable.append(row)
+        elif base not in seen_bases:
+            seen_bases.add(base)
+            leaders.append(row)
+        else:
+            variants.append(row)
+    return leaders + variants + stable
 
 
 async def fetch_binance_rows():
@@ -129,7 +227,8 @@ async def fetch_binance_rows():
 # ---- OANDA: all forex/metal instruments on the account ----
 
 def parse_oanda_pairs(data):
-    """Display names (EURUSD) A to Z from account instruments."""
+    """Display names (EURUSD) from account instruments, gold and the
+    majors first, then crosses, then the rest A to Z."""
     pairs = []
     for inst in (data or {}).get("instruments") or []:
         if inst.get("type") not in ("CURRENCY", "METAL"):
@@ -137,7 +236,7 @@ def parse_oanda_pairs(data):
         name = (inst.get("name") or "").replace("_", "")
         if name:
             pairs.append(name)
-    return sorted(set(pairs))
+    return order_forex_pairs(pairs)
 
 
 async def _oanda_get(session, host, token, path):
@@ -147,13 +246,13 @@ async def _oanda_get(session, host, token, path):
 
 
 async def fetch_oanda_pairs():
-    """(pairs A to Z, live?) live=False means static fallback list."""
+    """(pairs best first, live?) live=False means static fallback."""
     hit = _cached("oanda_pairs")
     if hit is not None:
         return hit
     token = os.environ.get("OANDA_API_TOKEN", "").strip()
     if not token:
-        return list(_OANDA_FALLBACK_PAIRS), False
+        return order_forex_pairs(_OANDA_FALLBACK_PAIRS), False
     host = os.environ.get(
         "OANDA_HOST", "https://api-fxpractice.oanda.com").strip()
     try:
@@ -172,7 +271,7 @@ async def fetch_oanda_pairs():
             raise ValueError("OANDA returned no forex instruments")
         return _store("oanda_pairs", (pairs, True))
     except Exception:
-        return list(_OANDA_FALLBACK_PAIRS), False
+        return order_forex_pairs(_OANDA_FALLBACK_PAIRS), False
 
 
 # ---- per-tile candles (forex page, and legacy single-pair use) ----
@@ -241,7 +340,7 @@ def render_heatmap(rows, market, page, pages, total, live=True):
     d.text((40, 26), title, font=font(34, True), fill=(240, 248, 243))
     note = "" if live else " - live pair list unavailable, static list"
     d.text((40, 82),
-           f"{_heat_source_line(rows, market)} - {total} pairs A-Z, "
+           f"{_heat_source_line(rows, market)} - {total} pairs best first, "
            f"page {page}/{pages}{note}",
            font=font(17), fill=(150, 165, 185))
     if pages > 1:

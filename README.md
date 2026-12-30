@@ -86,7 +86,7 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | `/reset` | Clear the bot memory for this channel |
 | `/news` | Today's economic calendar, high and medium impact, New York time |
 | `/ping` | Check if he is alive and which brains are set |
-| `/heatmap` | All-pairs heatmap image A-Z with pages: every OANDA forex/metal pair, every live Binance spot pair (delisted pairs drop off automatically). `/heatmap forex 2`, `/heatmap crypto 3`. Yahoo only as labelled fallback |
+| `/heatmap` | All-pairs heatmap image, best pairs first with pages (BTC/ETH on top, then by volume; gold and forex majors first): every OANDA forex/metal pair, every live Binance spot pair (delisted pairs drop off automatically). `/heatmap forex 2`, `/heatmap crypto 3`. Yahoo only as labelled fallback |
 | `/chartroast [image] [note]` | Roast + analyse a chart, image optional: skip it and he roasts the latest chart in the channel. Exact chart: reply to it and tag `roast this chart`, or right-click / long-press it > Apps > Roast this chart |
 | `/screenshotchart [image]` | Live chart of the symbol read off a chart, image optional: skip it and he uses the latest chart in the channel. Exact chart: reply and tag `live chart`, or right-click / long-press > Apps > Live chart from this |
 | `/predict start/up/down/leaderboard` | BTC prediction game |

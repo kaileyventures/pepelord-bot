@@ -627,7 +627,7 @@ class PepeLordBot(discord.Client):
             try:
                 png, page, pages, total = await make_heatmap(*heat)
                 await message.reply(
-                    f"{heat[0]} heatmap page {page}/{pages}, {total} pairs A-Z. "
+                    f"{heat[0]} heatmap page {page}/{pages}, {total} pairs best first. "
                     "green up red down, deeper = bigger move."
                     + (f" next: heatmap {heat[0]} {page % pages + 1}" if pages > 1 else ""),
                     file=discord.File(_io.BytesIO(png), filename="heatmap.png"),
@@ -882,7 +882,7 @@ def help_embed():
         value="Grid up to 6 charts: `eu grid 5 15 30 1h 4h 1d` (bare number = minutes) or `chart grid gold eurusd gbpusd nas100 btc eth 1h`.\nCompare: `chart dxy vs eurusd 1h`, both pairs as % change on one chart.")
     e.add_field(name="Price alerts", inline=False,
         value="`alert gold 3650` or `eurusd alert below 1.08`, I DM u when price hits, once. `my alerts` lists them, `remove alerts` clears them.")
-    e.add_field(name="/heatmap", inline=False, value="Every pair heatmap, today % change, A-Z with pages. `/heatmap forex 2`, `/heatmap crypto 3`, or tag me: `heatmap`, `heatmap crypto 2`. Forex from OANDA, crypto live Binance pairs only, delisted ones drop off on their own.")
+    e.add_field(name="/heatmap", inline=False, value="Every pair heatmap, today % change, best pairs first with pages. `/heatmap forex 2`, `/heatmap crypto 3`, or tag me: `heatmap`, `heatmap crypto 2`. Forex from OANDA, crypto live Binance pairs only, delisted ones drop off on their own.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
     e.add_field(name="/ask question", inline=False, value="Ask anything, get a proper answer with an example. Tagging me works the same. Tell me a fact about u and I remember it.")
@@ -913,7 +913,7 @@ async def help_cmd(interaction: discord.Interaction):
 
 @bot.tree.command(name="heatmap", description="All-pairs heatmap, today % change")
 @app_commands.describe(market="forex (OANDA) or crypto (live Binance pairs)",
-                       page="Page number, pairs are A-Z")
+                       page="Page number, best pairs first")
 @app_commands.choices(market=[
     app_commands.Choice(name="forex", value="forex"),
     app_commands.Choice(name="crypto", value="crypto")])
@@ -924,7 +924,7 @@ async def heatmap_cmd(interaction: discord.Interaction,
     try:
         png, page, pages, total = await make_heatmap(market, max(1, page))
         await interaction.followup.send(
-            f"{market} heatmap page {page}/{pages}, {total} pairs A-Z. "
+            f"{market} heatmap page {page}/{pages}, {total} pairs best first. "
             "green up red down, deeper = bigger move."
             + (f" next: /heatmap {market} {page % pages + 1}" if pages > 1 else ""),
             file=discord.File(_io.BytesIO(png), filename="heatmap.png"))

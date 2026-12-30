@@ -485,22 +485,60 @@ class HeatmapSourceTests(unittest.TestCase):
         tickers = [{"symbol": s, "lastPrice": "10", "priceChangePercent": "1.5"}
                    for s in ("BTCUSDT", "DEADUSDT", "ETHBTC")]
         rows = heatmap.parse_binance_rows(info, tickers)
+        # BTC pinned top, dead gone; no-volume coins after, A-Z
         self.assertEqual([r[0] for r in rows],
-                         ["AAATUSDT", "BTCUSDT", "ETHBTC"])  # A-Z, dead gone
-        self.assertEqual(rows[0][3], "no data")  # live but no ticker yet
-        self.assertEqual(rows[1][1:], (10.0, 1.5, "Binance"))
+                         ["BTCUSDT", "AAATUSDT", "ETHBTC"])
+        self.assertEqual(rows[1][3], "no data")  # live but no ticker yet
+        self.assertEqual(rows[0][1:], (10.0, 1.5, "Binance"))
 
-    def test_oanda_pairs_all_forex_and_metal_a_to_z(self):
+    def test_binance_best_pairs_first_btc_eth_pinned(self):
+        def sym(s, base, quote):
+            return {"symbol": s, "baseAsset": base, "quoteAsset": quote,
+                    "status": "TRADING", "isSpotTradingAllowed": True}
+        info = {"symbols": [
+            sym("XRPUSDT", "XRP", "USDT"), sym("SOLBTC", "SOL", "BTC"),
+            sym("ETHUSDT", "ETH", "USDT"), sym("USDCUSDT", "USDC", "USDT"),
+            sym("BTCUSDC", "BTC", "USDC"), sym("SOLUSDT", "SOL", "USDT"),
+            sym("BTCUSDT", "BTC", "USDT"), sym("FOOTRY", "FOO", "TRY"),
+            sym("DOGEUSDT", "DOGE", "USDT")]}
+        # SOL out-volumes ETH today and BTCUSDC/USDCUSDT are huge, BTC
+        # and ETH still stay 1-2; FOOTRY nominal volume is billions of
+        # lira, only $25m once converted, so it ranks near the bottom
+        vols = {"BTCUSDT": 100_000_000, "ETHUSDT": 90_000_000,
+                "SOLUSDT": 500_000_000, "XRPUSDT": 300_000_000,
+                "DOGEUSDT": 50_000_000, "BTCUSDC": 999_000_000,
+                "SOLBTC": 2, "USDCUSDT": 9_999_000_000,
+                "FOOTRY": 10**9, "USDTTRY": 0}  # FOO = 1e9/40 = $25m
+        tickers = [{"symbol": s, "lastPrice": "40" if s == "USDTTRY" else "10",
+                    "priceChangePercent": "1", "quoteVolume": str(v)}
+                   for s, v in vols.items()]
+        rows = heatmap.parse_binance_rows(info, tickers)
+        self.assertEqual([r[0] for r in rows], [
+            "BTCUSDT", "ETHUSDT",          # pinned, always 1-2
+            "SOLUSDT", "XRPUSDT", "DOGEUSDT", "FOOTRY",  # best per coin
+            "SOLBTC", "BTCUSDC",           # quote variants after
+            "USDCUSDT"])                   # stablecoin pair last
+
+    def test_oanda_pairs_majors_first_then_rest_a_to_z(self):
         data = {"instruments": [
             {"name": "USD_JPY", "type": "CURRENCY"},
             {"name": "EUR_CZK", "type": "CURRENCY"},
+            {"name": "AUD_CAD", "type": "CURRENCY"},
+            {"name": "GBP_USD", "type": "CURRENCY"},
+            {"name": "EUR_USD", "type": "CURRENCY"},
             {"name": "XAU_USD", "type": "METAL"},
             {"name": "NAS100_USD", "type": "CFD"},
             {"name": "WTICO_USD", "type": "CFD"}]}
-        self.assertEqual(heatmap.parse_oanda_pairs(data),
-                         ["EURCZK", "USDJPY", "XAUUSD"])
+        self.assertEqual(heatmap.parse_oanda_pairs(data), [
+            "XAUUSD", "EURUSD", "GBPUSD", "USDJPY",  # gold + majors
+            "AUDCAD",                                # major cross
+            "EURCZK"])                               # exotic last
         # exotic pairs still map to an OANDA instrument name
         self.assertEqual(bot._oanda_symbol("EURCZK"), "EUR_CZK")
+        # static fallback list is ordered the same way
+        pairs, live = asyncio.run(heatmap.fetch_oanda_pairs())
+        if not live:
+            self.assertEqual(pairs[:3], ["XAUUSD", "EURUSD", "GBPUSD"])
 
     def test_pagination_clamps_and_slices(self):
         items = list(range(100))

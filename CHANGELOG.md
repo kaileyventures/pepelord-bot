@@ -2,7 +2,8 @@
 
 ## 2026-12-30
 ### Improved
-- Heatmap now covers every pair A-Z with pages (48 tiles per page): forex/metal list comes live from OANDA account instruments, crypto list from Binance exchangeInfo with only TRADING spot pairs, so delisted pairs are removed automatically within a minute. Tag `heatmap crypto 3` or `/heatmap crypto 3` for later pages; forex candles are fetched only for the page shown
+- Heatmap ordering is best first now: BTCUSDT always top, ETHUSDT second, then each coin by USD 24h volume, quote variants after, stablecoin pairs last; forex puts gold and the majors first, then crosses, then the rest A-Z
+- Heatmap now covers every pair with pages (48 tiles per page): forex/metal list comes live from OANDA account instruments, crypto list from Binance exchangeInfo with only TRADING spot pairs, so delisted pairs are removed automatically within a minute. Tag `heatmap crypto 3` or `/heatmap crypto 3` for later pages; forex candles are fetched only for the page shown
 - Heatmap data: forex and gold from OANDA, BTC from Binance, Yahoo only as a fallback and the image labels the actual feed per tile, so it never claims OANDA/Binance when fallback data was used. OANDA token stays in server env only
 - Dashboard host section redesigned as one tiny row: small SillyDev/Altare pill and small switch button on desktop, mobile hides the label and stretches the pill with a proper tap target; pill colours unchanged
 ### Fixed
