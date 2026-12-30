@@ -153,7 +153,7 @@ class RenderTests(unittest.TestCase):
     def test_33_macd_stoch_panels_do_not_overlap(self):  # 33
         img = pixels(charts.render_chart_png(
             "TEST", "1h", candles(90), "macd+stoch"))
-        yellow_low = sum(1 for y in range(920, 1010) for x in range(0, 1700, 4)
+        yellow_low = sum(1 for y in range(1227, 1347) for x in range(0, 2267, 4)
                          if img.getpixel((x, y)) == (255, 213, 79))
         self.assertGreater(yellow_low, 0)
 
@@ -179,9 +179,9 @@ class RenderTests(unittest.TestCase):
             tint = tuple(int(c * .08 + b * .92)
                          for c, b in zip((229, 72, 77), (17, 21, 33)))
             xs = [x for x in range(img.width)
-                  if img.getpixel((x, 120)) == tint]
+                  if img.getpixel((x, 160)) == tint]
             self.assertTrue(xs, tf)
-            step_px = (1920 - 24 - 132) / (120 + 28)
+            step_px = (2560 - 32 - 176) / (120 + 28)
             self.assertAlmostEqual((max(xs) - min(xs)) / step_px,
                                    want_candles, delta=1.5, msg=tf)
         cs = candles(90)  # 1h: line only, no band tint
@@ -190,10 +190,11 @@ class RenderTests(unittest.TestCase):
                 (cs[40][0] + 600, "USD CPI", "high")]}))
         tint = tuple(int(c * .08 + b * .92)
                      for c, b in zip((229, 72, 77), (17, 21, 33)))
-        self.assertFalse(any(img.getpixel((x, 120)) == tint
+        self.assertFalse(any(img.getpixel((x, 160)) == tint
                              for x in range(img.width)))
         reds = [x for x in range(img.width)
-                if img.getpixel((x, 120)) == (229, 72, 77)]
+                if img.getpixel((x, 160))[0] > 200
+                and img.getpixel((x, 160))[1] < 100]
         self.assertTrue(reds)
         self.assertLess(max(reds) - min(reds), 8)
         # Medium light orange line + tint
@@ -201,7 +202,8 @@ class RenderTests(unittest.TestCase):
         img = pixels(charts.render_chart_png(
             "XAUUSD", "5m", cs, opts={"news_times": [
                 (cs[40][0], "USD Trump Speaks", "medium")]}))
-        self.assertTrue(any(img.getpixel((x, 120)) == (255, 183, 77)
+        self.assertTrue(any(img.getpixel((x, 160))[0] > 230
+                            and 150 < img.getpixel((x, 160))[1] < 210
                             for x in range(img.width)))
 
     def test_header_normal_size_every_canvas(self):
@@ -319,10 +321,45 @@ class RenderTests(unittest.TestCase):
             names, png = asyncio.run(
                 charts.make_grid(["a", "b", "c", "d", "e"], "1h"))
         img = pixels(png)
-        self.assertEqual(img.size, (1920, 1080))
-        # 4th survivor sits in row 2 col 1 at native 640 width
-        self.assertEqual(img.getpixel((320, 810)), (200, 30, 30))
-        self.assertNotEqual(img.getpixel((900, 810)), (200, 30, 30))
+        # Sharp is the default grid quality now.
+        self.assertEqual(img.size, (2560, 1440))
+        # 4th survivor sits in row 2 col 1, not stretched into col 2.
+        self.assertEqual(img.getpixel((426, 1080)), (200, 30, 30))
+        self.assertNotEqual(img.getpixel((1200, 1080)), (200, 30, 30))
+
+    def test_chart_quality_supersampling_and_grid_cells(self):
+        cs = candles(30)
+        cases = [(None, (2560, 1440)), ("Fast", (1280, 720)),
+                 ("Sharp", (2560, 1440)), ("Max 4K", (3840, 2160)),
+                 ("hd", (1280, 720)), ("fhd", (2560, 1440)),
+                 ("4k", (3840, 2160))]
+        for quality, size in cases:
+            opts = {} if quality is None else {"chart_size": quality}
+            img = pixels(charts.render_chart_png(
+                "XAUUSD", "1h", cs, source="OANDA", opts=opts))
+            self.assertEqual(img.size, size, quality)
+        self.assertEqual(charts._quality_sizes({"chart_size": "Sharp"}),
+                         ((3840, 2160), (2560, 1440)))
+        self.assertEqual(charts._quality_sizes({"chart_size": "Max 4K"}),
+                         ((5760, 3240), (3840, 2160)))
+        # Grid cells render 1.5x delivered size in Sharp, direct in Fast.
+        seen = []
+        async def fake_make(symbol, tf, **k):
+            seen.append(k["opts"])
+            return (symbol, tf, charts.render_chart_png(
+                symbol, tf, cs, opts=k["opts"]), 1, 0)
+        with mock.patch.object(charts, "make_chart", fake_make):
+            _names, png = asyncio.run(charts.make_grid(
+                ["a", "b", "c", "d"], "1h", opts={"chart_size": "Sharp"}))
+        self.assertEqual(pixels(png).size, (2560, 1440))
+        self.assertEqual(seen[0]["_wh"], (1920, 1080))
+        self.assertEqual(seen[0]["_clean_base_w"], 960)
+        seen.clear()
+        with mock.patch.object(charts, "make_chart", fake_make):
+            _names, png = asyncio.run(charts.make_grid(
+                ["a", "b", "c", "d"], "1h", opts={"chart_size": "Fast"}))
+        self.assertEqual(pixels(png).size, (1280, 720))
+        self.assertEqual(seen[0]["_wh"], (640, 360))
 
 
 class HeatmapTests(unittest.TestCase):

@@ -396,9 +396,10 @@ class ChartTests(unittest.TestCase):
         from PIL import Image
         import io
         img = Image.open(io.BytesIO(png)).convert("RGB")
-        grid_px = sum(1 for x in range(img.width * 3 // 4, img.width - 140)
-                      for y in range(120, img.height - 80)
-                      if img.getpixel((x, y)) == (30, 38, 56))
+        grid_px = sum(1 for x in range(img.width * 3 // 4, img.width - 187)
+                      for y in range(160, img.height - 107)
+                      if all(abs(a - b) <= 8 for a, b in
+                             zip(img.getpixel((x, y)), (30, 38, 56))))
         self.assertGreater(grid_px, 500)
 
 

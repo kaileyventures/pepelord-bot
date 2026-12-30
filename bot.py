@@ -1171,7 +1171,8 @@ class PepeLordBot(discord.Client):
                             file=discord.File(_io.BytesIO(png), filename="grid.png"), mention_author=False)
                         self.bump("charts"); return
                 elif " vs " in low_prompt and len(toks) >= 2:
-                    made = await make_compare(toks[0], toks[1], tf)
+                    made = await make_compare(toks[0], toks[1], tf,
+                                              opts=await self.chart_opts(toks[0]))
                     if made:
                         name_a, name_b, png = made
                         await message.reply(f"{name_a} vs {name_b} {tf}, % change both lines bro.",

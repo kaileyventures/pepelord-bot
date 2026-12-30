@@ -377,21 +377,52 @@ def chart_font(size, bold=False):
         return ImageFont.load_default()
 
 
+def _chart_quality(opts=None):
+    """Dashboard quality, with old HD/FHD/4K values migrated."""
+    value = str((opts or {}).get("chart_size", "Sharp")).strip().lower()
+    return {"hd": "fast", "fast": "fast", "fhd": "sharp",
+            "sharp": "sharp", "4k": "max", "max": "max",
+            "max 4k": "max", "max4k": "max"}.get(value, "sharp")
+
+
+def _quality_sizes(opts=None, wide=False):
+    """(render size, delivered size).
+
+    Sharp is the default: draw at 4K, Lanczos-downscale to 2560px.
+    That anti-aliases text/candles for Discord's preview while the
+    delivered PNG still has more real pixels than FHD, so zooming
+    does not immediately turn blocky. Max 4K draws at 5760px and
+    delivers a true 3840px image. Fast stays direct 1280px.
+    """
+    quality = _chart_quality(opts)
+    if wide:
+        return {"fast": ((1707, 720), (1707, 720)),
+                "sharp": ((5120, 2160), (3413, 1440)),
+                "max": ((7680, 3240), (5120, 2160))}[quality]
+    return {"fast": ((1280, 720), (1280, 720)),
+            "sharp": ((3840, 2160), (2560, 1440)),
+            "max": ((5760, 3240), (3840, 2160))}[quality]
+
+
 def render_chart_png(display: str, tf: str, candles, indicators="none",
                      style="dark", kind="candles", grid=True, source="", wide=False, opts=None) -> bytes:
     opts = opts or {}
     from PIL import Image, ImageDraw, ImageFont
-    _sz = {"hd": (1280, 720), "fhd": (1920, 1080), "4k": (3840, 2160)}.get(opts.get("chart_size", "fhd"), (1920, 1080))
-    W, H = opts.get("_wh") or ((2560, 1080) if wide else _sz)
+    _render_sz, _out_sz = _quality_sizes(opts, wide)
+    W, H = opts.get("_wh") or _render_sz
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (255, 255, 255))
     d = ImageDraw.Draw(img)
     # Every chart label keeps its normal FHD size on every canvas.
     # Fixed px looked half-size when a 4K chart was shown at normal
     # width, so scale by whichever canvas dimension grew (wide
-    # included). Grid cells (_clean) keep the old absolute size:
-    # each cell is shown at half width, scaling down would shrink it.
-    s = 1 if opts.get("_clean") else max(W / 1920, H / 1080)
+    # included). Grid cells scale from their old base cell width:
+    # a supersampled cell is drawn larger, then downscaled, and its
+    # labels must land at the same proportion of the delivered cell.
+    if opts.get("_clean"):
+        s = W / opts.get("_clean_base_w", W)
+    else:
+        s = max(W / 1920, H / 1080)
     def font(size, bold=False):
         return chart_font(max(1, round(size * s)), bold)
     closes = [c[4] for c in candles]
@@ -435,7 +466,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         wm_h = {"small": 18, "normal": 26, "large": 40}.get(opts.get("chart_watermark_size", "normal"), 26) * H // 1080
         wm = wm.resize((int(wm.width * wm_h / wm.height), wm_h),
                        _Img.LANCZOS)
-        img.paste(wm, (W - 24 - wm.width, 18), wm)
+        img.paste(wm, (int(W - 24*s - wm.width), int(18*s)), wm)
         if opts.get("chart_watermark_bottom", True) and not opts.get("_clean"):
             _pct=int(opts.get("chart_watermark_size_pct",100))
             bw = wm.resize((wm.width*_pct//100, wm.height*_pct//100)) if _pct!=100 else wm.copy()
@@ -450,7 +481,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                         else:
                             v = 90 if (r + g + b) / 3 > 90 else 40
                             px[xx, yy] = (v, v, v, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
-            img.paste(bw, (44, H - 58 - bw.height - 28), bw)
+            img.paste(bw, (int(44*s), int(H - 86*s - bw.height)), bw)
     except Exception:
         pass
     left, right, top = int(24*s), int(W - 132*s), int((64 if opts.get("_clean") else 104) * s)
@@ -1155,10 +1186,12 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         _label_end = lx + _half
         d.text((lx, H - 26*s), label, font=font(19),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
-    if _sz[0] > W and not opts.get("_wh"):
-        img = img.resize((_sz[0] * 4 // 3 if wide else _sz[0], _sz[1]), Image.LANCZOS)
+    if not opts.get("_wh") and img.size != _out_sz:
+        # Supersampling finish. Never upscale here: the old wide/4K
+        # path resized 2560px up to 5120px, which only made pixels.
+        img = img.resize(_out_sz, Image.LANCZOS)
     buf = _io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
 
 
@@ -1276,13 +1309,15 @@ async def _candles_for(raw_symbol: str, tf: str, count=120):
     return display, sorted(candles, key=lambda c: c[0])
 
 
-def render_compare_png(name_a, candles_a, name_b, candles_b, tf) -> bytes:
+def render_compare_png(name_a, candles_a, name_b, candles_b, tf, opts=None) -> bytes:
     """Two symbols, one chart, both lines as % change from the start."""
     from PIL import Image, ImageDraw
-    W, H = 1920, 1080
+    (W, H), out_sz = _quality_sizes(opts)
+    s = W / 1920
     img = Image.new("RGB", (W, H), (17, 21, 33))
     d = ImageDraw.Draw(img)
-    font = chart_font
+    def font(size, bold=False):
+        return chart_font(max(1, round(size * s)), bold)
     # Align on common timestamps: index alignment compares different
     # times when one feed starts later or has gaps, and each line's
     # 0% must be the same moment.
@@ -1294,48 +1329,61 @@ def render_compare_png(name_a, candles_a, name_b, candles_b, tf) -> bytes:
         aligned = [[c[4] for c in candles] for candles in (candles_a, candles_b)]
     series = [[(v - vals[0]) / vals[0] * 100 if vals[0] else 0.0
                for v in vals] for vals in aligned]
-    hi = max(max(s) for s in series); lo = min(min(s) for s in series)
+    hi = max(max(v) for v in series); lo = min(min(v) for v in series)
     pad = (hi - lo) * 0.1 or 0.1
     hi, lo = hi + pad, lo - pad
-    left, right, top, bottom = 24, W - 140, 130, H - 70
+    left, right, top, bottom = 24*s, W - 140*s, 130*s, H - 70*s
     def y(v):
         return top + (hi - v) / (hi - lo) * (bottom - top)
     for i in range(5):
         v = lo + (hi - lo) * i / 4
-        d.line([(left, y(v)), (right, y(v))], fill=(38, 46, 66), width=1)
-        d.text((right + 12, y(v)), f"{v:+.2f}%", font=font(20),
+        d.line([(left, y(v)), (right, y(v))], fill=(38, 46, 66),
+               width=max(1, round(s)))
+        d.text((right + 12*s, y(v)), f"{v:+.2f}%", font=font(20),
                fill=(150, 175, 160), anchor="lm")
-    d.line([(left, y(0)), (right, y(0))], fill=(90, 100, 130), width=2)
-    d.text((24, 16), f"{name_a} vs {name_b}  {tf}", font=font(25, True),
+    d.line([(left, y(0)), (right, y(0))], fill=(90, 100, 130),
+           width=max(1, round(2*s)))
+    d.text((24*s, 16*s), f"{name_a} vs {name_b}  {tf}", font=font(25, True),
            fill=(240, 248, 243))
-    for (name, s), col, x in zip(((name_a, series[0]), (name_b, series[1])),
+    for (name, vals), col, x in zip(((name_a, series[0]), (name_b, series[1])),
                                  ((255, 193, 7), (38, 198, 218)), (24, 360)):
-        d.text((x, 58), f"{name} {s[-1]:+.2f}%", font=font(21, True), fill=col)
-        pts = [(left + i * (right - left) / max(len(s) - 1, 1), y(v))
-               for i, v in enumerate(s)]
-        d.line(pts, fill=col, width=3)
-    d.text((24, H - 44), "both lines = % change from chart start",
+        d.text((x*s, 58*s), f"{name} {vals[-1]:+.2f}%", font=font(21, True), fill=col)
+        pts = [(left + i * (right - left) / max(len(vals) - 1, 1), y(v))
+               for i, v in enumerate(vals)]
+        d.line(pts, fill=col, width=max(1, round(3*s)), joint="curve")
+    d.text((24*s, H - 44*s), "both lines = % change from chart start",
            font=font(18), fill=(150, 175, 160))
-    buf = _io.BytesIO(); img.save(buf, "PNG")
+    if img.size != out_sz:
+        img = img.resize(out_sz, Image.LANCZOS)
+    buf = _io.BytesIO(); img.save(buf, "PNG", optimize=True)
     return buf.getvalue()
 
-
-async def make_compare(raw_a: str, raw_b: str, tf: str):
+async def make_compare(raw_a: str, raw_b: str, tf: str, opts=None):
     name_a, candles_a = await _candles_for(raw_a, tf)
     name_b, candles_b = await _candles_for(raw_b, tf)
     if len(candles_a) < 5 or len(candles_b) < 5:
         return None
-    return name_a, name_b, render_compare_png(name_a, candles_a, name_b, candles_b, tf)
+    return name_a, name_b, render_compare_png(name_a, candles_a, name_b, candles_b, tf, opts)
 
 
 async def make_grid(raw_symbols, tf: str, opts=None):
-    """Up to 4 charts in one image, 2x2. Items can be (symbol, tf) pairs
+    """Up to 6 charts in one image. Items can be (symbol, tf) pairs
     for one symbol across timeframes, or plain symbols at one tf."""
     from PIL import Image
     items = raw_symbols[:6]
-    # render each chart at its cell size, never squeeze a full chart
-    cell = (960, 1080) if len(items) == 2 else (640, 540) if len(items) > 4 else (960, 540)
-    cell_opts = dict(opts or {}, _wh=cell, _clean=True)
+    cols = 3 if len(items) > 4 else 2
+    rows = (len(items) + cols - 1) // cols
+    # Old base layout was 1920x1080. Quality scales the delivered
+    # grid, and each cell is rendered 1.5x its delivered size for
+    # Sharp/Max, then Lanczos-downscaled into place. Fast is direct.
+    _render_sz, (out_w, out_h) = _quality_sizes(opts)
+    cell_w, cell_h = out_w // cols, out_h // rows
+    base_cell_w = 1920 // cols
+    render_scale = 1 if _chart_quality(opts) == "fast" else 1.5
+    render_cell = (round(cell_w * render_scale),
+                   round(cell_h * render_scale))
+    cell_opts = dict(opts or {}, _wh=render_cell, _clean=True,
+                     _clean_base_w=base_cell_w)
     made = []
     for idx, raw in enumerate(items):
         symbol, item_tf = raw if isinstance(raw, tuple) else (raw, tf)
@@ -1349,14 +1397,14 @@ async def make_grid(raw_symbols, tf: str, opts=None):
     # Layout from the requested count, not the survivors: resizing a
     # chart rendered for a 3-col cell into a 2-col cell distorted it
     # whenever one symbol failed.
-    cols = 3 if len(items) > 4 else 2
-    rows = (len(items) + cols - 1) // cols
-    cell_w, cell_h = 1920 // cols, 1080 // rows
-    grid = Image.new("RGB", (1920, 1080), (17, 21, 33))
+    grid = Image.new("RGB", (out_w, out_h), (17, 21, 33))
+    gap = max(2, round(2 * out_w / 1920))
     for idx, chart in enumerate(made):
         im = Image.open(_io.BytesIO(chart[2]))
-        if im.size != (cell_w - 4, cell_h - 4):
-            im = im.resize((cell_w - 4, cell_h - 4))
-        grid.paste(im, ((idx % cols) * cell_w + 2, (idx // cols) * cell_h + 2))
-    buf = _io.BytesIO(); grid.save(buf, "PNG")
+        target = (cell_w - gap * 2, cell_h - gap * 2)
+        if im.size != target:
+            im = im.resize(target, Image.LANCZOS)
+        grid.paste(im, ((idx % cols) * cell_w + gap,
+                        (idx // cols) * cell_h + gap))
+    buf = _io.BytesIO(); grid.save(buf, "PNG", optimize=True)
     return [f"{c[0]} {c[1]}" for c in made], buf.getvalue()

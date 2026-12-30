@@ -29,6 +29,14 @@ class DashboardTests(unittest.TestCase):
         self.assertIn(".segwrap::before{content:\"\";position:absolute;left:4px;",
                       dashboard.PAGE)
 
+    def test_chart_quality_default_and_migration(self):
+        self.assertEqual(dashboard.DEFAULTS["chart_size"], "Sharp")
+        self.assertIn("['Fast','Sharp','Max 4K']", dashboard.PAGE)
+        for old, new in (("hd", "Fast"), ("fhd", "Sharp"),
+                         ("4k", "Max 4K"), ("Sharp", "Sharp")):
+            self.assertEqual(
+                dashboard._clean_setting("chart_size", old), new)
+
     def test_page_matches_source_file(self):
         with open("dashboard-page.html", encoding="utf-8") as fh:
             self.assertEqual(dashboard.PAGE, fh.read())
