@@ -33,7 +33,7 @@ from learn import (  # noqa: F401
 from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status,
     NEWS_CHANNEL_ID, FOREX_CHAT_CHANNEL_ID, news_score, news_impact,
-    news_channels, same_story, IMPACT_WARN_MIN, IMPACT_EMBED_COLOR, impact_card_png,
+    news_channels, same_story, IMPACT_WARN_MIN, impact_card_png,
     result_card_png, result_verdict, market_reaction_text, currency_verdict,
     REACTION_SYMBOLS,
     extract_news_image, news_topic, clean_news_summary)
@@ -149,54 +149,33 @@ def _is_demo_news_command(prompt):
 def demo_news_messages(now=None):
     """DEMO High warning + result payloads for forex-chat.
 
-    Both cards say DEMO in the content, author, title and image, so
-    a test can never be mistaken for a real NFP release."""
+    Image only, plus one countdown line on the warning (the live
+    relative timestamp needs text). No embed, so nothing repeats
+    what the card already shows. DEMO is in the content and the
+    card image, so a test can never look like a real release."""
     now = now or _dt.datetime.now(_dt.timezone.utc)
     if now.tzinfo is None:
         now = now.replace(tzinfo=_dt.timezone.utc)
     when = now + _dt.timedelta(minutes=IMPACT_WARN_MIN)
     title = "DEMO · USD Non-Farm Employment Change"
     forecast, previous, actual = "200K", "180K", "256K"
+    note = "DEMO test only - not a real event."
 
-    warning = discord.Embed(
-        title=title, color=IMPACT_EMBED_COLOR,
-        description=(f"in {IMPACT_WARN_MIN} min · "
-                     f"<t:{int(when.timestamp())}:R> · "
-                     f"{when.astimezone(NY_TZ):%H:%M} New York"))
-    warning.set_author(name="DEMO · HIGH IMPACT")
     warning_file = discord.File(_io.BytesIO(impact_card_png(
         "High", title,
         f"DEMO · in {IMPACT_WARN_MIN} min · "
         f"{when.astimezone(NY_TZ):%H:%M} New York",
         forecast, previous)), filename="demo-impact-card.png")
-    warning.set_image(url="attachment://demo-impact-card.png")
-    warning.add_field(name="Forecast", value=forecast)
-    warning.add_field(name="Previous", value=previous)
-    warning.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
+    warning = f"{note} · Starts <t:{int(when.timestamp())}:R>"
 
-    verdict = result_verdict(actual, forecast,
-                             "Non-Farm Employment Change")
     verdict_text = currency_verdict(
         "USD", "Non-Farm Employment Change", actual, forecast)
     reaction = "Demo move: Gold -0.42% · EURUSD -0.10% · GBPUSD -0.08%"
-    result = discord.Embed(
-        title=f"{title} result", color=IMPACT_EMBED_COLOR,
-        description=f"**{verdict}** · Actual {actual} vs Forecast {forecast}")
-    result.set_author(name="DEMO · HIGH IMPACT RESULT")
     result_file = discord.File(_io.BytesIO(result_card_png(
         "High", f"{title} result", actual, forecast, previous,
         reaction, verdict_text)), filename="demo-result-card.png")
-    result.set_image(url="attachment://demo-result-card.png")
-    result.add_field(name="Actual", value=actual)
-    result.add_field(name="Forecast", value=forecast)
-    result.add_field(name="Previous", value=previous)
-    result.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
-    result.add_field(name="What changed since the warning",
-                     value=f"{verdict_text}\n{reaction}", inline=False)
 
-    note = "DEMO test only - not a real event."
-    return [(note, warning, warning_file),
-            (note, result, result_file)]
+    return [(warning, warning_file), (note, result_file)]
 
 
 def killzone_message(name, now):
@@ -235,9 +214,9 @@ def session_message(hour, now):
 
 async def send_demo_news(channel, now=None):
     """Send the demo pair with every ping switched off."""
-    for content, embed, file in demo_news_messages(now):
+    for content, file in demo_news_messages(now):
         await channel.send(
-            content, embed=embed, file=file,
+            content, file=file,
             allowed_mentions=discord.AllowedMentions(
                 everyone=False, roles=False, users=False))
     return 2
@@ -525,21 +504,16 @@ class PepeLordBot(discord.Client):
                         mins = (when - now).total_seconds() / 60
                         if ch and IMPACT_WARN_MIN - 2 <= mins <= IMPACT_WARN_MIN + 2 and key not in sent:
                             high = e.get("impact") == "High"
-                            emb = discord.Embed(title=f"{e['country']} {e.get('title','')}",
-                                color=IMPACT_EMBED_COLOR,
-                                description=(f"in {IMPACT_WARN_MIN} min · "
-                                             f"<t:{int(when.timestamp())}:R> · "
-                                             f"{when.astimezone(NY_TZ):%H:%M} New York"))
-                            emb.set_author(name="HIGH IMPACT" if high else "MEDIUM IMPACT")
+                            # Image only + one countdown line. No
+                            # embed: its title/fields repeated the
+                            # card. The relative timestamp is the
+                            # only part that needs text.
+                            content = f"Starts <t:{int(when.timestamp())}:R>"
                             banner = discord.File(_io.BytesIO(impact_card_png(
-                                e["impact"], emb.title,
+                                e["impact"], f"{e['country']} {e.get('title','')}",
                                 f"in {IMPACT_WARN_MIN} min · {when.astimezone(NY_TZ):%H:%M} New York",
                                 e.get("forecast"), e.get("previous"))),
                                 filename="impact-card.png")
-                            emb.set_image(url="attachment://impact-card.png")
-                            emb.add_field(name="Forecast", value=e.get("forecast") or "-")
-                            emb.add_field(name="Previous", value=e.get("previous") or "-")
-                            emb.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
                             # Price snapshot for the result card's
                             # "what changed" line. Failures leave
                             # gaps, the line then says pending.
@@ -555,25 +529,15 @@ class PepeLordBot(discord.Client):
                             if high:
                                 # The one intentional @everyone in the bot.
                                 await _send_once(sent, key, lambda: ch.send(
-                                    "@everyone", embed=emb, file=banner,
+                                    "@everyone " + content, file=banner,
                                     allowed_mentions=discord.AllowedMentions(
                                         everyone=True, roles=False, users=False)))
                             else:
                                 await _send_once(sent, key,
-                                                 lambda: ch.send(embed=emb, file=banner))
+                                                 lambda: ch.send(content, file=banner))
                         # Hold the result until the actual lands,
                         # deadline 45 min after the event.
                         if ch and -45 <= mins <= -3 and sent.get(key + "done") is None and key in sent and (e.get("actual") or mins <= -40):
-                            verdict = result_verdict(e.get("actual"),
-                                                     e.get("forecast"),
-                                                     e.get("title"))
-                            emb = discord.Embed(
-                                title=f"{e['country']} {e.get('title','')} result",
-                                color=IMPACT_EMBED_COLOR,
-                                description=(f"**{verdict}** · Actual "
-                                             f"{e.get('actual') or 'pending'} vs "
-                                             f"Forecast {e.get('forecast') or '-'}"))
-                            emb.set_author(name=f"{e['impact'].upper()} IMPACT RESULT")
                             after = {}
                             for sym in REACTION_SYMBOLS:
                                 try:
@@ -587,22 +551,17 @@ class PepeLordBot(discord.Client):
                             verdict_text = currency_verdict(
                                 e.get("country"), e.get("title"),
                                 e.get("actual"), e.get("forecast"))
+                            # Image only: verdict, numbers and
+                            # what-changed are all on the card.
                             card = discord.File(_io.BytesIO(result_card_png(
-                                e["impact"], emb.title, e.get("actual"),
-                                e.get("forecast"), e.get("previous"),
-                                reaction, verdict_text)),
+                                e["impact"],
+                                f"{e['country']} {e.get('title','')} result",
+                                e.get("actual"), e.get("forecast"),
+                                e.get("previous"), reaction,
+                                verdict_text)),
                                 filename="result-card.png")
-                            emb.set_image(url="attachment://result-card.png")
-                            emb.add_field(name="Actual", value=e.get("actual") or "pending")
-                            emb.add_field(name="Forecast", value=e.get("forecast") or "-")
-                            emb.add_field(name="Previous", value=e.get("previous") or "-")
-                            emb.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
-                            emb.add_field(
-                                name="What changed since the warning",
-                                value=f"{verdict_text}\n{reaction}",
-                                inline=False)
                             await _send_once(sent, key + "done",
-                                             lambda: ch.send(embed=emb, file=card))
+                                             lambda: ch.send(file=card))
             except Exception:
                 pass
             await asyncio.sleep(60)

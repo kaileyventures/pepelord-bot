@@ -365,11 +365,11 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
         src = open("bot.py").read()
         self.assertIn("IMPACT_WARN_MIN - 2 <= mins <= IMPACT_WARN_MIN + 2", src)
         self.assertIn("<t:{int(when.timestamp())}:R>", src)
-        # Banner colour only: no extra card stripe, neutral embed border.
-        self.assertEqual(news.IMPACT_EMBED_COLOR, 0x2B2D31)
-        # Real warning/result + demo warning/result.
-        self.assertEqual(src.count("color=IMPACT_EMBED_COLOR"), 4)
-        self.assertNotIn('color=IMPACT_COLORS[e["impact"]]', src)
+        # Image only + countdown line: no embed repeating the card.
+        self.assertNotIn("color=IMPACT_EMBED_COLOR", src)
+        self.assertNotIn('emb.add_field(name="Forecast"', src)
+        self.assertNotIn('emb.add_field(name="Actual"', src)
+        self.assertIn("ch.send(file=card)", src)
         from PIL import Image
         import io
         for impact in ("High", "Medium"):
@@ -423,7 +423,7 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
         # Actual refresh around event, result held until it lands.
         self.assertIn("force=True", src)
         self.assertIn("-45 <= mins <= -3", src)
-        self.assertIn("IMPACT RESULT", src)
+        self.assertNotIn("IMPACT RESULT", src)  # on the card image
 
     async def test_83g_demo_news_admin_only_no_ping(self):
         import types
@@ -442,14 +442,13 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
                           tzinfo=dt.timezone.utc)
         payloads = botmod.demo_news_messages(now)
         self.assertEqual(len(payloads), 2)
+        # Image only + countdown line, no embed duplicate text.
         self.assertIn(f"<t:{int((now + dt.timedelta(minutes=15)).timestamp())}:R>",
-                      payloads[0][1].description)
-        for content, embed, file in payloads:
+                      payloads[0][0])
+        for content, file in payloads:
             self.assertIn("DEMO", content)
-            self.assertIn("DEMO", embed.author.name)
-            self.assertIn("DEMO", embed.title)
-            self.assertNotIn("@everyone",
-                             content + embed.title + embed.description)
+            self.assertNotIn("@everyone", content)
+            self.assertNotIn("Forecast", content)
             self.assertTrue(file.filename.startswith("demo-"))
             self.assertTrue(file.fp.read(8).startswith(b"\x89PNG"))
 
@@ -467,6 +466,8 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
         await botmod.send_demo_news(FakeChannel(), now)
         self.assertEqual(len(sent), 2)
         for _content, kwargs in sent:
+            self.assertNotIn("embed", kwargs)
+            self.assertIn("file", kwargs)
             mentions = kwargs["allowed_mentions"]
             self.assertFalse(mentions.everyone)
             self.assertFalse(mentions.roles)
