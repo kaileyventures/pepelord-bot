@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-30
+### Fixed
+- Chart Roast and Screenshot to Chart no longer need an upload: reply to any chart and tag `roast this chart` / `live chart`, or right-click / long-press the chart > Apps > Roast this chart / Live chart from this. `/chartroast` and `/screenshotchart` image is optional now, skipped image uses the latest chart in the channel (Discord slash commands carry no reply reference, so the reply says which chart was picked), embed images work too
 ### Added
 - Chart Roast: attach a chart screenshot and tag the bot `roast this chart` or `/chartroast`, setup gets roasted then analysed (structure, level, confirm/invalidate, risk), vision brain reads the real image
 - Screenshot to Chart (`live chart`, `/screenshotchart`): symbol and timeframe read off a screenshot, live chart of the same pair sent back, unreadable screenshots ask instead of guessing

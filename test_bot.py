@@ -1,4 +1,5 @@
 import asyncio
+import types
 import unittest
 
 import bot
@@ -251,6 +252,76 @@ class ChartTests(unittest.TestCase):
         candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
         png = bot.render_chart_png("TEST", "1h", candles)
         self.assertTrue(png.startswith(b"\x89PNG"))
+
+
+class TestChartImageNoUpload(unittest.TestCase):
+    def _bot(self):
+        b = object.__new__(bot.PepeLordBot)
+        b.session = None
+        return b
+
+    def _att(self, data=b"png"):
+        async def read():
+            return data
+        return types.SimpleNamespace(content_type="image/png", size=len(data),
+                                     read=read)
+
+    def _msg(self, attachments=(), embeds=(), ref=None):
+        reference = (types.SimpleNamespace(resolved=ref, message_id=1)
+                     if ref is not None else None)
+        return types.SimpleNamespace(attachments=list(attachments),
+                                     embeds=list(embeds),
+                                     reference=reference, jump_url="jump")
+
+    def test_slash_image_optional_and_context_menus(self):
+        self.assertEqual([(p.name, p.required)
+                          for p in bot.chartroast_cmd.parameters],
+                         [("image", False), ("note", False)])
+        self.assertEqual([(p.name, p.required)
+                          for p in bot.screenshotchart_cmd.parameters],
+                         [("image", False)])
+        names = [c.name for c in bot.bot.tree.get_commands()]
+        self.assertIn("Roast this chart", names)
+        self.assertIn("Live chart from this", names)
+
+    def test_replied_attachment_and_embed_image(self):
+        b = self._bot()
+        chart = self._msg(attachments=[self._att(b"chart")])
+        reply = self._msg(ref=chart)
+        self.assertEqual(asyncio.run(b._image_from(reply)),
+                         (b"chart", "image/png"))
+
+        async def fake_download(url):
+            return (b"embed", "image/png") if url == "u" else None
+        b._download_image = fake_download
+        embed = types.SimpleNamespace(
+            image=types.SimpleNamespace(proxy_url="u", url=None),
+            thumbnail=None)
+        reply2 = self._msg(ref=self._msg(embeds=[embed]))
+        self.assertEqual(asyncio.run(b._image_from(reply2)),
+                         (b"embed", "image/png"))
+
+    def test_slash_no_image_uses_latest_channel_chart(self):
+        b = self._bot()
+        chart = self._msg(attachments=[self._att(b"latest")])
+
+        class Channel:
+            async def history(self, limit=25):
+                yield types.SimpleNamespace(attachments=[], embeds=[])
+                yield chart
+        interaction = types.SimpleNamespace(channel=Channel(), message=None)
+        got, src = asyncio.run(b._interaction_image(interaction))
+        self.assertEqual(got, (b"latest", "image/png"))
+        self.assertIs(src, chart)
+
+        class Empty:
+            async def history(self, limit=25):
+                if False:
+                    yield None
+        interaction.channel = Empty()
+        got, src = asyncio.run(b._interaction_image(interaction))
+        self.assertIsNone(got)
+        self.assertIsNone(src)
 
 
 if __name__ == "__main__":

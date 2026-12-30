@@ -401,9 +401,45 @@ class PepeLordBot(discord.Client):
         self.memory[key].append((BOT_NAME, reply[:500]))
         return reply
 
+    async def _download_image(self, url):
+        if not url or not self.session:
+            return None
+        try:
+            async with self.session.get(
+                    url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0]
+                if resp.status != 200 or not ctype.startswith("image/"):
+                    return None
+                data = await resp.read()
+        except Exception:
+            return None
+        if not data or len(data) > 8 * 1024 * 1024:
+            return None
+        return data, ctype
+
+    async def _image_from_message(self, src):
+        """First attachment or embed image on one message, or None."""
+        for att in getattr(src, "attachments", []) or []:
+            if (att.content_type or "").startswith("image/") \
+                    and att.size <= 8 * 1024 * 1024:
+                try:
+                    return await att.read(), att.content_type
+                except Exception:
+                    return None
+        for embed in getattr(src, "embeds", []) or []:
+            for part in (getattr(embed, "image", None),
+                         getattr(embed, "thumbnail", None)):
+                url = getattr(part, "proxy_url", None) or getattr(part, "url", None)
+                got = await self._download_image(url)
+                if got:
+                    return got
+        return None
+
     async def _image_from(self, message):
-        """First image attached here or on the quoted message, or None."""
-        sources = [message]
+        """Image here or on the replied-to (quoted) message, or None."""
+        got = await self._image_from_message(message)
+        if got:
+            return got
         ref = message.reference.resolved if message.reference else None
         if ref is None and message.reference and message.reference.message_id:
             try:
@@ -411,33 +447,54 @@ class PepeLordBot(discord.Client):
                     message.reference.message_id)
             except Exception:
                 ref = None
-        if ref is not None:
-            sources.append(ref)
-        for src in sources:
-            for att in getattr(src, "attachments", []) or []:
-                if (att.content_type or "").startswith("image/") \
-                        and att.size <= 8 * 1024 * 1024:
-                    try:
-                        return await att.read(), att.content_type
-                    except Exception:
-                        return None
-        return None
+        return await self._image_from_message(ref) if ref is not None else None
+
+    async def _latest_channel_image(self, channel, limit=25):
+        """Latest chart image in channel. Slash commands carry no reply
+        reference in Discord, so reply + /chartroast lands here; the
+        exact-chart routes are reply+tag and right-click > Apps."""
+        try:
+            async for msg in channel.history(limit=limit):
+                got = await self._image_from_message(msg)
+                if got:
+                    return got, msg
+        except Exception:
+            pass
+        return None, None
+
+    async def _interaction_image(self, interaction, image=None, message=None):
+        """Uploaded image if given, else target/replied message image,
+        else latest channel image. Returns ((bytes, type), source_msg)."""
+        if image is not None:
+            if not (image.content_type or "").startswith("image/"):
+                return None, None
+            try:
+                return (await image.read(), image.content_type), None
+            except Exception:
+                return None, None
+        target = message or getattr(interaction, "message", None)
+        if target is not None:
+            return await self._image_from(target), target
+        return await self._latest_channel_image(interaction.channel)
+
+    async def roast_image(self, guild_id, user_name, got, note=""):
+        reply = await self.brain.ask_image(
+            self.mode_for(guild_id), got[0], got[1],
+            roast_prompt(user_name, note))
+        return reply or ("My vision brain is out of quota rn bro, roast "
+                         "postponed. Try again in a bit.")
 
     async def chart_roast_reply(self, message, prompt):
         got = await self._image_from(message)
         if not got:
-            return "Attach the chart screenshot bro, I cannot roast a chart I cannot see."
-        reply = await self.brain.ask_image(
-            self.mode_for(message.guild.id if message.guild else None),
-            got[0], got[1],
-            roast_prompt(message.author.display_name, prompt))
-        return reply or ("My vision brain is out of quota rn bro, roast "
-                         "postponed. Try again in a bit.")
+            return ("Reply to the chart and tag me `roast this chart`, or "
+                    "right-click / long-press the chart > Apps > "
+                    "Roast this chart. No upload needed bro.")
+        return await self.roast_image(
+            message.guild.id if message.guild else None,
+            message.author.display_name, got, prompt)
 
-    async def screenshot_chart_reply(self, message, prompt):
-        got = await self._image_from(message)
-        if not got:
-            return None
+    async def screenshot_image_reply(self, got):
         seen = await self.brain.ask_image("full", got[0], got[1],
                                           detect_prompt())
         found = parse_detected(seen)
@@ -454,6 +511,14 @@ class PepeLordBot(discord.Client):
         return (f"That screenshot is {display} {tf}. Live one, "
                 f"{fmt_price(last)} ({change:+.2f}%).",
                 discord.File(_io.BytesIO(png), filename="chart.png"))
+
+    async def screenshot_chart_reply(self, message, prompt):
+        got = await self._image_from(message)
+        if not got:
+            return ("Reply to the chart and tag me `live chart`, or "
+                    "right-click / long-press the chart > Apps > "
+                    "Live chart from this. No upload needed bro.")
+        return await self.screenshot_image_reply(got)
 
     async def prediction_reply(self, message, prompt):
         low = prompt.lower()
@@ -818,9 +883,9 @@ def help_embed():
     e.add_field(name="/ask question", inline=False, value="Ask anything, get a proper answer with an example. Tagging me works the same. Tell me a fact about u and I remember it.")
     e.add_field(name="/roast member [topic]", inline=False, value="Roast someone, sarcastically.")
     e.add_field(name="Chart Roast", inline=False,
-        value="Attach a chart screenshot and tag me: `roast this chart`. I roast the setup, then analyse structure, level, confirm/invalidate and risk. Or `/chartroast`.")
+        value="Reply to any chart and tag me: `roast this chart`. Or right-click / long-press the chart > Apps > Roast this chart. No upload needed. I roast the setup, then analyse structure, level, confirm/invalidate and risk. `/chartroast` also works, image optional.")
     e.add_field(name="Screenshot to Chart", inline=False,
-        value="Attach someone's chart screenshot and tag me: `live chart`. I read the symbol off it and send my live chart of the same pair. Or `/screenshotchart`.")
+        value="Reply to someone's chart and tag me: `live chart`. Or right-click / long-press it > Apps > Live chart from this. No upload needed. I read the symbol off it and send my live chart of the same pair. `/screenshotchart` also works, image optional.")
     e.add_field(name="BTC Prediction Game", inline=False,
         value="`start prediction 15` opens a 15 min round, `predict up` / `predict down` votes, right call +10 pts, `prediction leaderboard` shows points. Or `/predict`.")
     e.add_field(name="Whale + Session Timer", inline=False,
@@ -1007,44 +1072,73 @@ async def ping(interaction: discord.Interaction):
         f"Alive, {round(bot.latency * 1000)}ms. Brain: {status}.", ephemeral=True)
 
 
-@bot.tree.command(name="chartroast", description="Roast + analyse a chart screenshot")
-@app_commands.describe(image="Chart screenshot", note="Anything to add? (optional)")
-async def chartroast_cmd(interaction: discord.Interaction,
-                         image: discord.Attachment, note: str = ""):
+async def _roast_interaction(interaction, image=None, note="", message=None):
     await interaction.response.defer()
-    if not (image.content_type or "").startswith("image/"):
-        await interaction.followup.send("That is not an image bro.")
-        return
-    reply = await bot.brain.ask_image(
-        bot.mode_for(interaction.guild_id), await image.read(),
-        image.content_type,
-        roast_prompt(interaction.user.display_name, note))
-    await interaction.followup.send(
-        (reply or "My vision brain is out of quota rn bro, try again in a bit.")[:1900])
-
-
-@bot.tree.command(name="screenshotchart", description="Live chart from a screenshot")
-@app_commands.describe(image="Chart screenshot to read the symbol from")
-async def screenshotchart_cmd(interaction: discord.Interaction,
-                              image: discord.Attachment):
-    await interaction.response.defer()
-    seen = await bot.brain.ask_image("full", await image.read(),
-                                     image.content_type, detect_prompt())
-    found = parse_detected(seen)
-    if not found:
+    got, src = await bot._interaction_image(interaction, image, message)
+    if not got:
         await interaction.followup.send(
-            "I cannot read the symbol off that screenshot bro. Tell me the pair.")
+            "Reply to the chart and tag me `roast this chart`, or "
+            "right-click / long-press the chart > Apps > Roast this "
+            "chart. No upload needed bro.")
         return
-    display, tf = found
-    made = await make_chart(display, tf, opts=await bot.chart_opts(display))
-    if not made:
-        await interaction.followup.send(f"Read {display} {tf}, live feed said no bro.")
+    reply = await bot.roast_image(interaction.guild_id,
+                                  interaction.user.display_name, got, note)
+    # Slash has no reply reference, so say which chart was picked.
+    prefix = (f"Roasting this chart: {src.jump_url}\n"
+              if src is not None and message is None and image is None
+              and getattr(src, "jump_url", None) else "")
+    await interaction.followup.send((prefix + reply)[:1900])
+
+
+async def _screenshot_interaction(interaction, image=None, message=None):
+    await interaction.response.defer()
+    got, src = await bot._interaction_image(interaction, image, message)
+    if not got:
+        await interaction.followup.send(
+            "Reply to the chart and tag me `live chart`, or "
+            "right-click / long-press the chart > Apps > Live chart "
+            "from this. No upload needed bro.")
         return
-    display, tf, png, last, change = made
-    bot.bump("charts")
-    await interaction.followup.send(
-        f"That screenshot is {display} {tf}. Live one, {fmt_price(last)} ({change:+.2f}%).",
-        file=discord.File(_io.BytesIO(png), filename="chart.png"))
+    out = await bot.screenshot_image_reply(got)
+    if isinstance(out, tuple):
+        prefix = (f"From this chart: {src.jump_url}\n"
+                  if src is not None and message is None and image is None
+                  and getattr(src, "jump_url", None) else "")
+        await interaction.followup.send(prefix + out[0], file=out[1])
+    else:
+        await interaction.followup.send(out[:1900])
+
+
+@bot.tree.command(name="chartroast",
+                  description="Roast + analyse a chart (no upload needed)")
+@app_commands.describe(
+    image="Optional, skip it and I use the latest chart in this channel",
+    note="Anything to add? (optional)")
+async def chartroast_cmd(interaction: discord.Interaction,
+                         image: discord.Attachment | None = None,
+                         note: str = ""):
+    await _roast_interaction(interaction, image, note)
+
+
+@bot.tree.command(name="screenshotchart",
+                  description="Live chart from a screenshot (no upload needed)")
+@app_commands.describe(
+    image="Optional, skip it and I use the latest chart in this channel")
+async def screenshotchart_cmd(interaction: discord.Interaction,
+                              image: discord.Attachment | None = None):
+    await _screenshot_interaction(interaction, image)
+
+
+@bot.tree.context_menu(name="Roast this chart")
+async def roast_context(interaction: discord.Interaction,
+                        message: discord.Message):
+    await _roast_interaction(interaction, message=message)
+
+
+@bot.tree.context_menu(name="Live chart from this")
+async def live_context(interaction: discord.Interaction,
+                       message: discord.Message):
+    await _screenshot_interaction(interaction, message=message)
 
 
 @bot.tree.command(name="predict", description="BTC up/down prediction game")

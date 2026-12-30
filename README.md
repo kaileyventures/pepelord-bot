@@ -68,8 +68,8 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | <img src="assets/icons/spark.svg" width="20" alt=""> | **Relevance first** | A greeting gets a greeting back. Market talk only when you bring up trading |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Weekend market clock** | Knows forex, gold and indices close Friday 5pm to Sunday 5pm New York, only crypto runs 24/7 |
 | <img src="assets/icons/chat.svg" width="20" alt=""> | **Quoted context** | Tag him on someone else's message and he reads that message as the topic |
-| <img src="assets/icons/laugh.svg" width="20" alt=""> | **Chart Roast** | Attach a chart screenshot, tag him `roast this chart`: one roast line about the setup, then structure, key level, confirm/invalidate and risk. Vision brain reads the actual image |
-| <img src="assets/icons/chart.svg" width="20" alt=""> | **Screenshot to Chart** | Attach someone's chart screenshot, tag him `live chart`: he reads the symbol and timeframe off it and sends his own live chart. Unreadable means he asks, never guesses |
+| <img src="assets/icons/laugh.svg" width="20" alt=""> | **Chart Roast** | Reply to any chart in chat and tag him `roast this chart`, or right-click / long-press the chart > Apps > Roast this chart (no upload): one roast line about the setup, then structure, key level, confirm/invalidate and risk. Vision brain reads the actual image |
+| <img src="assets/icons/chart.svg" width="20" alt=""> | **Screenshot to Chart** | Reply to someone's chart and tag him `live chart`, or right-click / long-press it > Apps > Live chart from this (no upload): he reads the symbol and timeframe off it and sends his own live chart. Unreadable means he asks, never guesses |
 | <img src="assets/icons/target.svg" width="20" alt=""> | **BTC Prediction Game** | `start prediction 15`, vote `predict up` / `predict down`, right call +10 points, persistent leaderboard |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Whale Alert** | BTC moves 1% or more in 15 minutes (both settings adjustable) and he posts it once in the crypto chat channel (`899530443064479794`, `whale_channel` setting), 30 min cooldown |
 | <img src="assets/icons/book.svg" width="20" alt=""> | **Session Timer** | ICT killzone starts post on weekdays, New York time: London 02:00, NY AM 07:00, London close 10:00, NY PM 13:30, Asian 20:00 |
@@ -87,8 +87,8 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | `/news` | Today's economic calendar, high and medium impact, New York time |
 | `/ping` | Check if he is alive and which brains are set |
 | `/heatmap` | Forex strength heatmap image |
-| `/chartroast image` | Roast + analyse a chart screenshot |
-| `/screenshotchart image` | Live chart of the symbol read off a screenshot |
+| `/chartroast [image] [note]` | Roast + analyse a chart, image optional: skip it and he roasts the latest chart in the channel. Exact chart: reply to it and tag `roast this chart`, or right-click / long-press it > Apps > Roast this chart |
+| `/screenshotchart [image]` | Live chart of the symbol read off a chart, image optional: skip it and he uses the latest chart in the channel. Exact chart: reply and tag `live chart`, or right-click / long-press > Apps > Live chart from this |
 | `/predict start/up/down/leaderboard` | BTC prediction game |
 | `/sessions` | Killzone session timer, next one included |
 | Tag: `alert gold 3650` | Price alert, bot DMs you when it hits. `my alerts`, `remove alerts` |
@@ -175,8 +175,10 @@ Calendar is today, high and medium impact, New York time. High impact USD, EUR a
 **Chart Roast, Screenshot to Chart, Prediction, Whale, Sessions**
 
 ```text
-@Pepe Lord roast this chart        (chart screenshot attached, or tagged on one)
-@Pepe Lord live chart              (screenshot attached: symbol read, live chart sent)
+@Pepe Lord roast this chart        (as a reply to any chart message, no upload)
+Right-click / long-press chart > Apps > Roast this chart   (exact chart, no upload)
+@Pepe Lord live chart              (as a reply to a chart: symbol read, live chart sent)
+Right-click / long-press chart > Apps > Live chart from this
 @Pepe Lord start prediction 15
 @Pepe Lord predict up
 @Pepe Lord prediction leaderboard
