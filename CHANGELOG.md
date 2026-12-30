@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 ### Fixed
+- Host switch Altare to SillyDev no longer fails with tokens not set: Altare reserves ALTARE_TOKEN so it cannot exist on Altare, the switch now needs only the SillyDev token there and SillyDev stops Altare after settings sync
 - Chart Roast and Screenshot to Chart no longer need an upload: reply to any chart and tag `roast this chart` / `live chart`, or right-click / long-press the chart > Apps > Roast this chart / Live chart from this. `/chartroast` and `/screenshotchart` image is optional now, skipped image uses the latest chart in the channel (Discord slash commands carry no reply reference, so the reply says which chart was picked), embed images work too
 ### Added
 - Chart Roast: attach a chart screenshot and tag the bot `roast this chart` or `/chartroast`, setup gets roasted then analysed (structure, level, confirm/invalidate, risk), vision brain reads the real image
