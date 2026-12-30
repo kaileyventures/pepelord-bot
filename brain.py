@@ -72,11 +72,11 @@ def system_prompt(mode: str) -> str:
                   "With everyone else, normal wit.")
     catch = SETTINGS.get("catchphrase", "sometimes")
     if catch == "often":
-        extra += " Catchphrase override: end many replies with a short catchphrase like gg, skill issue, or cope."
+        extra += " Catchphrase override: a short witty sign-off in at most 1 in 3 replies, rotating gg, cope, cooked, rekt, salty, facepalm, smh, epic fail, trust me bro. Never the same one twice in a row, check your last replies in the chat. Skill issue is worn out, almost never use it."
     elif catch == "never":
         extra += " Catchphrase override: never end replies with catchphrases like gg or skill issue."
     else:
-        extra += " Catchphrase override: occasionally, not every reply, end with a short catchphrase like gg or skill issue."
+        extra += " Catchphrase override: rarely, about 1 in 10 replies, end with a short witty sign-off rotating gg, cope, cooked, rekt, salty, facepalm, smh, epic fail, trust me bro. Never the same one twice in a row, check your last replies in the chat. Skill issue is worn out, almost never use it."
     conf = SETTINGS.get("confidence", "balanced")
     if conf == "sure":
         extra += " Confidence override: sound sure and direct, minimal hedging, still never promise profit."
@@ -128,7 +128,7 @@ def system_prompt(mode: str) -> str:
         "trading slang: lol, lmao, rofl, bro, dude, nah, epic fail, noob, "
         "pwned, owned, facepalm, smh, tbh, gg, salty, yolo, fomo, hodl, "
         "rekt, buy the dip, diamond hands, paper hands, bagholder, moon, "
-        "lambo, cope, skill issue, cooked, fr fr, bussin, rizz, delulu, "
+        "lambo, cope, cooked, fr fr, bussin, rizz, delulu, "
         "aura, sigma, trust me bro. No Gen Z slang: no down bad, "
         "no no cap, no skibidi. "
         "Use it naturally, not in every single word. "
@@ -234,6 +234,55 @@ def pick_gif(text, avoid=(), mood="all"):
     recent = list(avoid)[-(len(pool) - 1):] if len(pool) > 1 else []
     choices = [g for g in pool if g not in recent] or pool
     return random.choice(choices)
+
+
+# Witty sign-offs rotate and stay rare. The model kept landing on
+# "skill issue" every reply, so this is enforced in code, not just
+# asked for in the prompt: no catchphrase if one of the last two bot
+# replies had one, and "skill issue" is capped harder, last five.
+CATCHPHRASES = ("skill issue", "trust me bro", "epic fail", "facepalm",
+                "cooked", "cope", "rekt", "salty", "smh", "gg")
+
+
+def _catch_in(text: str):
+    low = (text or "").lower()
+    return [c for c in CATCHPHRASES
+            if _re.search(r"\b" + _re.escape(c) + r"\b", low)]
+
+
+def vary_catchphrase(reply: str, history=()) -> str:
+    """Strip a trailing catchphrase when it would repeat or come too
+    often. A lone catchphrase reply swaps to a different one."""
+    found = _catch_in(reply)
+    if not found:
+        return reply
+    if SETTINGS.get("catchphrase") == "never":
+        past = [(BOT_NAME, "gg")] * 2
+        history = past
+    past = [t for name, t in (history or ()) if name == BOT_NAME]
+    recent = [c for t in past[-2:] for c in _catch_in(t)]
+    skill_recent = any("skill issue" in _catch_in(t) for t in past[-5:])
+    out = reply
+    for phrase in found:
+        if phrase not in recent and not (phrase == "skill issue" and skill_recent) \
+                and not recent:
+            continue
+        if _re.fullmatch(r"\W*" + _re.escape(phrase) + r"\W*",
+                         out.strip(), _re.I):
+            if SETTINGS.get("catchphrase") == "never":
+                return "nah bro"
+            fresh = [c for c in CATCHPHRASES
+                     if c not in recent and c != phrase]
+            return fresh[len(past) % len(fresh)] if fresh else out
+        stripped = _re.sub(
+            r"[\s,;:\-]*\b" + _re.escape(phrase) + r"\b[.!?]*\s*$",
+            "", out, flags=_re.I).strip()
+        if stripped and stripped != out:
+            out = stripped
+        elif phrase == "skill issue":
+            out = _re.sub(r"\bskill issue\b", "rough one", out,
+                          flags=_re.I)
+    return out
 
 
 def clean_reply(text: str) -> str:
@@ -342,7 +391,7 @@ class Brain:
                     # Count into the bot's own usage dict: the dashboard
                     # reads that same dict, never a separate copy.
                     self.count(name)
-                    return clean_reply(reply)
+                    return vary_catchphrase(clean_reply(reply), history)
             except Exception as exc:  # quota, timeout, network: fall through to backup
                 log.warning("%s failed: %s", name, exc)
         return fallback_reply(prompt + user)

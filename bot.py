@@ -23,7 +23,7 @@ from discord import app_commands
 
 import dashboard
 from brain import (  # noqa: F401
-    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
+    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, vary_catchphrase, CATCHPHRASES, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
 from charts import (  # noqa: F401
     fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price, _candles_for, make_compare, make_grid, render_compare_png)
 from config import (  # noqa: F401
@@ -41,7 +41,7 @@ from chart_roast import wants_roast, roast_prompt
 from screenshot_chart import wants_live_chart, detect_prompt, parse_detected
 from deez import has_deez, pick_deez
 from symbols import (  # noqa: F401
-    TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request)
+    TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request, is_trading_question, question_chart_request)
 
 
 @contextlib.asynccontextmanager
@@ -660,7 +660,7 @@ class PepeLordBot(discord.Client):
                 await message.reply("calendar feed is down rn bro, try again in a bit.", mention_author=False)
             return
         low_prompt = prompt.lower()
-        if self.settings["charts"] and (" vs " in low_prompt or "grid" in low_prompt):
+        if self.settings["charts"] and not is_trading_question(prompt) and (" vs " in low_prompt or "grid" in low_prompt):
             tf_m = _re.search(r"\b(\d+(?:m|h)|1d|1w|1mo)\b", low_prompt)
             tf = tf_m.group(1) if tf_m else "1h"
             found = [(m.start(), m.group(1))
@@ -698,7 +698,7 @@ class PepeLordBot(discord.Client):
                         self.bump("charts"); return
             await message.reply("compare/grid nahi banya bro, try: chart dxy vs eurusd 1h, or chart grid gold eurusd nas100 btc 1h.", mention_author=False)
             return
-        if "alert" in prompt.lower() and self.settings.get("price_alerts", True):
+        if "alert" in prompt.lower() and not is_trading_question(prompt) and self.settings.get("price_alerts", True):
             low = prompt.lower()
             mine = [a for a in load_alerts() if a["user"] == message.author.id]
             if any(w in low for w in ("my alerts", "list alert", "show alert")):
@@ -773,10 +773,44 @@ class PepeLordBot(discord.Client):
             await message.reply("no chart for that symbol bro, try /chart gold 1h.",
                                 mention_author=False)
             return
+        # Trading question ("can we sell gold from 3588"): answer first.
+        # Chart is made now only for its live price, attached after the
+        # answer below, never sent instead of an answer.
+        answer_chart = None
+        price_context = ""
+        q_req = question_chart_request(prompt) if self.settings["charts"] else None
+        if q_req:
+            self._last_symbol = getattr(self, "_last_symbol", {})
+            self._last_symbol[(message.channel.id, message.author.id)] = q_req[0]
+            cooldown = int(self.settings.get("chart_cooldown") or 0)
+            import time as _t
+            if not cooldown or _t.time() - getattr(self, "_chart_at", {}).get(message.author.id, 0) >= cooldown:
+                try:
+                    async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
+                        answer_chart = await make_chart(
+                            q_req[0],
+                            q_req[1] if q_req[1] != "1h" or "1h" in prompt.lower() else self.settings["chart_tf"],
+                            q_req[2] if q_req[2] != "none" else self.settings.get("chart_indicator", "none"),
+                            style="light" if q_req[4] else self.settings["chart_style"],
+                            count=150 if (q_req[3] or self.settings.get("chart_wide")) else int(self.settings.get("chart_candles", 90)),
+                            grid=q_req[5] and self.settings.get("chart_grid", True),
+                            wide=q_req[3] or bool(self.settings.get("chart_wide")),
+                            opts=await self.chart_opts(q_req[0]))
+                except Exception as e:
+                    print('answer chart error', repr(e), flush=True)
+                    answer_chart = None
+                if answer_chart:
+                    self._chart_at = getattr(self, "_chart_at", {})
+                    self._chart_at[message.author.id] = _t.time()
+                    price_context = (
+                        f"[live {answer_chart[0]} {answer_chart[1]} price "
+                        f"{fmt_price(answer_chart[3])} ({answer_chart[4]:+.2f}%). "
+                        f"Answer the trading question first, chart is attached "
+                        f"after your answer. Do not invent another price.] ")
         # If they tagged us ON someone else's message (reply-quote), that
         # quoted message IS the topic. Without it we answered blind and
         # AJ caught it: "I just tagged another persons message not my own".
-        brain_prompt = prompt
+        brain_prompt = price_context + prompt
         ref = message.reference.resolved if message.reference else None
         if ref is None and message.reference and message.reference.message_id:
             try:
@@ -799,7 +833,7 @@ class PepeLordBot(discord.Client):
                 message.channel.id,
                 message.guild.id if message.guild else None,
                 message.author.id, message.author.display_name, brain_prompt)
-        if (self.settings.get("gifs", True)
+        if (not answer_chart and self.settings.get("gifs", True)
                 and not any(w in (prompt + reply).lower() for w in
                             ("sad", "cry", "help me", "serious", "sorry", "died", "sick"))
                 and (self.settings.get("reaction_type", "emoji") in ("gif", "both")
@@ -815,7 +849,17 @@ class PepeLordBot(discord.Client):
                 pass
             reply = reply + "\n" + gif
             self.bump("gifs")
-        await message.reply(reply, mention_author=bool(self.settings.get("ping_author", False)))
+        if answer_chart:
+            display, tf, png, last, change = answer_chart
+            _pct = f" ({change:+.2f}%)" if self.settings.get("caption_pct", True) else ""
+            cap = f"{display} {tf}, {fmt_price(last)}{_pct}."
+            text = reply + "\n\n" + cap if len(reply) + len(cap) < 1950 else reply
+            await message.reply(text[:2000],
+                file=discord.File(_io.BytesIO(png), filename="chart.png"),
+                mention_author=bool(self.settings.get("ping_author", False)))
+            self.bump("charts")
+        else:
+            await message.reply(reply, mention_author=bool(self.settings.get("ping_author", False)))
         self.bump("replies")
 
 
@@ -894,7 +938,7 @@ def help_embed():
     e.add_field(name="/reset", inline=False, value="Clear my memory for this channel.")
     e.add_field(name="/mode level", inline=False, value="Admins only. Sarcasm level: mild, full or savage.")
     e.add_field(name="Trading questions", inline=False,
-        value="Ask like `gold buy or sell?` or `EURUSD setup?` I answer SMC/ICT style and ask your timeframe if u did not give one. No sure-shot calls, ever.")
+        value="Ask like `gold buy or sell?`, `can we sell gold from 3588` or `EURUSD setup?` I answer first, SMC/ICT style, chart attached after the answer, never chart-only. No sure-shot calls, ever.")
     e.set_footer(text="Tradingo x Pepe Lord")
     return e
 
@@ -1073,11 +1117,7 @@ async def ping(interaction: discord.Interaction):
 
 
 async def _roast_interaction(interaction, image=None, note="", message=None):
-    try:
-        await interaction.response.defer()
-    except discord.errors.NotFound:
-        log.warning("Roast interaction expired before defer")
-        return
+    await interaction.response.defer()
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
         await interaction.followup.send(
@@ -1095,11 +1135,7 @@ async def _roast_interaction(interaction, image=None, note="", message=None):
 
 
 async def _screenshot_interaction(interaction, image=None, message=None):
-    try:
-        await interaction.response.defer()
-    except discord.errors.NotFound:
-        log.warning("Live chart interaction expired before defer")
-        return
+    await interaction.response.defer()
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
         await interaction.followup.send(

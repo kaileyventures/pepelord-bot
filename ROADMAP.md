@@ -8,4 +8,6 @@
 - [x] ICT indicator with editable killzones popup in dashboard
 - [x] Chart Roast (reply to chart + `roast this chart`, right-click > Apps > Roast this chart, `/chartroast` image optional), Screenshot to Chart (reply + `live chart`, right-click > Apps > Live chart from this, `/screenshotchart` image optional), BTC Prediction Game (`start prediction 15`, `predict up/down`, `prediction leaderboard`, `/predict`), Whale Alert (auto, crypto chat `899530443064479794`), Session Timer (`killzone`, `/sessions`), Deez Replies (proactive, 100 random roast lines)
 - [x] Dashboard host section tiny one-row redesign (desktop small, mobile optimized, pill colours unchanged)
+- [x] Trading questions answer first, chart attached after the answer, never chart-only
+- [x] Catchphrases rare and rotating, never the same twice in a row, skill issue capped
 - [ ] Paper trading, watchlist

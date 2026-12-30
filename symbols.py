@@ -189,8 +189,45 @@ def is_crypto_symbol(raw: str) -> bool:
     return r[1] == "kucoin" or r[0] in ("BTCUSD", "ETHUSD")
 
 
-def parse_chart_request(text: str):
-    """'chart bhej gold 1h' / 'send BTC chart 15m' -> (symbol, tf) or None."""
+# A trading question is not a chart request, even when it names a pair:
+# "so basically we can sell gold from 3588" wants an answer first.
+# The chart may ride along after the answer, never instead of it.
+_TRADE_QUESTION = _re.compile(
+    r"\b(buy|sell|long|short)\s+or\s+(buy|sell|long|short)\b"
+    r"|\b(can|could|should|shall|would)\s+(we|i|you|u)\s+"
+    r"(buy|sell|long|short|trade|enter|exit|hold|close)\b"
+    r"|\b(buy|sell|long|short)\b[^?!.]{0,30}\b(from|at|here|now|entry)\b"
+    r"|\b(setup|analysis|analyse|analyze|outlook|bias|bullish|bearish|"
+    r"entry|target|stop\s*loss|support|resistance|levels?)\b"
+    r"|\b(why|what|which|how|when|explain|describe|think|opinion)\b"
+    r"|\b(going|go|will|gonna)\s+(up|down|to\s+the\s+moon)\b"
+    r"|\b(pump|dump|crash|moon)\b", _re.I)
+# Words that can sit in a bare chart command: "bro send gold 1h pls".
+# Anything else makes it a sentence, and sentences get answered.
+_CHART_WORDS = {
+    "chart", "send", "bhej", "show", "give", "drop", "post", "see",
+    "please", "pls", "bro", "me", "the", "of", "for", "want", "need",
+    "check", "look", "at", "now", "rn", "today", "price", "timeframe",
+    "can", "you", "u", "to", "a", "an", "clean", "no", "without",
+    "indicator", "indicators", "monthly", "month", "grid", "vs",
+    "compare", "nv", "ng", "nr", "w", "l", "v", "r", "e", "m", "h", "d", "wk", "mo",
+    "ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict",
+    "vwap", "supertrend", "stoch", "stochastic", "fib", "fibonacci",
+    "swing", "zigzag", "bosob", "bos", "ob"}
+
+
+def is_trading_question(text: str) -> bool:
+    """True when the user is asking about a trade, not for a picture.
+    A pure chart ask ("can you send gold chart") is not a question."""
+    low = (text or "").lower()
+    if "chart" in low and not _re.search(
+            r"\b(buy|sell|long|short|setup|analysis|analyse|analyze|"
+            r"explain|why|bias|bullish|bearish)\b", low):
+        return False
+    return bool(_TRADE_QUESTION.search(low))
+
+
+def _parse_chart_request(text: str, sentence_ok: bool = False):
     low = (text or "").lower()
     if "chart" not in low and not _re.search(r"\b(\d+m|\d+h|1d|1w|1mo|monthly|nv|ng)\b", low):
         # bare symbol like "audusd" also means chart
@@ -235,6 +272,13 @@ def parse_chart_request(text: str):
     grid = "ng" not in words  # ng = no grid
     explicit = "chart" in low or bool(
         _re.search(r"\b(\d+(m|h)+|1d|1w|1mo|monthly)\b", low))
+    if "chart" not in low and not sentence_ok:
+        # Bare pair in a sentence is talk, not a chart command:
+        # "remember i only trade gold" must reach the brain.
+        extra = [w for w in _re.findall(r"[a-z]+", low)
+                 if w not in _CHART_WORDS and not resolve_symbol(w, loose=explicit)]
+        if extra:
+            return None
     for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
                            "please", "pls", "bro", "me", "of", "for",
@@ -253,3 +297,19 @@ def parse_chart_request(text: str):
     return None
 
 
+
+
+def parse_chart_request(text: str):
+    """'chart bhej gold 1h' / 'send BTC chart 15m' -> chart tuple or None.
+    Trading questions return None here so the brain answers first."""
+    if is_trading_question(text):
+        return None
+    return _parse_chart_request(text)
+
+
+def question_chart_request(text: str):
+    """Chart to attach AFTER the answer to a trading question, or None
+    when the question names no pair."""
+    if not is_trading_question(text):
+        return None
+    return _parse_chart_request(text, sentence_ok=True)

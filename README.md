@@ -108,7 +108,7 @@ Everything works by tagging him in the server, or DMing him. Slash commands work
 @Pepe Lord remember I trade London session only
 ```
 
-Real questions get a proper answer first, joke second. Tell him a fact about yourself and he remembers it for you. Correct him once and he learns the lesson for everyone.
+Real questions get a proper answer first, joke second. A trading question like `can we sell gold from 3588` gets the answer first with the chart attached after it, never a chart on its own. Chart-only replies happen only when you actually ask for a chart (`chart gold 1h`, `eu 15m`). Tell him a fact about yourself and he remembers it for you. Correct him once and he learns the lesson for everyone.
 
 **Charts**
 
@@ -232,7 +232,7 @@ Forex, gold, silver, oil and indices use **OANDA** as the main feed with Yahoo a
 A private, password-gated web dashboard runs inside the bot process. Admins only, nothing opens without the password, search engines are blocked, wrong tries get rate-limited. Every change applies live, no restart, and settings persist.
 
 - **Status:** separate cards, each with its own heading. Bot health scoreboard (latency, uptime, replies, charts), market sessions as a New York day timeline with a now marker, brain quota today with the main brain big and backups small, usage chart since launch (bars, line or area), and quick actions with a pause switch and a Test brains button
-- **Personality:** sarcasm level, reply length, slang level, humble mode, warmth, emojis, trading focus, roast target (plan, person or both), admin mode, catchphrase, confidence, question style, language mix, mood of the day, extra admin instructions, banned words
+- **Personality:** sarcasm level, reply length, slang level, humble mode, warmth, emojis, trading focus, roast target (plan, person or both), admin mode, catchphrase (rare, rotating, never the same twice in a row), confidence, question style, language mix, mood of the day, extra admin instructions, banned words
 - **Behaviour:** self-learning with a lessons learned list, DM replies, reply without tag, reactions and reaction chance, GIF mood and chance, reaction type, reply delay, channel lock, quiet hours, muted users, announce box, test reply box, price alerts on/off, scheduled session posts on/off, typing indicator, brain order, rate limit, memory size, ping author, bot status text
 - **Charts:** charts on/off, default style, timeframe, candle count, default indicator, grid lines, wide by default, chart caption (funny or plain), Fibonacci levels (type your own, like `0, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.1`), ICT zones popup (Bu-OB, Be-OB, Bu-BB, Be-BB, FVG: background, outline and text colour, each opacity, text size, show/hide, extend candles, max zones, labels on/off, Reset), ICT killzones popup (Asian, London, NY AM, London close, NY PM: name, New York time, colour picker with presets and hex, opacity slider, show/hide, tint opacity, names on/off, Reset, trade-only)
 - **Session:** one-click host switch between the two hosts with a progress button (tiny one-row host pill and switch button, mobile optimized), collapsible navigation bar settings (glass, liquid and bubble styles, frost, shape, pill colour, animation, labels, bar and icon colours), clear memory and clear learning behind a warning plus password confirmation, sign out
@@ -354,7 +354,7 @@ pepelord-bot/
 - A real question gets a proper, accurate answer: answer first, simple explanation, one small example so it clicks, steps for how-to, bullets for comparisons. Not sure means he says so, never invents a fact or a price.
 - Moderate sarcasm. Genuine questions get a proper answer first, joke second if at all.
 - Humble when poked, laughs it off, one comeback only after repeated jabs, never a fight.
-- Millennial slang, rationed: lol, lmao, epic fail, noob, pwned, facepalm, smh, gg, salty, yolo, fomo, hodl, rekt, buy the dip, lambo, cope, skill issue, cooked, fr fr, bussin, rizz, delulu, aura, sigma.
+- Millennial slang, rationed: lol, lmao, epic fail, noob, pwned, facepalm, smh, gg, salty, yolo, fomo, hodl, rekt, buy the dip, lambo, cope, cooked, fr fr, bussin, rizz, delulu, aura, sigma.
 - No abuse, no slurs, no harassment, nothing about family, health, religion, caste or looks.
 - Trading questions get sarcasm about the plan and a clear word on risk. Never a profit promise, never an invented price.
 

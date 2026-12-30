@@ -130,6 +130,60 @@ class ChartTests(unittest.TestCase):
                          ("gold", "1h", "none", True, False, True))
         self.assertEqual(bot.parse_chart_request("chart gold 1h v r")[2],
                          "volume+rsi")
+    def test_trading_question_answers_first_not_chart_only(self):
+        # the exact miss: question named gold, bot sent only a chart
+        for q in ("so basically we can sell gold from 3588",
+                  "gold buy or sell right now?",
+                  "gold buy or sell, I am on 1h, SMC style",
+                  "EURUSD setup?", "should i long btc here",
+                  "what is gold price", "gold vs silver which is better"):
+            self.assertTrue(bot.is_trading_question(q), q)
+            self.assertIsNone(bot.parse_chart_request(q), q)
+            self.assertIsNotNone(bot.question_chart_request(q), q)
+        self.assertEqual(
+            bot.question_chart_request("so basically we can sell gold from 3588")[0],
+            "gold")
+        # pure chart asks still chart straight away, no answer needed
+        for c in ("chart gold 1h", "gold", "eu 15m", "guldd 4h",
+                  "can you send gold chart", "send BTC chart 15m"):
+            self.assertFalse(bot.is_trading_question(c), c)
+            self.assertIsNotNone(bot.parse_chart_request(c), c)
+            self.assertIsNone(bot.question_chart_request(c), c)
+        # a sentence naming a pair is talk for the brain, not a chart
+        self.assertIsNone(bot.parse_chart_request("remember i only trade gold"))
+        self.assertIsNone(bot.question_chart_request("explain liquidity sweep"))
+
+    def test_catchphrase_never_repeats_or_comes_too_often(self):
+        b = bot.BOT_NAME
+        h = [(b, "nice try, skill issue.")]
+        # same line again, and any catchphrase right after one: stripped
+        self.assertEqual(bot.vary_catchphrase("late entry, skill issue.", h),
+                         "late entry")
+        self.assertEqual(bot.vary_catchphrase("late entry, gg.", h),
+                         "late entry")
+        self.assertEqual(bot.vary_catchphrase("thats a skill issue bro", h),
+                         "thats a rough one bro")
+        # lone catchphrase swaps to a different one, never the same
+        self.assertNotEqual(bot.vary_catchphrase("skill issue", h),
+                            "skill issue")
+        # clean recent replies: a catchphrase may land
+        self.assertEqual(
+            bot.vary_catchphrase("late entry, gg.", [(b, "clean answer")]),
+            "late entry, gg.")
+        # skill issue capped over the last five, others not
+        h2 = [(b, "skill issue."), (b, "a"), (b, "b"), (b, "c")]
+        self.assertEqual(bot.vary_catchphrase("late again, skill issue.", h2),
+                         "late again")
+        self.assertEqual(bot.vary_catchphrase("late again, gg.", h2),
+                         "late again, gg.")
+        # no catchphrase, no change; prompt says rare and rotating
+        self.assertEqual(bot.vary_catchphrase("wait for confirm.", h),
+                         "wait for confirm.")
+        prompt = bot.system_prompt("full")
+        self.assertIn("1 in 10", prompt)
+        self.assertIn("Never the same one twice in a row", prompt)
+        self.assertIn("Skill issue is worn out", prompt)
+
     def test_bump_keeps_brain_usage_dict_shared(self):
         b = bot.PepeLordBot.__new__(bot.PepeLordBot)
         b.usage, b.stats = {}, {}
