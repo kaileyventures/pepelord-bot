@@ -12,12 +12,18 @@ KILLZONES = [
 ]
 
 
+def _valid(day, hour, minute):
+    # Forex closes Friday 5pm NY, so the Friday 8pm Asian killzone is
+    # not a session at all. Weekends stay off (next is Monday London).
+    return day.weekday() < 5 and not (
+        day.weekday() == 4 and (hour, minute) >= (17, 0))
+
+
 def due_killzone(now):
     """Killzone starting in this minute, or None. Weekdays, NY time in."""
-    if now.weekday() >= 5:
-        return None
     for name, hour, minute, line in KILLZONES:
-        if (now.hour, now.minute) == (hour, minute):
+        if (now.hour, now.minute) == (hour, minute) \
+                and _valid(now, hour, minute):
             return name, line
     return None
 
@@ -29,6 +35,8 @@ def next_killzone(now):
         if day.weekday() >= 5:
             continue
         for name, hour, minute, _ in KILLZONES:
+            if not _valid(day, hour, minute):
+                continue
             starts = day.replace(hour=hour, minute=minute, second=0, microsecond=0)
             if starts > now:
                 return name, starts

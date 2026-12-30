@@ -10,13 +10,29 @@ from symbols import (_FOREX_CCYS, _INDEX_FUTURES, _KUCOIN_TF, _YAHOO_TF,
                      TIMEFRAMES, fmt_price, resolve_symbol)
 
 def _fold(candles, n):
-    """Fold n small candles into one big candle."""
-    if n <= 1:
+    """Fold n small candles into one big candle, aligned to the clock
+    (a 4h candle starts at 00/04/08... UTC, not wherever the fetch
+    happened to start) and keeping the last, still-forming group."""
+    if n <= 1 or len(candles) < 2:
         return candles
-    out = []
-    for i in range(0, len(candles) - n + 1, n):
-        grp = candles[i:i + n]
-        out.append((grp[0][0], grp[0][1], max(g[2] for g in grp),
+    candles = sorted(candles, key=lambda c: c[0])
+    diffs = sorted(b[0] - a[0] for a, b in zip(candles, candles[1:])
+                   if b[0] > a[0])
+    if not diffs:
+        return candles
+    width = diffs[len(diffs) // 2] * n
+    out, grp, bucket = [], [], None
+    for c in candles:
+        b = c[0] // width
+        if grp and b != bucket:
+            out.append((bucket * width, grp[0][1], max(g[2] for g in grp),
+                        min(g[3] for g in grp), grp[-1][4],
+                        sum(g[5] if len(g) > 5 else 0 for g in grp)))
+            grp = []
+        bucket = b
+        grp.append(c)
+    if grp:
+        out.append((bucket * width, grp[0][1], max(g[2] for g in grp),
                     min(g[3] for g in grp), grp[-1][4],
                     sum(g[5] if len(g) > 5 else 0 for g in grp)))
     return out
@@ -25,9 +41,12 @@ def _fold(candles, n):
 def _base_fold(tf):
     """Custom timeframe -> (base tf, fold count). 17m = 1m x17,
     90m = 45m x2, 5h = 1h x5. None if not a plain m/h timeframe."""
-    m = __import__("re").fullmatch(r"(\d+)(m|h)", tf or "")
+    m = __import__("re").fullmatch(r"(\d+)(m|h|d|w)", tf or "")
     if not m:
         return None
+    if m.group(2) in ("d", "w"):
+        n = int(m.group(1))
+        return (("1d" if m.group(2) == "d" else "1w"), n) if n > 1 else None
     mins = int(m.group(1)) * (1 if m.group(2) == "m" else 60)
     if not 1 <= mins <= 1440:
         return None
@@ -41,39 +60,51 @@ def _base_fold(tf):
 
 
 async def fetch_candles(source: str, symbol: str, tf: str, limit: int = 90):
-    """Return list of (ts, open, high, low, close) oldest first."""
-    timeout = aiohttp.ClientTimeout(total=15)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        if source == "kucoin":
-            if tf not in _KUCOIN_TF:
+    """Return list of (ts, open, high, low, close) oldest first.
+    Any feed error (bad tf, error JSON, malformed rows) is [], never
+    a crash: callers fall through to the next feed."""
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            if source == "kucoin":
+                if tf not in _KUCOIN_TF:
+                    return []
+                url = ("https://api.kucoin.com/api/v1/market/candles"
+                       f"?type={_KUCOIN_TF[tf]}&symbol={symbol}")
+                async with session.get(url) as r:
+                    data = await r.json()
+                rows = data.get("data") or []
+                candles = []
+                for x in rows:
+                    try:
+                        candles.append((int(x[0]), float(x[1]), float(x[3]),
+                                        float(x[4]), float(x[2]), float(x[5])))
+                    except Exception:
+                        continue
+                return sorted(candles)[-limit:]
+            if tf not in _YAHOO_TF:
                 return []
-            url = ("https://api.kucoin.com/api/v1/market/candles"
-                   f"?type={_KUCOIN_TF[tf]}&symbol={symbol}")
-            async with session.get(url) as r:
+            interval, rng, fold = _YAHOO_TF[tf]
+            url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+                   f"?interval={interval}&range={rng}")
+            async with session.get(url, headers={"User-Agent": "Mozilla/5.0"}) as r:
                 data = await r.json()
-            rows = data.get("data") or []
-            candles = [(int(x[0]), float(x[1]), float(x[3]), float(x[4]),
-                        float(x[2]), float(x[5])) for x in rows]
-            return sorted(candles)[-limit:]
-        interval, rng, fold = _YAHOO_TF[tf]
-        url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-               f"?interval={interval}&range={rng}")
-        async with session.get(url, headers={"User-Agent": "Mozilla/5.0"}) as r:
-            data = await r.json()
-        result = (data.get("chart") or {}).get("result") or []
-        if not result:
-            return []
-        res = result[0]
-        quote = res["indicators"]["quote"][0]
-        candles = []
-        vols = quote.get("volume") or [0] * len(quote["open"])
-        for ts, o, h, l, c, v in zip(res.get("timestamp") or [], quote["open"],
-                                  quote["high"], quote["low"], quote["close"], vols):
-            if None in (o, h, l, c):
-                continue
-            candles.append((int(ts), float(o), float(h), float(l), float(c), float(v or 0)))
-        candles = _fold(candles, fold)
-        return candles[-limit:]
+            result = (data.get("chart") or {}).get("result") or []
+            if not result:
+                return []
+            res = result[0]
+            quote = res["indicators"]["quote"][0]
+            candles = []
+            vols = quote.get("volume") or [0] * len(quote["open"])
+            for ts, o, h, l, c, v in zip(res.get("timestamp") or [], quote["open"],
+                                      quote["high"], quote["low"], quote["close"], vols):
+                if None in (o, h, l, c):
+                    continue
+                candles.append((int(ts), float(o), float(h), float(l), float(c), float(v or 0)))
+            candles = _fold(candles, fold)
+            return candles[-limit:]
+    except Exception:
+        return []
 
 _TD_SYMBOLS = {"GOLD": "XAU/USD", "XAUUSD": "XAU/USD", "XAU": "XAU/USD",
                "SILVER": "XAG/USD", "XAGUSD": "XAG/USD", "OIL": "WTI/USD",
@@ -240,11 +271,23 @@ async def fetch_binance(symbol: str, tf: str, limit: int = 90):
     try:
         pair = symbol.replace("-", "")
         interval = "1M" if tf == "1mo" else tf
-        url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={interval}&limit={min(limit, 1000)}"
+        # Binance caps one call at 1000 rows; folded/custom timeframes
+        # need more base candles than that, so page backwards.
+        out, end = [], None
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
-            async with session.get(url) as r:
-                rows = await r.json()
-        return [(int(x[0])//1000,float(x[1]),float(x[2]),float(x[3]),float(x[4]),float(x[5])) for x in rows]
+            while len(out) < limit:
+                url = (f"https://data-api.binance.vision/api/v3/klines?symbol={pair}"
+                       f"&interval={interval}&limit={min(limit - len(out), 1000)}"
+                       + (f"&endTime={end}" if end else ""))
+                async with session.get(url) as r:
+                    rows = await r.json()
+                if not isinstance(rows, list) or not rows:
+                    break
+                out = [(int(x[0])//1000,float(x[1]),float(x[2]),float(x[3]),float(x[4]),float(x[5])) for x in rows] + out
+                end = int(rows[0][0]) - 1
+                if len(rows) < 2:
+                    break
+        return sorted({c[0]: c for c in out}.values())[-limit:]
     except Exception:
         return []
 
@@ -264,13 +307,19 @@ def _rsi(values, period=14):
         diff = values[i] - values[i - 1]
         gains = (gains * (period - 1) + max(diff, 0)) / period
         losses = (losses * (period - 1) + max(-diff, 0)) / period
-        out[i] = 100.0 if losses == 0 else 100 - 100 / (1 + gains / losses)
+        out[i] = (50.0 if gains == 0 else 100.0) if losses == 0 else 100 - 100 / (1 + gains / losses)
     return out
 
 
 def _vwap(candles):
-    out, pv, vol = [], 0.0, 0.0
+    # Anchored VWAP resets each New York session day, it does not
+    # average the whole chart window forever.
+    import datetime as _dt
+    out, pv, vol, day = [], 0.0, 0.0, None
     for c in candles:
+        d = _dt.datetime.fromtimestamp(c[0], NY_TZ).date()
+        if d != day:
+            day, pv, vol = d, 0.0, 0.0
         typical = (c[2] + c[3] + c[4]) / 3
         v = c[5] if len(c) > 5 and c[5] else 1.0
         pv += typical * v; vol += v
@@ -296,8 +345,6 @@ def _supertrend(candles, period=10, mult=3.0):
         elif trend == -1 and c[4] > final_up:
             trend = 1
         out.append(final_lo if trend == 1 else final_up)
-    if len(out) > period:
-        out[:period] = [out[period]] * period
     return out
 
 
@@ -416,7 +463,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         # space after the last candle, at the same spacing as the
         # time-axis ticks. It used to stop at the last candle, so
         # the right side of the chart had no grid at all.
-        tick_step = step * (len(candles) - 1) / 7
+        tick_step = max(step, step * (len(candles) - 1) / 7)  # 1 candle: step 0 hung forever
         x = left + step * 0.5
         while x <= right:
             d.line([(x, top), (x, bottom)],
@@ -451,8 +498,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     for _ev in opts.get("news_times", []):
         _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
         _col = (229,72,77) if _imp == "high" else (255,140,0)
+        _span = candles[-1][0] - candles[-2][0] if len(candles) > 1 else 3600
         for i, c in enumerate(candles):
-            if i + 1 < len(candles) and c[0] <= _ts < candles[i+1][0]:
+            if c[0] <= _ts < c[0] + _span:  # current candle counts too
                 _x = left + step * (i + .5)
                 _bg = (17,21,33) if dark else (255,255,255)
                 _band = tuple(int(_col[j]*.1+_bg[j]*.9) for j in range(3))
@@ -681,7 +729,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                  "Be-BB": (244,67,54), "Be-MB": (244,67,54)}
         for _name, _dir, _idx, _top, _bot, _spawn, _end in _boxes[-8:]:
             _col = _cols[_name]
-            _x1 = _X(min(_end + 15, len(candles) - 1)) if _end >= len(candles) - 1 else _X(_end)
+            _x1 = _X(_end + 15) if _end >= len(candles) - 1 else _X(_end)  # live zone runs into the empty right space
             _od.rectangle([_X(_idx), y(_top), _x1, y(_bot)],
                           fill=_col + (51,), outline=_col + (200,), width=1)
             _od.text((_x1 - 6, (y(_top) + y(_bot)) / 2), _name,
@@ -726,13 +774,13 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         prev = {}
         for i, p, side in swings:
             if side > 0:
-                label = "H" if 1 not in prev else "HH" if p > prev[1] else "LH"
-                col = (46, 230, 107) if label in ("H", "HH") else (255, 138, 101)
+                label = "H" if 1 not in prev else "HH" if p > prev[1] else "EQH" if p == prev[1] else "LH"
+                col = (46, 230, 107) if label in ("H", "HH") else (255, 193, 7) if label == "EQH" else (255, 138, 101)
                 d.text((SX(i), y(p) - 26), label, font=font(19, True),
                        fill=col, anchor="mm")
             else:
-                label = "L" if -1 not in prev else "HL" if p > prev[-1] else "LL"
-                col = (38, 198, 218) if label in ("L", "HL") else (233, 30, 99)
+                label = "L" if -1 not in prev else "HL" if p > prev[-1] else "EQL" if p == prev[-1] else "LL"
+                col = (38, 198, 218) if label in ("L", "HL") else (255, 193, 7) if label == "EQL" else (233, 30, 99)
                 d.text((SX(i), y(p) + 26), label, font=font(19, True),
                        fill=col, anchor="mm")
             prev[side] = p
@@ -881,13 +929,13 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             bodies = [abs(c[4] - c[1]) for c in candles[max(0, i-15):i]]
             if bodies and abs(candles[i-1][4] - candles[i-1][1]) < sum(bodies)/len(bodies):
                 continue
-            end = len(candles) - 1
+            end = None  # None = unfilled; a fill on the last candle counts
             for k in range(i + 1, len(candles)):
                 if candles[k][3] <= gap[0] if gap[2] > 0 else candles[k][2] >= gap[1]:
                     end = k
                     break
-            if end == len(candles) - 1:  # still unfilled, only valid ones
-                fvgs.append((i, gap, end))
+            if end is None:
+                fvgs.append((i, gap, len(candles) - 1))
         _bg, _zop, _out, _oop, _tsz, _tcol, _top, _zshow = _zcfg["FVG"]
         for i, (f_lo, f_hi, side), end in (fvgs[-_zmax:] if _zshow else []):
             zend = len(candles) - 1 + _extend
@@ -936,7 +984,12 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     _sh = max(c[2] for c in _seg) if _seg else 0
                     _sl = min(c[3] for c in _seg) if _seg else 0
                     if _seg:
-                        kd.rectangle([_x0, y(_sh), _x1, y(_sl)], fill=_col + (max(0, min(100, int(opts.get("kz_tint") or 3))) * 255 // 100,))
+                        _tint = opts.get("kz_tint")
+                    _tint = 3 if _tint is None else max(0, min(100, int(_tint)))
+                    # per-killzone opacity slider (default 35) scales the
+                    # global tint, so both controls do something and the
+                    # default look (35 x tint 7) is unchanged
+                    kd.rectangle([_x0, y(_sh), _x1, y(_sl)], fill=_col + (int(_alpha * _tint / 35),))
                     if _seg:
                         kd.line([(_x0, y(_sh)), (_x0, y(_sl))], fill=_col + (60,), width=1)
                         kd.line([(_x1, y(_sh)), (_x1, y(_sl))], fill=_col + (60,), width=1)
@@ -1032,6 +1085,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         for series, col in ((macd, (66, 165, 245)), (signal, (255, 138, 101))):
             pts = [(left + step * (i + 0.5), my(v)) for i, v in enumerate(series)]
             d.line(pts, fill=col, width=2)
+        panel_y = mbot + 14  # stoch panel sits below, not on top
         d.text((left, mtop - 2), "MACD", font=font(16, True),
                fill=(66, 165, 245))
     if "stoch" in indicators:
@@ -1083,18 +1137,22 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
 async def _fetch_main(display, source, symbol, tf, count):
     """Candles from the main feeds in order. (candles, source name)"""
     candles, src_name = [], ""
+
+    def keep(candidate, name):
+        # A later feed with fewer candles never overwrites an earlier
+        # partial result (4 good candles beat 3 from the next feed).
+        nonlocal candles, src_name
+        if len(candidate) > len(candles):
+            candles, src_name = candidate, name
+
     # TwelveData forex wicks are freakish vs FX_IDC/Alpha (huge spikes,
     # Nishant caught it). Yahoo forex candles are clean: use Yahoo first
     # for currency pairs, TwelveData stays for gold/silver/oil.
     is_forex = len(display) == 6 and display[:3] in _FOREX_CCYS and display[3:] in _FOREX_CCYS
     if is_forex or display in _OANDA_SYMBOLS:
-        candles = await fetch_oanda(display, tf, count)
-        if len(candles) >= 5:
-            src_name = "OANDA"
+        keep(await fetch_oanda(display, tf, count), "OANDA")
     if source == "yahoo" and not is_forex and len(candles) < 5:
-        candles = await fetch_twelvedata(display, tf, count)
-        if len(candles) >= 5:
-            src_name = "TwelveData"
+        keep(await fetch_twelvedata(display, tf, count), "TwelveData")
     if len(candles) < 5 and display in _INDEX_FUTURES:
         # Broker index CFDs (Capital.com US Tech 100 etc.) run ~23h like
         # futures but price near spot. Spot index alone has no overnight
@@ -1106,26 +1164,20 @@ async def _fetch_main(display, source, symbol, tf, count):
             sts, sclose = spot[-1][0], spot[-1][4]
             near = min(fut, key=lambda c: abs(c[0] - sts))
             off = sclose - near[4]
-            candles = [(c[0], c[1] + off, c[2] + off, c[3] + off,
-                        c[4] + off, c[5] if len(c) > 5 else 0) for c in fut]
-            src_name = "Yahoo Finance"
+            keep([(c[0], c[1] + off, c[2] + off, c[3] + off,
+                   c[4] + off, c[5] if len(c) > 5 else 0) for c in fut],
+                 "Yahoo Finance")
     if len(candles) < 5 and source == "kucoin":
-        candles = await fetch_binance(symbol, tf, count)
-        src_name = "Binance"
+        keep(await fetch_binance(symbol, tf, count), "Binance")
     if len(candles) < 5:
-        candles = await fetch_candles(source, symbol, tf, count)
-        src_name = "KuCoin" if source == "kucoin" else "Yahoo Finance"
+        keep(await fetch_candles(source, symbol, tf, count),
+             "KuCoin" if source == "kucoin" else "Yahoo Finance")
     if len(candles) < 5 and source == "kucoin":
-        candles = await fetch_okx(symbol, tf, count)
-        src_name = "OKX"
+        keep(await fetch_okx(symbol, tf, count), "OKX")
     if len(candles) < 5 and is_forex:
-        candles = await fetch_twelvedata(display, tf, count)
-        if len(candles) >= 5:
-            src_name = "TwelveData"
+        keep(await fetch_twelvedata(display, tf, count), "TwelveData")
     if len(candles) < 5 and source == "kucoin":
-        candles = await fetch_coinbase(symbol, tf, count)
-        src_name = "Coinbase"
-
+        keep(await fetch_coinbase(symbol, tf, count), "Coinbase")
     return candles, src_name
 
 
@@ -1157,7 +1209,7 @@ async def make_chart(raw_symbol: str, tf: str, indicators="none",
         clean = []
         for c in candles:
             hi, lo = c[2], c[3]
-            if hi - lo > 8 * med:
+            if hi - lo > 8 * med and abs(c[4] - c[1]) < 2 * med:
                 hi = min(hi, max(c[1], c[4]) + 2 * med)
                 lo = max(lo, min(c[1], c[4]) - 2 * med)
             clean.append((c[0], c[1], hi, lo, c[4],
@@ -1178,7 +1230,9 @@ async def last_price(raw_symbol: str):
 
 
 async def _candles_for(raw_symbol: str, tf: str, count=120):
-    """(display, candles) via the same main feeds as make_chart."""
+    """(display, candles) via the same main feeds as make_chart, so
+    compare never routes forex through TwelveData first or skips the
+    index-futures basis / OKX / Coinbase fallbacks."""
     resolved = resolve_symbol(raw_symbol, loose=True)
     if not resolved:
         return None, []
@@ -1190,15 +1244,7 @@ async def _candles_for(raw_symbol: str, tf: str, count=120):
         base, fold = bf
         _, candles = await _candles_for(raw_symbol, base, count * fold)
         return display, _fold(candles, fold)[-count:]
-    candles = []
-    if display in _OANDA_SYMBOLS or (len(display) == 6 and display[:3] in _FOREX_CCYS):
-        candles = await fetch_oanda(display, tf, count)
-    if len(candles) < 5 and source == "kucoin":
-        candles = await fetch_binance(symbol, tf, count)
-    if len(candles) < 5 and source == "yahoo":
-        candles = await fetch_twelvedata(display, tf, count)
-    if len(candles) < 5:
-        candles = await fetch_candles(source, symbol, tf, count)
+    candles, _src = await _fetch_main(display, source, symbol, tf, count)
     return display, sorted(candles, key=lambda c: c[0])
 
 
@@ -1209,10 +1255,17 @@ def render_compare_png(name_a, candles_a, name_b, candles_b, tf) -> bytes:
     img = Image.new("RGB", (W, H), (17, 21, 33))
     d = ImageDraw.Draw(img)
     font = chart_font
-    series = []
-    for candles in (candles_a, candles_b):
-        base = candles[0][4]
-        series.append([(c[4] - base) / base * 100 for c in candles])
+    # Align on common timestamps: index alignment compares different
+    # times when one feed starts later or has gaps, and each line's
+    # 0% must be the same moment.
+    by_ts = [{c[0]: c[4] for c in candles} for candles in (candles_a, candles_b)]
+    common = sorted(set(by_ts[0]) & set(by_ts[1]))
+    if len(common) >= 2:
+        aligned = [[by_ts[i][ts] for ts in common] for i in (0, 1)]
+    else:
+        aligned = [[c[4] for c in candles] for candles in (candles_a, candles_b)]
+    series = [[(v - vals[0]) / vals[0] * 100 if vals[0] else 0.0
+               for v in vals] for vals in aligned]
     hi = max(max(s) for s in series); lo = min(min(s) for s in series)
     pad = (hi - lo) * 0.1 or 0.1
     hi, lo = hi + pad, lo - pad
@@ -1265,12 +1318,17 @@ async def make_grid(raw_symbols, tf: str, opts=None):
             made.append(chart)
     if len(made) < 2:
         return None
-    cols = 3 if len(made) > 4 else 2
-    rows = (len(made) + cols - 1) // cols
+    # Layout from the requested count, not the survivors: resizing a
+    # chart rendered for a 3-col cell into a 2-col cell distorted it
+    # whenever one symbol failed.
+    cols = 3 if len(items) > 4 else 2
+    rows = (len(items) + cols - 1) // cols
     cell_w, cell_h = 1920 // cols, 1080 // rows
     grid = Image.new("RGB", (1920, 1080), (17, 21, 33))
     for idx, chart in enumerate(made):
-        im = Image.open(_io.BytesIO(chart[2])).resize((cell_w - 4, cell_h - 4))
+        im = Image.open(_io.BytesIO(chart[2]))
+        if im.size != (cell_w - 4, cell_h - 4):
+            im = im.resize((cell_w - 4, cell_h - 4))
         grid.paste(im, ((idx % cols) * cell_w + 2, (idx // cols) * cell_h + 2))
     buf = _io.BytesIO(); grid.save(buf, "PNG")
     return [f"{c[0]} {c[1]}" for c in made], buf.getvalue()

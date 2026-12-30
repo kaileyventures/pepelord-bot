@@ -132,7 +132,9 @@ def parse_binance_rows(exchange_info, tickers):
     stablecoin pairs last. Raw quoteVolume cannot rank pairs across
     quote assets (IDR/TRY volumes look billions big), so it is
     converted to approx USD with the quote asset's own USDT price."""
-    ticker = {t.get("symbol"): t for t in tickers or []}
+    if not isinstance(exchange_info, dict) or not isinstance(tickers, list):
+        return []  # Binance error payload, not a crash
+    ticker = {t.get("symbol"): t for t in tickers if isinstance(t, dict)}
 
     def last_price(sym):
         try:
@@ -175,15 +177,16 @@ def parse_binance_rows(exchange_info, tickers):
             row = (sym, last, pct, "Binance")
         items.append((row, base, quote, volume))
 
-    # A coin ranks by its USDT pair volume where it has one, else by
-    # its biggest pair, so coins without a USDT pair still rank fairly.
+    # A coin ranks by its biggest pair by USD volume, whichever quote
+    # that is: a tiny USDT pair must not bury a huge USDC pair.
     base_volume = {}
-    for _row, base, quote, volume in items:
-        if quote == "USDT":
-            base_volume[base] = volume
     for _row, base, _quote, volume in items:
-        if not base_volume.get(base):
-            base_volume[base] = max(base_volume.get(base, 0), volume)
+        base_volume[base] = max(base_volume.get(base, 0), volume)
+    # Pinned BTC/ETH rank by their USDT pair: they are pinned anyway,
+    # and a huge BTCUSDC must not drag BTC variants up the list.
+    for row, base, quote, volume in items:
+        if row[0] in _CRYPTO_PINNED:
+            base_volume[base] = volume
 
     def sort_key(item):
         row, base, quote, volume = item
@@ -192,14 +195,22 @@ def parse_binance_rows(exchange_info, tickers):
                 base in _STABLE_BASES, -base_volume.get(base, 0),
                 _QUOTE_RANK.get(quote, 9), -volume, row[0])
 
+    # Each coin's leader is its biggest pair by USD volume (pinned
+    # BTC/ETH USDT pairs excepted); the rest are variants.
+    leader = {}
+    for item in items:
+        row, base, quote, volume = item
+        key = (volume, -_QUOTE_RANK.get(quote, 9))
+        if row[0] in _CRYPTO_PINNED or base not in leader or (
+                leader[base][0][0] not in _CRYPTO_PINNED
+                and key > leader[base][1]):
+            leader[base] = (row, key)
     leaders, variants, stable = [], [], []
-    seen_bases = set()
     for item in sorted(items, key=sort_key):
         row, base, _quote, _volume = item
         if base in _STABLE_BASES and row[0] not in _CRYPTO_PINNED:
             stable.append(row)
-        elif base not in seen_bases:
-            seen_bases.add(base)
+        elif leader[base][0] is row:
             leaders.append(row)
         else:
             variants.append(row)
@@ -211,16 +222,19 @@ async def fetch_binance_rows():
     if hit is not None:
         return hit
     timeout = aiohttp.ClientTimeout(total=20)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.get(
-                "https://data-api.binance.vision/api/v3/exchangeInfo") as r:
-            info = await r.json()
-        async with session.get(
-                "https://data-api.binance.vision/api/v3/ticker/24hr") as r:
-            tickers = await r.json()
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(
+                    "https://data-api.binance.vision/api/v3/exchangeInfo") as r:
+                info = await r.json()
+            async with session.get(
+                    "https://data-api.binance.vision/api/v3/ticker/24hr") as r:
+                tickers = await r.json()
+    except Exception:
+        return []
     rows = parse_binance_rows(info, tickers)
     if not rows:
-        raise ValueError("Binance returned no live pairs")
+        return []  # error/empty: heatmap renders no-data, bot stays up
     return _store("binance", rows)
 
 
@@ -252,7 +266,8 @@ async def fetch_oanda_pairs():
         return hit
     token = os.environ.get("OANDA_API_TOKEN", "").strip()
     if not token:
-        return order_forex_pairs(_OANDA_FALLBACK_PAIRS), False
+        return _store("oanda_pairs",
+                      (order_forex_pairs(_OANDA_FALLBACK_PAIRS), False))
     host = os.environ.get(
         "OANDA_HOST", "https://api-fxpractice.oanda.com").strip()
     try:
@@ -271,7 +286,10 @@ async def fetch_oanda_pairs():
             raise ValueError("OANDA returned no forex instruments")
         return _store("oanda_pairs", (pairs, True))
     except Exception:
-        return order_forex_pairs(_OANDA_FALLBACK_PAIRS), False
+        # Negative-cache the fallback too: a down OANDA must not be
+        # retried on every heatmap call. Recovery waits one TTL.
+        return _store("oanda_pairs",
+                      (order_forex_pairs(_OANDA_FALLBACK_PAIRS), False))
 
 
 # ---- per-tile candles (forex page, and legacy single-pair use) ----
@@ -290,7 +308,10 @@ async def _heat_candles(sym, market=None):
         if len(candles) >= 2:
             return candles, "OANDA"
     resolved = resolve_symbol(sym)
-    if not resolved:
+    # Exact only: typo correction turned exotic EURCZK into a major
+    # pair's candles under the EURCZK tile. Wrong pair is worse than
+    # no data.
+    if not resolved or resolved[0] != sym.upper():
         return [], "no data"
     _disp, src, code = resolved
     try:
@@ -300,7 +321,7 @@ async def _heat_candles(sym, market=None):
         return [], "no data"
 
 
-def _heat_source_line(rows, market="forex"):
+def _heat_source_line(rows, market="forex", now=None):
     primary = "Binance" if market == "crypto" else "OANDA"
     used = {src for _sym, _last, _pct, src in rows}
     if used <= {"no data"}:
@@ -311,7 +332,12 @@ def _heat_source_line(rows, market="forex"):
         label = primary
     else:
         label = "Yahoo fallback (" + primary + " unavailable)"
-    return f"today % change - {market} {label} - Tradingo x Pepe Lord"
+    # Weekend forex tiles compare Friday vs Thursday: not "today".
+    import datetime as _dt
+    from config import NY_TZ
+    now = now or _dt.datetime.now(NY_TZ)
+    when = "last session" if market == "forex" and now.weekday() >= 5 else "today"
+    return f"{when} % change - {market} {label} - Tradingo x Pepe Lord"
 
 
 async def _forex_rows(symbols):

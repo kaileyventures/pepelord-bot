@@ -20,29 +20,47 @@ async def fetch_calendar(session):
         if not isinstance(events, list) or not events:
             raise ValueError("empty calendar feed")
     except Exception:
-        # Backup feed, same calendar via PipAtlas cache, no key.
-        async with session.get(
-                "https://pipatlas.com/api/calendar",
-                timeout=aiohttp.ClientTimeout(total=15)) as resp:
-            data = await resp.json(content_type=None)
-        events = [{"title": e.get("name", ""), "country": e.get("currency", ""),
-                   "date": e.get("date", ""), "impact": e.get("impact", ""),
-                   "forecast": e.get("forecast", ""),
-                   "previous": e.get("previous", "")}
-                  for e in (data.get("events") or [])]
-        if not events and _CAL_CACHE["events"]:
-            return _CAL_CACHE["events"]  # stale cache beats an error
+        try:
+            # Backup feed, same calendar via PipAtlas cache, no key.
+            async with session.get(
+                    "https://pipatlas.com/api/calendar",
+                    timeout=aiohttp.ClientTimeout(total=15)) as resp:
+                data = await resp.json(content_type=None)
+            raw = data.get("events") if isinstance(data, dict) else None
+            events = [{"title": e.get("name", ""),
+                       "country": e.get("currency", ""),
+                       "date": e.get("date", ""),
+                       "impact": e.get("impact", ""),
+                       "forecast": e.get("forecast", ""),
+                       "previous": e.get("previous", "")}
+                      for e in (raw or []) if isinstance(e, dict)]
+            if not events:
+                raise ValueError("empty backup calendar feed")
+        except Exception:
+            # Both feeds down: stale cache beats an error, and an
+            # empty calendar beats crashing the caller.
+            return _CAL_CACHE["events"]
     _CAL_CACHE.update(at=_time.time(), events=events)
     return events
 
 def format_calendar(events, now=None):
     ny = NY_TZ
     now = now or _dt.datetime.now(ny)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=ny)
     today = now.date()
     rows = []
-    for e in events:
+    for e in events or []:
+        if not isinstance(e, dict):
+            continue
         try:
-            when = _dt.datetime.fromisoformat(e["date"]).astimezone(ny)
+            when = _dt.datetime.fromisoformat(
+                str(e["date"]).replace("Z", "+00:00"))
+            if when.tzinfo is None:
+                # Feed dates without an offset are UTC. astimezone() on a
+                # naive value would silently use the host's local zone.
+                when = when.replace(tzinfo=_dt.timezone.utc)
+            when = when.astimezone(ny)
         except Exception:
             continue
         if when.date() != today or e.get("impact") not in ("High", "Medium"):
@@ -162,8 +180,15 @@ def news_score(title, summary=""):
     # Small hack/exploit on an unknown platform is not market-moving:
     # it needs a big amount ($50M+) or a top exchange name.
     if score == 3 and _re.search(r"hack|exploit|breach|stolen|drained", title, _re.I):
-        m = _re.search(r"\$([\d.]+)\s*([MB])", title, _re.I)
-        big = m and float(m.group(1)) * (1000 if m.group(2).upper() == "B" else 1) >= 50
+        big = False
+        for m in _re.finditer(
+                r"\$\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+                r"\s*(billion|million|[MBK])?\b", title, _re.I):
+            amount = float(m.group(1).replace(",", ""))
+            unit = (m.group(2) or "").lower()
+            amount *= {"billion": 1000, "b": 1000, "million": 1,
+                       "m": 1, "k": 0.001}.get(unit, 0.000001)
+            big = big or amount >= 50  # $50M, in millions
         top = _re.search(r"binance|coinbase|bybit|okx|kraken|bitfinex", title, _re.I)
         if not big and not top:
             return 0
@@ -185,9 +210,35 @@ def _title_words(title):
     return {w for w in _re.findall(r"[a-z0-9]+", (title or "").lower())
             if w not in _STOP and len(w) > 2}
 
+_OPPOSITES = [
+    ({"surge", "surges", "surged", "soar", "soars", "soared", "rally",
+      "rallies", "rallied", "jump", "jumps", "jumped", "rise", "rises",
+      "rose", "gain", "gains", "gained", "climb", "climbs", "climbed",
+      "bullish", "higher", "up"},
+     {"crash", "crashes", "crashed", "plunge", "plunges", "plunged",
+      "tumble", "tumbles", "tumbled", "fall", "falls", "fell", "drop",
+      "drops", "dropped", "sink", "sinks", "sank", "bearish", "lower",
+      "down", "rout", "selloff"}),
+    ({"cut", "cuts", "lower", "lowers", "lowered", "ease", "eases"},
+     {"hike", "hikes", "raise", "raises", "raised", "tighten", "tightens"}),
+    ({"approve", "approves", "approved", "approval"},
+     {"reject", "rejects", "rejected", "deny", "denies", "denied"}),
+    ({"beat", "beats", "above"}, {"miss", "misses", "missed", "below"}),
+    ({"hold", "holds", "keeps", "pause", "pauses"},
+     {"cut", "cuts", "hike", "hikes", "raise", "raises"}),
+]
+
+
 def same_story(title_a, title_b):
-    """Same event from two feeds (CoinDesk + Cointelegraph) posts once."""
+    """Same event from two feeds (CoinDesk + Cointelegraph) posts once.
+    Opposite headlines share most words ('Bitcoin surges' / 'Bitcoin
+    crashes') but are different stories, so they never dedupe."""
     a, b = _title_words(title_a), _title_words(title_b)
     if not a or not b:
         return False
+    for side_x, side_y in _OPPOSITES:
+        if (a & side_x and b & side_y) or (a & side_y and b & side_x):
+            if not ((a & side_x and a & side_y)
+                    or (b & side_x and b & side_y)):
+                return False
     return len(a & b) / min(len(a), len(b)) >= 0.6

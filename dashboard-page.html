@@ -362,9 +362,11 @@ search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=
 const TABS=[['status','Status'],['personality','Personality'],
 ['behaviour','Behaviour'],['charts','Charts'],['session','Session']];
 let tab=sessionStorage.getItem('tab')||'status', query='';
-async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+async function api(path,body){try{const r=await fetch(path,{method:body?'POST':'GET',
 headers:{'Content-Type':'application/json'},
-body:body?JSON.stringify(body):undefined});return r.json()}
+body:body?JSON.stringify(body):undefined});return await r.json()}
+catch(e){return{ok:false,error:'Could not reach the dashboard. Check the connection and try again.'}}}
 const IND_OPTS=[["ema","EMA"],["rsi","RSI"],["volume","Volume"],["bb","Bollinger Bands"],["macd","MACD"],["vwap","VWAP"],["supertrend","Supertrend"],["fib","Fibonacci"],["ict","ICT"],["smc","SMC"],["stoch","Stochastic"],["swing","Swing / Zigzag"],["bosob","BOS-OB"]];
 function indDrop(val){
  const on=String(val||'none').split('+').filter(v=>v&&v!=='none');
@@ -403,13 +405,14 @@ async function set(key,val,btn){if(btn){const seg=btn.parentElement;
 seg.style.setProperty('--i',[...seg.children].indexOf(btn));
 [...seg.children].forEach(b=>b.classList.remove('on'));btn.classList.add('on')}
 const prev=window._st?window._st[key]:undefined;
-await api('/api/settings',{[key]:val});
+const r=await api('/api/settings',{[key]:val});
+if(!r.ok||r.saved===false){toast('Not saved. '+(r.error||'Try again.'));load();return}
 if(prev!==undefined&&prev!==val){
  const m=$('msg');m.innerHTML='Saved. <button id="undoBtn" style="background:none;border:0;color:#2ee66b;font:inherit;font-weight:800;cursor:pointer;padding:0 2px">Undo</button>';
  m.classList.add('show');clearTimeout(toastT);
  toastT=setTimeout(()=>m.classList.remove('show'),4000);
- $('undoBtn').onclick=async()=>{await api('/api/settings',{[key]:prev});
-  toast('Undone.');load()}}
+ $('undoBtn').onclick=async()=>{const u=await api('/api/settings',{[key]:prev});
+  toast(u.ok&&u.saved!==false?'Undone.':'Undo failed.');load()}}
 else toast('Saved. Applies from the next reply.');
 if(window._st){window._st[key]=val;if(window._st.settings)window._st.settings[key]=val}
 // Rebuilding the whole page after every tap is what made it feel laggy.
@@ -429,8 +432,11 @@ const r=await api('/api/action',{action:'brain_test'});
 b.disabled=false;b.textContent='Test';
 o.textContent=Object.entries(r.brains||{}).map(([n,v])=>
 n+': '+(v.ok?'OK '+v.ms+'ms':'down ('+v.note+')')).join(' · ')}
-async function act(a){await api('/api/action',{action:a});toast('Done.');load()}
-async function switchHost(btn){btn.disabled=true;const label=btn.querySelector('b'),fill=btn.querySelector('i');label.textContent='Switching…';const before=document.querySelector('.segwrap .on')?.textContent.trim();let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){fill.style.width='0';btn.disabled=false;label.textContent=btn.dataset.label||'Switch';alert(r.error||'Switch failed');return}const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+7);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status',{cache:'no-store'})).json();if(s&&s.host&&s.host!==before){clearInterval(iv);fill.style.width='100%';label.textContent='On '+s.host;setTimeout(load,700)}}catch(e){}if(Date.now()-t0>120000)label.textContent='Still switching…'},1000)}
+async function act(a){const r=await api('/api/action',{action:a});toast(r.ok?'Done.':'Failed. '+(r.error||'Try again.'));if(r.ok)load()}
+async function switchHost(btn){btn.disabled=true;const label=btn.querySelector('b'),fill=btn.querySelector('i');label.textContent='Switching…';const before=document.querySelector('.segwrap .on')?.textContent.trim();let pct=8;fill.style.width=pct+'%';const r=await api('/api/action',{action:'switch_host'});if(!r.ok){fill.style.width='0';btn.disabled=false;label.textContent=btn.dataset.label||'Switch';alert(r.error||'Switch failed');return}const t0=Date.now();const iv=setInterval(async()=>{pct=Math.min(92,pct+7);fill.style.width=pct+'%';try{const s=await (await fetch('/api/status',{cache:'no-store'})).json();if(s&&s.host&&s.host!==before){clearInterval(iv);fill.style.width='100%';label.textContent='On '+s.host;setTimeout(load,700)}if(s&&s.login){clearInterval(iv);load();return}}catch(e){}
+if(Date.now()-t0>120000){clearInterval(iv);fill.style.width='0';btn.disabled=false;
+label.textContent=btn.dataset.label||'Switch';
+alert('Still switching after 2 minutes. Refresh, or open the other host dashboard to check.')}} ,1000)}
 function dangerConfirm(action,title,msg){
  const old=$('dangerModal');if(old)old.remove();
  const d=document.createElement('div');d.id='dangerModal';
@@ -555,7 +561,7 @@ function kzModal(){
   body[key]=[$(''+key+'n').value,$(''+key+'s').value,$(''+key+'e').value,$(''+key+'h').value,$(''+key+'o').value,$(''+key+'v').checked?'1':'0'].join('|');
  try{
   const r=await api('/api/settings',body);
-  if(!r.ok)throw new Error('save failed');
+  if(!r.ok||r.saved===false)throw new Error('save failed');
   if(window._st)Object.assign(window._st,body);
   d.remove();toast('Killzones saved and synced.');load()}
  catch(err){b.disabled=false;b.textContent='Save all';toast('Save failed. Try again.')}}}
@@ -643,7 +649,7 @@ function ictModal(){
    $(''+key+'ts').value,$(''+key+'th').value,$(''+key+'to').value,$(''+key+'v').checked?'1':'0'].join('|');
  try{
   const r=await api('/api/settings',body);
-  if(!r.ok)throw new Error('save failed');
+  if(!r.ok||r.saved===false)throw new Error('save failed');
   if(window._st)Object.assign(window._st,body);
   d.remove();toast('ICT zones saved and synced.');load()}
  catch(err){b.disabled=false;b.textContent='Save';toast('Save failed. Try again.')}}}
@@ -680,7 +686,7 @@ function fibModal(){
  $('fibSave').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='Saving...';
   const val=lv.filter(x=>x[1]).map(x=>x[0]).sort((a,b)=>a-b).join(',');
   try{const r=await api('/api/settings',{fib_levels:val});
-   if(!r.ok)throw new Error('save failed');
+   if(!r.ok||r.saved===false)throw new Error('save failed');
    if(window._st)window._st.fib_levels=val;
    d.remove();toast('Fib levels saved and synced.');load()}
   catch(err){b.disabled=false;b.textContent='Save';toast('Save failed. Try again.')}}}
@@ -790,6 +796,9 @@ addEventListener('scroll',()=>{
   if(Math.abs(d)>6||y<=8)lastScroll=y})},{passive:true});
 
 async function load(keepFocus){const s=await api('/api/status');
+if(!s.login&&!s.settings){$('app').innerHTML='<div class="loginwrap"><div class="login">'
++'<h1>Could not load</h1><p>'+esc(s.error||'The dashboard did not answer.')+'</p>'
++'<button class="btn primary" onclick="load()">Try again</button></div></div>';return}
 if(s.login){$('app').innerHTML=`<div class="loginwrap"><div class="login">
 ${brand}<div class="candles"><i style="height:12px;background:#26c6da"></i><i style="height:18px;background:#26c6da"></i><i style="height:10px;background:#e91e63"></i><i style="height:22px;background:#26c6da"></i><i style="height:15px;background:#e91e63"></i><i style="height:26px;background:#26c6da"></i><i style="height:19px;background:#26c6da"></i><i style="height:13px;background:#e91e63"></i><i style="height:28px;background:#26c6da"></i></div>
 <h1>Welcome back</h1>
@@ -821,17 +830,17 @@ return `<section class="${query||tab===k?'on':''}"><h2>${title}</h2><div class="
 parts.map(x=>`<div class="panel">${x}</div>`).join('')+`</div></section>`};
 const txt=(key,id,val,max,ph)=>`<span class="inline">
 <input type="text" id="${id}" maxlength="${max}" placeholder="${ph}"
-value="${String(val||'').replaceAll('"','&quot;')}">
+value="${esc(val||'')}">
 <button class="btn savebtn" onclick="set('${key}',$('${id}').value)">Save</button></span>`;
 const kz=(key,id,val)=>{const a=String(val||'').split('|');
 const nm=a[0]||'',st0=a[1]||'00:00',en=a[2]||'00:00',col=a[3]||'#26c6da',op=a[4]||35,show=a[5]!=='0';
 return `<span class="inline" style="flex-wrap:wrap;gap:6px;align-items:center">
-<input type="text" id="${id}n" maxlength="24" value="${nm.replaceAll('"','&quot;')}" style="width:86px;padding:5px 9px;font-size:13px" title="Name">
-<input type="time" id="${id}s" value="${st0}" title="Start, New York" style="color-scheme:dark;width:102px;padding:5px 7px;font-size:13px">
-<input type="time" id="${id}e" value="${en}" title="End, New York" style="color-scheme:dark;width:102px;padding:5px 7px;font-size:13px">
-<input type="color" id="${id}c" value="${col}" title="Pick any colour" style="width:30px;height:30px;padding:0;border:none;border-radius:50%;cursor:pointer;background:none" oninput="$('${id}h').value=this.value">
-<input type="text" id="${id}h" value="${col}" maxlength="7" style="width:70px;padding:5px 7px;font-size:13px" title="Hex colour" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))$('${id}c').value=this.value">
-<input type="number" id="${id}o" min="0" max="100" value="${op}" style="width:50px;padding:5px 7px;font-size:13px" title="Band opacity">
+<input type="text" id="${id}n" maxlength="24" value="${esc(nm)}" style="width:86px;padding:5px 9px;font-size:13px" title="Name">
+<input type="time" id="${id}s" value="${esc(st0)}" title="Start, New York" style="color-scheme:dark;width:102px;padding:5px 7px;font-size:13px">
+<input type="time" id="${id}e" value="${esc(en)}" title="End, New York" style="color-scheme:dark;width:102px;padding:5px 7px;font-size:13px">
+<input type="color" id="${id}c" value="${esc(col)}" title="Pick any colour" style="width:30px;height:30px;padding:0;border:none;border-radius:50%;cursor:pointer;background:none" oninput="$('${id}h').value=this.value">
+<input type="text" id="${id}h" value="${esc(col)}" maxlength="7" style="width:70px;padding:5px 7px;font-size:13px" title="Hex colour" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))$('${id}c').value=this.value">
+<input type="number" id="${id}o" min="0" max="100" value="${esc(op)}" style="width:50px;padding:5px 7px;font-size:13px" title="Band opacity">
 <label style="display:flex;gap:5px;align-items:center;color:var(--dim);font-size:13px;cursor:pointer"><input type="checkbox" id="${id}v" ${show?'checked':''} style="width:17px;height:17px;accent-color:var(--green)">Show</label>
 <button class="btn savebtn" onclick="set('${key}',[$('${id}n').value,$('${id}s').value,$('${id}e').value,$('${id}h').value,$('${id}o').value,$('${id}v').checked?'1':'0'].join('|'))">Save</button></span>`};
 const num=(key,id,val,min,max)=>`<span class="inline">
@@ -857,7 +866,7 @@ ${`<section class="${query||tab==='status'?'on':''}"><h2>Status</h2><div class="
 <div><b>${(s.stats||{}).replies||0}</b><span>replies</span></div>
 <div><b>${(s.stats||{}).charts||0}</b><span>charts</span></div></div>
 <div class="scorefoot"><span class="dot${s.online?'':' off'}"></span>${s.guilds} server${s.guilds==1?'':'s'} · ${(s.stats||{}).reactions||0} reactions · ${(s.stats||{}).gifs||0} GIFs</div>
-${(s.hot_topics&&s.hot_topics.length)?'<div class="chips"><span class="chips-label">Hot topics in chat</span>'+s.hot_topics.map(([k,v])=>'<span>'+k.toUpperCase()+' · '+v+' mention'+(v>1?'s':'')+'</span>').join('')+'</div>':''}
+${(s.hot_topics&&s.hot_topics.length)?'<div class="chips"><span class="chips-label">Hot topics in chat</span>'+s.hot_topics.map(([k,v])=>'<span>'+esc(String(k).toUpperCase())+' · '+(+v||0)+' mention'+(v>1?'s':'')+'</span>').join('')+'</div>':''}
 </div>
 <div class="panel"><div class="cardhead"><b>Market sessions</b><span>New York time</span></div>
 <div class="sess" id="sess"></div></div>
@@ -902,7 +911,7 @@ row('Banned words','Words the bot must never use, comma separated.',
 txt('banned_words','banned',st.banned_words,200,'word1, word2')))}
 ${sec('behaviour','Behaviour',grp('Replies')+
 row('Self-learning','Watch server chat and learn people, topics and slang over time. Replies only when tagged, learning is silent.',tog('learning',st.learning))+
-row('Lessons learned',((s.lessons&&s.lessons.length)?s.lessons.map(x=>x.replace(/</g,'&lt;')).join('<br>'):'No corrections yet. When someone says the bot got it wrong, the lesson lands here and is never repeated.')+'<br>'+(s.facts_count||0)+' personal facts remembered.','<span></span>')+
+row('Lessons learned',((s.lessons&&s.lessons.length)?s.lessons.map(x=>esc(x)).join('<br>'):'No corrections yet. When someone says the bot got it wrong, the lesson lands here and is never repeated.')+'<br>'+(s.facts_count||0)+' personal facts remembered.','<span></span>')+
 row('DM replies','Answer people who message the bot directly.',tog('dm_replies',st.dm_replies))+
 row('Reply without tag','Also answer when someone replies to a bot message, no tag needed.',
 tog('reply_to_bot',st.reply_to_bot))+
@@ -1065,7 +1074,7 @@ async function login(){const b=$('signin');b.disabled=true;b.textContent='Checki
 const r=await api('/api/login',{password:$('pw').value});
 if(r.ok){load();return}
 b.disabled=false;b.textContent='Sign in';
-const e=$('err');e.textContent=r.locked?'Too many wrong tries. Wait a few minutes and try again.':'Wrong password. Check it and try again.';
+const e=$('err');e.textContent=r.locked?'Too many wrong tries. Wait a few minutes and try again.':(r.error||'Wrong password. Check it and try again.');
 e.classList.remove('show');void e.offsetWidth;e.classList.add('show');
 $('pw').select()}
 load();

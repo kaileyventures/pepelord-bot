@@ -62,7 +62,7 @@ def _exact_symbol(s: str):
         return s, "kucoin", s[:-4] + "-USDT"
     if s in _CRYPTO:
         return s + "USDT", "kucoin", s + "-USDT"
-    if len(s) == 6 and s[:3] in _FOREX_CCYS and s[3:] in _FOREX_CCYS:
+    if len(s) == 6 and s[:3] in _FOREX_CCYS and s[3:] in _FOREX_CCYS and s[:3] != s[3:]:
         return s, "yahoo", s + "=X"
     if s in _ABBREV:
         pair = _ABBREV[s]
@@ -97,6 +97,8 @@ def corrected_symbol(raw: str, loose: bool = False):
     """The symbol the user clearly meant, when they typo'd it. None when
     they typed it right (aliases like gold/xau count as right)."""
     s = _re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+    if len(s) == 6 and s[:3] == s[3:] and s[:3] in _FOREX_CCYS:
+        return None  # USDUSD is a fake pair, not a typo of USDNZD
     if not s or s in _NOT_TYPOS or _exact_symbol(s):
         return None
     cands = (list(_YAHOO_SYMBOLS) + list(_CRYPTO)
@@ -176,8 +178,14 @@ def fmt_price(v) -> str:
     """Chart price label. Tiny crypto prices (PEPE 0.00000381) must
     not come out as 3.81e-06."""
     if v and abs(v) < 0.01:
-        return f"{v:.8f}".rstrip("0")
-    return f"{v:,.5g}"
+        for dp in (8, 10, 12, 15, 18):
+            out = f"{v:.{dp}f}".rstrip("0")
+            if out.strip("-0."):
+                return out
+        return "0"
+    # .5g turns 100000 into 1e+05; expand it back to plain digits
+    from decimal import Decimal
+    return f"{Decimal(f'{v:.5g}'):,.10f}".rstrip("0").rstrip(".") if v else "0"
 
 
 def is_crypto_symbol(raw: str) -> bool:
@@ -213,7 +221,9 @@ _CHART_WORDS = {
     "compare", "nv", "ng", "nr", "w", "l", "v", "r", "e", "m", "h", "d", "wk", "mo",
     "ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict",
     "vwap", "supertrend", "stoch", "stochastic", "fib", "fibonacci",
-    "swing", "zigzag", "bosob", "bos", "ob"}
+    "swing", "zigzag", "bosob", "bos", "ob", "order", "block",
+    "min", "mins", "minute", "minutes", "hour", "hours", "hr", "hrs",
+    "day", "days", "week", "weeks", "daily", "weekly"}
 
 
 def is_trading_question(text: str) -> bool:
@@ -229,34 +239,47 @@ def is_trading_question(text: str) -> bool:
 
 def _parse_chart_request(text: str, sentence_ok: bool = False):
     low = (text or "").lower()
-    if "chart" not in low and not _re.search(r"\b(\d+m|\d+h|1d|1w|1mo|monthly|nv|ng)\b", low):
+    if "chart" not in low and not _re.search(r"\b(\d+\s*(m|h|d|w|min|mins|minutes?|hours?|hrs?|days?|weeks?)|1mo|monthly|daily|weekly|nv|ng)\b", low):
         # bare symbol like "audusd" also means chart
         if not any(resolve_symbol(tok) for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text)):
             return None
     tf = "1h"
-    m = _re.search(r"\b(\d+)(m|h)+\b", low)
+    # 15m, 15min, 15 minutes, 1hour, 2d, 2 days, 2w all count
+    m = _re.search(r"\b(\d+)\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)\b", low)
     if _re.search(r"\b(1mo|monthly|month)\b", low):
         tf = "1mo"
     elif m:
-        n, u = int(m.group(1)), m.group(2)
-        mins = n if u == "m" else n * 60
-        # any custom timeframe works: 17m, 90m, 5h... folded from
-        # smaller candles in charts.py. Cap at a day.
-        tf = f"{n}{u}" if 1 <= mins <= 1440 else min(
-            TIMEFRAMES[:-3],
-            key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
-    elif _re.search(r"\b1d\b", low):
+        n, u = int(m.group(1)), m.group(2)[0]
+        if u in ("d", "w"):
+            tf = f"{n}{u}" if 1 <= n <= 30 else "1d" if u == "d" else "1w"
+        else:
+            mins = n if u == "m" else n * 60
+            # any custom timeframe works: 17m, 90m, 5h... folded from
+            # smaller candles in charts.py. Cap at a day.
+            tf = f"{n}{u}" if 1 <= mins <= 1440 else min(
+                TIMEFRAMES[:-3],
+                key=lambda x: abs((int(x[:-1]) if x.endswith("m") else int(x[:-1]) * 60) - mins))
+    elif _re.search(r"\bdaily\b", low):
         tf = "1d"
-    elif _re.search(r"\b1w\b", low):
+    elif _re.search(r"\bweekly\b", low):
         tf = "1w"
     inds = []
-    for name in ("ema", "rsi", "volume", "macd", "bb", "bollinger", "smc", "ict", "vwap", "supertrend", "stoch", "stochastic", "fib", "fibonacci", "swing", "zigzag", "bosob", "bos-ob"):
-        if name in low:
-            ind = "bosob" if name in ("bosob", "bos-ob") else "swing" if name in ("zigzag", "ict") else "bb" if name == "bollinger" else "stoch" if name == "stochastic" else "fib" if name == "fibonacci" else name
-            if ind not in inds:
-                inds.append(ind)
-    if "no ema" in low or "without ema" in low:
-        inds = [i for i in inds if i != "ema"] or ["none"]
+    # Word boundaries: "schema" is not EMA. bos/ob/order block all
+    # mean the BOS-OB indicator, same as bosob/bos-ob.
+    _ind_map = {"ema": "ema", "rsi": "rsi", "volume": "volume",
+                "macd": "macd", "bb": "bb", "bollinger": "bb",
+                "smc": "smc", "ict": "swing", "vwap": "vwap",
+                "supertrend": "supertrend", "stoch": "stoch",
+                "stochastic": "stoch", "fib": "fib", "fibonacci": "fib",
+                "swing": "swing", "zigzag": "swing", "bosob": "bosob",
+                "bos-ob": "bosob", "bos": "bosob", "ob": "bosob",
+                "order block": "bosob", "orderblock": "bosob"}
+    for name, ind in _ind_map.items():
+        if _re.search(r"\b" + _re.escape(name) + r"\b", low) and ind not in inds:
+            inds.append(ind)
+    for name, ind in _ind_map.items():
+        if _re.search(r"\b(no|without)\s+" + _re.escape(name) + r"\b", low):
+            inds = [i for i in inds if i != ind]
     if "no indicator" in low or "clean chart" in low:
         inds = ["none"]
     words = set(_re.findall(r"[a-z]+", low))
@@ -271,7 +294,7 @@ def _parse_chart_request(text: str, sentence_ok: bool = False):
     light = "l" in words  # l = light style
     grid = "ng" not in words  # ng = no grid
     explicit = "chart" in low or bool(
-        _re.search(r"\b(\d+(m|h)+|1d|1w|1mo|monthly)\b", low))
+        _re.search(r"\b(\d+\s*(m|h|d|w|mins?|minutes?|hours?|hrs?|days?|weeks?)|1mo|monthly|daily|weekly)\b", low))
     if "chart" not in low and not sentence_ok:
         # Bare pair in a sentence is talk, not a chart command:
         # "remember i only trade gold" must reach the brain.
@@ -285,8 +308,10 @@ def _parse_chart_request(text: str, sentence_ok: bool = False):
                            "what", "which", "timeframe", "price", "send",
                            "show", "give", "want", "need", "check", "look"):
             continue
-        if tok.upper() == "AJ" and not explicit:
-            continue
+        if tok.upper() == "AJ" and (not explicit or any(
+                t.upper() != "AJ" and resolve_symbol(t, loose=explicit)
+                for t in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text))):
+            continue  # AJ the boss, unless AJ alone means AUDJPY
         if resolve_symbol(tok, loose=explicit):
             # A short typo alone ("btcc") is not a chart request. With
             # "chart" or a timeframe beside it, it clearly is.

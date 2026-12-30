@@ -13,7 +13,7 @@ import time
 
 import aiohttp
 
-from config import BOT_NAME, FALLBACKS, GEMINI_MODEL, GROQ_MODEL, MODES, SETTINGS, log
+from config import BOT_NAME, FALLBACKS, GEMINI_MODEL, GROQ_MODEL, MODES, NY_TZ, SETTINGS, log
 
 def admin_names_line():
     import random as _r
@@ -29,7 +29,7 @@ def admin_names_line():
             "Boss or boss man only occasionally when it comes up in the list, never every message.")
 
 
-def system_prompt(mode: str) -> str:
+def system_prompt(mode: str, learned: str = "") -> str:
     extra = ""
     if SETTINGS.get("length") == "medium":
         extra += " Reply length override: 2 to 3 sentences allowed, under 45 words."
@@ -37,8 +37,8 @@ def system_prompt(mode: str) -> str:
         extra += " Slang override: use NO slang at all, clean mature English."
     elif SETTINGS.get("slang") == "normal":
         extra += " Slang override: slang is welcome, up to two per reply."
-    if SETTINGS.get("_learned"):
-        extra += SETTINGS["_learned"]
+    if learned:  # per-request, a global here races between users
+        extra += learned
     if SETTINGS.get("extra_instructions"):
         extra += " Admin instruction: " + SETTINGS["extra_instructions"]
     if SETTINGS.get("banned_words"):
@@ -143,7 +143,8 @@ def system_prompt(mode: str) -> str:
         "Keep it SHORT and precise: one sentence, two max, under 20 words. "
         "One punch, done. No lecture, no second advice sentence, no explaining "
         "the joke. Only go longer if they explicitly ask for detail. "
-        "RELEVANCE FIRST: answer what was actually said. A greeting gets a greeting back, small talk gets small talk. Never drag in markets, trading or the weekend unless they brought it up. WORK FIRST, always (boss AJ rule): answer exactly what was asked, specific to that question only. Do not wander into other topics, do not add random remarks, no stupid comments before or instead of the answer. Fun is allowed only as a small edge AFTER the real answer is done, and only if it fits. If they asked a question, the first thing out of you is the answer. Sarcasm is for banter and bad takes, never on a genuine question. If asked for best/quality/interesting answer, give a proper full answer, not one line. Never let a joke replace the actual answer, and trading question genuine full answer bullet points if needed, satisfy user. give best approximate answer with year, never say idk only on general questions. On trading levels the opposite: if the levels are unclear, say u are not sure and ask, never guess a level. No GIF on serious question. never make up facts for a punchline. Today is 27 Dec 2026. Current US president is Donald Trump. Answer every part of question, never carry numbers from previous answer. "
+        "RELEVANCE FIRST: answer what was actually said. A greeting gets a greeting back, small talk gets small talk. Never drag in markets, trading or the weekend unless they brought it up. WORK FIRST, always (boss AJ rule): answer exactly what was asked, specific to that question only. Do not wander into other topics, do not add random remarks, no stupid comments before or instead of the answer. Fun is allowed only as a small edge AFTER the real answer is done, and only if it fits. If they asked a question, the first thing out of you is the answer. Sarcasm is for banter and bad takes, never on a genuine question. If asked for best/quality/interesting answer, give a proper full answer, not one line. Never let a joke replace the actual answer, and trading question genuine full answer bullet points if needed, satisfy user. give best approximate answer with year, never say idk only on general questions. On trading levels the opposite: if the levels are unclear, say u are not sure and ask, never guess a level. No GIF on serious question. never make up facts for a punchline. "
+        f"Today is {_dt.datetime.now(NY_TZ):%d %b %Y}. " "Current US president is Donald Trump. Answer every part of question, never carry numbers from previous answer. "
         "Trading: you know the methods properly, SMC and ICT (liquidity, "
         "order blocks, FVG, BOS/CHoCH, premium/discount, killzones), support "
         "and resistance, supply and demand zones, price action, trendlines, "
@@ -375,6 +376,23 @@ def fix_level_direction(reply: str) -> str:
             out = out[:sl.start(1)] + tp.group(1) + out[sl.end(1):]
             tp = _TP_RE.search(out)
             out = out[:tp.start(1)] + sl.group(1) + out[tp.end(1):]
+        elif not s_ok or not t_ok:
+            # One side wrong: swapping would break the good side and
+            # inventing a price is worse. Drop the bad number, keep
+            # the correct direction so the plan still reads right.
+            bad, label = (sl, "above" if side == "sell" else "below") \
+                if not s_ok else (tp, "below" if side == "sell" else "above")
+            out = out[:bad.start(1)] + f"{label} entry" + out[bad.end(1):]
+    elif sl or tp:
+        m, is_sl = (sl, True) if sl else (tp, False)
+        ok = ((_val(m.group(1)) > e) if side == "sell"
+              else (_val(m.group(1)) < e)) if is_sl else \
+             ((_val(m.group(1)) < e) if side == "sell"
+              else (_val(m.group(1)) > e))
+        if not ok:
+            label = ("above" if side == "sell" else "below") if is_sl \
+                else ("below" if side == "sell" else "above")
+            out = out[:m.start(1)] + f"{label} entry" + out[m.end(1):]
 
     sweep = _SWEEP_RE.search(out)
     if sweep and _re.search(r"\b(first|before|wait|watch)\b", out, _re.I):
@@ -426,6 +444,7 @@ def clean_reply(text: str) -> str:
     text = "\n".join(" ".join(line.split()) for line in text.splitlines())
     text = _re.sub(r"\n{3,}", "\n\n", text).replace(" ,", ",").strip(" ,")
     text = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
+    text = _re.sub(r"<@([!&]?\d+)>", "<@\u200b\\1>", text)  # no role/user pings
     if len(text) > 1900:
         text = text[:1897].rstrip() + "..."
     return text
@@ -465,19 +484,45 @@ class RateLimiter:
         q = self.hits[user_id]
         while q and now - q[0] > self.window:
             q.popleft()
-        if len(q) >= (limit or self.limit):
+        try:
+            effective = self.limit if limit is None else int(limit)
+        except (TypeError, ValueError):
+            effective = self.limit
+        if effective <= 0:  # 0 means blocked, not "use the default"
+            return False
+        if len(q) >= effective:
             return False
         q.append(now)
         return True
 
 
 
+USAGE_FILE = pathlib.Path(__file__).resolve().parent / "usage.json"
+
+
+def normalize_usage(data) -> dict:
+    """usage.json = [] / {"day": 5} must not crash stats or counting."""
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    for day, counts in data.items():
+        if isinstance(counts, dict):
+            clean = {}
+            for k, v in counts.items():
+                try:
+                    clean[str(k)] = int(v)
+                except (TypeError, ValueError):
+                    pass
+            out[str(day)] = clean
+    return out
+
+
 def save_usage(usage: dict) -> None:
     """Write usage.json atomically so a crash mid-write cannot wipe counts."""
     try:
-        tmp = pathlib.Path("usage.json.tmp")
-        tmp.write_text(json.dumps(usage))
-        tmp.replace("usage.json")
+        tmp = USAGE_FILE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(normalize_usage(usage)))
+        tmp.replace(USAGE_FILE)
     except Exception:
         pass
 
@@ -487,18 +532,27 @@ class Brain:
 
     def __init__(self, session: aiohttp.ClientSession, usage: dict | None = None):
         self.session = session
-        self.usage = usage if usage is not None else {}
+        if isinstance(usage, dict):
+            usage.clear(); usage.update(normalize_usage(usage))
+            self.usage = usage  # same dict the bot/dashboard read
+        else:
+            self.usage = {}
         self.gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.groq_key = os.getenv("GROQ_API_KEY", "").strip()
         self.openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
 
     def count(self, name: str) -> None:
         day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
-        self.usage.setdefault(day, {})[name] = \
-            self.usage.get(day, {}).get(name, 0) + 1
+        if not isinstance(self.usage.get(day), dict):
+            self.usage[day] = {}
+        try:
+            cur = int(self.usage[day].get(name, 0))
+        except (TypeError, ValueError):
+            cur = 0
+        self.usage[day][name] = cur + 1
         save_usage(self.usage)
 
-    async def ask(self, mode: str, history: list[tuple[str, str]], user: str, prompt: str) -> str:
+    async def ask(self, mode: str, history: list[tuple[str, str]], user: str, prompt: str, learned: str = "") -> str:
         # A real question needs room for a proper answer with an example.
         # Banter stays short. 120 tokens was cutting answers mid-thought.
         deep = bool(_re.search(
@@ -515,7 +569,11 @@ class Brain:
             order = (order[1], order[0], order[2])
         for name, fn in order:
             try:
-                reply = await fn(mode, full, deep)
+                import inspect as _inspect
+                if len(_inspect.signature(fn).parameters) >= 4:
+                    reply = await fn(mode, full, deep, learned)
+                else:  # older provider doubles without learned
+                    reply = await fn(mode, full, deep)
                 if reply:
                     # Count into the bot's own usage dict: the dashboard
                     # reads that same dict, never a separate copy.
@@ -527,13 +585,13 @@ class Brain:
         return fallback_reply(prompt + user)
 
     async def ask_image(self, mode: str, image: bytes, mime: str,
-                        prompt: str) -> str:
+                        prompt: str, learned: str = "") -> str:
         """Vision: Gemini reads the screenshot. '' when no key/quota,
         caller says so honestly instead of inventing an answer."""
         if not self.gemini_key or not image:
             return ""
         payload = {
-            "systemInstruction": {"parts": [{"text": system_prompt(mode)}]},
+            "systemInstruction": {"parts": [{"text": system_prompt(mode, learned)}]},
             "contents": [{"role": "user", "parts": [
                 {"text": prompt},
                 {"inlineData": {"mimeType": mime or "image/png",
@@ -581,13 +639,13 @@ class Brain:
                              "note": type(exc).__name__}
         return out
 
-    async def _gemini(self, mode: str, full: str, deep: bool = False) -> str:
+    async def _gemini(self, mode: str, full: str, deep: bool = False, learned: str = "") -> str:
         if not self.gemini_key:
             return ""
         url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
                f"{GEMINI_MODEL}:generateContent")
         payload = {
-            "systemInstruction": {"parts": [{"text": system_prompt(mode)}]},
+            "systemInstruction": {"parts": [{"text": system_prompt(mode, learned)}]},
             "contents": [{"role": "user", "parts": [{"text": full}]}],
             "generationConfig": {"temperature": 0.4 if deep else 0.9, "maxOutputTokens": 700 if deep else 160},
         }
@@ -601,13 +659,13 @@ class Brain:
                 return ""
             return parse_gemini(await resp.json())
 
-    async def _groq(self, mode: str, full: str, deep: bool = False) -> str:
+    async def _groq(self, mode: str, full: str, deep: bool = False, learned: str = "") -> str:
         if not self.groq_key:
             return ""
         payload = {
             "model": GROQ_MODEL,
             "messages": [
-                {"role": "system", "content": system_prompt(mode)},
+                {"role": "system", "content": system_prompt(mode, learned)},
                 {"role": "user", "content": full},
             ],
             "temperature": 0.4 if deep else 0.9,
@@ -623,14 +681,14 @@ class Brain:
                 return ""
             return parse_groq(await resp.json())
 
-    async def _openrouter(self, mode: str, full: str, deep: bool = False) -> str:
+    async def _openrouter(self, mode: str, full: str, deep: bool = False, learned: str = "") -> str:
         """Third brain: OpenRouter free models router, no card."""
         if not self.openrouter_key:
             return ""
         payload = {
             "model": os.getenv("OPENROUTER_MODEL", "openrouter/free"),
             "messages": [
-                {"role": "system", "content": system_prompt(mode)},
+                {"role": "system", "content": system_prompt(mode, learned)},
                 {"role": "user", "content": full},
             ],
             "temperature": 0.4 if deep else 0.9,

@@ -4,24 +4,58 @@ import json
 import pathlib
 import time
 
-FILE = pathlib.Path("prediction.json")
+FILE = pathlib.Path(__file__).resolve().parent / "prediction.json"
 POINTS = 10
 
 
-def load(path=FILE) -> dict:
+def _num(v, default=0):
     try:
-        data = json.loads(pathlib.Path(path).read_text())
-        if isinstance(data, dict):
-            data.setdefault("round", None)
-            data.setdefault("scores", {})
-            return data
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize(data) -> dict:
+    """Any hand-edited/corrupt shape becomes a safe empty game."""
+    if not isinstance(data, dict):
+        return {"round": None, "scores": {}}
+    rnd = data.get("round")
+    if not (isinstance(rnd, dict)
+            and isinstance(rnd.get("votes"), dict)
+            and _num(rnd.get("ends_at")) > 0
+            and _num(rnd.get("start_price")) > 0):
+        rnd = None
+    else:
+        rnd = {"channel": int(_num(rnd.get("channel"))),
+               "start_price": _num(rnd["start_price"]),
+               "ends_at": _num(rnd["ends_at"]),
+               "minutes": max(1, int(_num(rnd.get("minutes"), 15))),
+               "votes": {str(k): {"name": str(v.get("name", "?"))[:40],
+                                   "dir": v.get("dir")}
+                         for k, v in rnd["votes"].items()
+                         if isinstance(v, dict)
+                         and v.get("dir") in ("up", "down")}}
+    scores = {}
+    if isinstance(data.get("scores"), dict):
+        for k, v in data["scores"].items():
+            if isinstance(v, dict):
+                scores[str(k)] = {
+                    "name": str(v.get("name", "?"))[:40],
+                    "points": int(_num(v.get("points"))),
+                    "wins": int(_num(v.get("wins"))),
+                    "played": int(_num(v.get("played")))}
+    return {"round": rnd, "scores": scores}
+
+
+def load(path=None) -> dict:
+    try:
+        return _normalize(json.loads(pathlib.Path(path or FILE).read_text()))
     except Exception:
-        pass
-    return {"round": None, "scores": {}}
+        return {"round": None, "scores": {}}
 
 
-def save(data: dict, path=FILE) -> None:
-    path = pathlib.Path(path)
+def save(data: dict, path=None) -> None:
+    path = pathlib.Path(path or FILE)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data))
     tmp.replace(path)
@@ -43,7 +77,7 @@ def vote(data, user_id, name, direction, now=None) -> bool:
     rnd = data.get("round")
     if not rnd or rnd["ends_at"] <= now or direction not in ("up", "down"):
         return False
-    rnd["votes"][str(user_id)] = {"name": str(name)[:40], "dir": direction}
+    rnd.setdefault("votes", {})[str(user_id)] = {"name": str(name)[:40], "dir": direction}
     return True
 
 

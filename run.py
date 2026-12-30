@@ -2,7 +2,9 @@
 import os
 import pathlib
 
-env_file = pathlib.Path(".env")
+_BASE = pathlib.Path(__file__).resolve().parent
+os.chdir(_BASE)  # state files (alerts/usage/...) live beside the code
+env_file = _BASE / ".env"
 if env_file.exists():
     for line in env_file.read_text().splitlines():
         line = line.strip()

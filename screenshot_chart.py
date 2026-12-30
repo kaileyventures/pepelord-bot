@@ -6,7 +6,19 @@ from symbols import resolve_symbol
 
 WORDS = ("live chart", "same chart", "screenshot", "this symbol",
          "chart like this", "real chart")
-_TF = _re.compile(r"\b(1m|3m|5m|10m|15m|30m|45m|1h|2h|3h|4h|6h|12h|1d|1w|1mo)\b")
+# Broker timeframes as screenshots show them: 15m/1h and M15/H1/D1/W1/MN1,
+# plus 15min/1hour spellings.
+_TF = _re.compile(
+    r"\b(?:(\d+)\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)"
+    r"|(mn|m|h|d|w)(\d+))\b", _re.I)
+
+
+def _norm_tf(m):
+    if m.group(1):
+        n, u = int(m.group(1)), m.group(2)[0].lower()
+        return f"{n}{u}"
+    u, n = m.group(3).lower(), int(m.group(4))
+    return "1mo" if u == "mn" else f"{n}{u}"
 
 
 def wants_live_chart(text: str) -> bool:
@@ -23,15 +35,20 @@ def detect_prompt() -> str:
 
 def parse_detected(text: str):
     """Vision reply -> (display, timeframe) or None when unclear."""
-    if not text or "UNKNOWN" in text.upper():
+    if not text:
         return None
-    tf_m = _TF.search(text.lower())
-    tf = tf_m.group(1) if tf_m else "1h"
+    # UNKNOWN anywhere does not veto a symbol that was read fine
+    # ("XAUUSD, timeframe UNKNOWN"); no symbol at all still fails.
+    tf_m = _TF.search(text)
+    tf = _norm_tf(tf_m) if tf_m else "1h"
     for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,11}", text):
-        if tok.lower() == tf:
+        if tok.upper() == "UNKNOWN" or tok.lower() == tf or _TF.fullmatch(tok):
             continue
-        # Exact only: loose typo matching turned "some" into SOLUSDT.
-        resolved = resolve_symbol(tok)
+        # A screenshot token is meant to be a symbol, so a typo'd read
+        # (XAIIUSD) gets loose correction, but only for shouty/digit
+        # tokens: loose matching turned the word "some" into SOLUSDT.
+        loose = tok.isupper() or any(c.isdigit() for c in tok)
+        resolved = resolve_symbol(tok, loose=loose)
         if resolved:
             return resolved[0], tf
     return None

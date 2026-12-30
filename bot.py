@@ -23,7 +23,7 @@ from discord import app_commands
 
 import dashboard
 from brain import (  # noqa: F401
-    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fix_level_direction, vary_catchphrase, CATCHPHRASES, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
+    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fix_level_direction, vary_catchphrase, CATCHPHRASES, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, normalize_usage, USAGE_FILE, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
 from charts import (  # noqa: F401
     fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price, _candles_for, make_compare, make_grid, render_compare_png)
 from config import (  # noqa: F401
@@ -53,11 +53,87 @@ async def _nullctx():
     yield
 
 
+_BASE = pathlib.Path(__file__).resolve().parent
+GIF_HISTORY_FILE = _BASE / "gif_history.json"
+NEWS_SEEN_FILE = _BASE / "news_seen.json"
+MAX_ALERTS_PER_USER = 10
+_IMAGE_HOSTS = ("cdn.discordapp.com", "media.discordcdn.net")
+
+
+def _clip(text, limit=1950):
+    """Discord hard-caps messages at 2000 chars; never send over."""
+    text = str(text or "")
+    return text if len(text) <= limit else text[:limit - 3].rstrip() + "..."
+
+
+def _quiet_now(now=None):
+    """Quiet hours in New York time, DST included (EDT is UTC-4)."""
+    now = now or _dt.datetime.now(NY_TZ)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=_dt.timezone.utc)
+    return now.astimezone(NY_TZ).hour < 6
+
+
+def _wants_grid_vs(prompt):
+    """Grid/compare only on a chart command, not any 'vs'/'grid' chat.
+    'gold vs btc which is better?' and 'explain grid trading' are
+    questions for the brain, not chart orders."""
+    low = (prompt or "").lower().strip()
+    if "?" in low or _re.search(
+            r"\b(explain|what|why|how|which|better|meaning|vs\s+\w+\s+which)\b", low):
+        return False
+    if _re.match(r"(chart|compare|grid)\b", low):
+        return "grid" in low or " vs " in low
+    if _re.search(r"\bchart\b.*\b(grid|vs)\b", low):
+        return True
+    # bare command: "eu grid 5 15 1h", "dxy vs eurusd 1h", short only
+    return len(low.split()) <= 9 and bool(_re.match(
+        r"[a-z][a-z0-9]{1,9}(\s+\d+(?:m|h)?)?\s+(grid|vs)\b", low))
+
+
+def _alert_cap_reached(alerts, user_id, cap=MAX_ALERTS_PER_USER):
+    return sum(1 for a in alerts if a.get("user") == user_id) >= cap
+
+
+def _remove_fired_alerts(fresh, fired):
+    """Drop only the fired alerts from a freshly loaded list, so an
+    alert added while prices were fetching is never overwritten."""
+    out = list(fresh)
+    for f in fired:
+        for i, a in enumerate(out):
+            if all(a.get(k) == f.get(k)
+                   for k in ("user", "channel", "symbol", "price", "dir")):
+                del out[i]
+                break
+    return out
+
+
+async def _send_once(sent, key, send):
+    """Mark seen only after a successful send, so a failed post is
+    retried next cycle instead of being silently swallowed."""
+    if key in sent:
+        return False
+    await send()
+    sent.add(key) if isinstance(sent, set) else sent.__setitem__(key, True)
+    return True
+
+
+def _is_admin(interaction):
+    perms = getattr(getattr(interaction, "user", None),
+                    "guild_permissions", None)
+    return bool(perms and getattr(perms, "administrator", False))
+
+
 class PepeLordBot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
         intents.message_content = True  # learn from server chat
-        super().__init__(intents=intents)
+        super().__init__(
+            intents=intents,
+            # Model/user text must never ping @everyone or a role.
+            # The high-impact post opts back in explicitly.
+            allowed_mentions=discord.AllowedMentions(
+                everyone=False, roles=False, users=True))
         self.tree = app_commands.CommandTree(self)
         self.session: aiohttp.ClientSession | None = None
         self.brain: Brain | None = None
@@ -76,17 +152,19 @@ class PepeLordBot(discord.Client):
         self.recent_gifs: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=20))
         self.last_deez: dict[int, str] = {}
+        self._deez_at: dict[tuple[int, int], float] = {}
+        self._pred_lock = asyncio.Lock()
         try:  # GIF memory must survive restarts or repeats come back
             for cid, gifs in json.loads(
-                    pathlib.Path("gif_history.json").read_text()).items():
+                    GIF_HISTORY_FILE.read_text()).items():
                 self.recent_gifs[int(cid)].extend(gifs[-20:])
         except Exception:
             pass
         try:
-            self.usage = json.loads(pathlib.Path("usage.json").read_text())
+            self.usage = normalize_usage(json.loads(USAGE_FILE.read_text()))
         except Exception:
             self.usage = {}
-        self.stats = {k: sum(d.get(k,0) for d in self.usage.values()) for k in ("replies","charts","reactions","gifs")}
+        self.stats = {k: sum(d.get(k, 0) for d in self.usage.values() if isinstance(d, dict)) for k in ("replies", "charts", "reactions", "gifs")}
 
     async def chart_opts(self, display=""):
         import datetime as _dt2
@@ -111,7 +189,13 @@ class PepeLordBot(discord.Client):
     def bump(self, kind: str) -> None:
         self.stats[kind] = self.stats.get(kind, 0) + 1
         day = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
-        self.usage.setdefault(day, {})[kind] = self.usage.get(day, {}).get(kind, 0) + 1
+        if not isinstance(self.usage.get(day), dict):
+            self.usage[day] = {}
+        try:
+            cur = int(self.usage[day].get(kind, 0))
+        except (TypeError, ValueError):
+            cur = 0
+        self.usage[day][kind] = cur + 1
         # Trim in place: Brain holds this same dict, reassigning here
         # would split brain quota counts from what the dashboard reads.
         while len(self.usage) > 30:
@@ -125,14 +209,21 @@ class PepeLordBot(discord.Client):
         # hid the new /chart command. Default to the Tradingo server.
         guild_id = GUILD_ID if GUILD_ID.isdigit() else "784488286193451069"
         guild = discord.Object(id=int(guild_id))
-        self.tree.copy_global_to(guild=guild)
-        synced = await self.tree.sync(guild=guild)
-        log.info("Synced commands: %s", [c.name for c in synced])
-        # Clear global registrations: guild + global both synced made
-        # every command show twice in Discord. Guild copy stays.
-        self.tree.clear_commands(guild=None)
-        global_synced = await self.tree.sync()
-        log.info("Global commands cleared: %s", [c.name for c in global_synced])
+        try:
+            self.tree.copy_global_to(guild=guild)
+            synced = await self.tree.sync(guild=guild)
+            log.info("Synced commands: %s", [c.name for c in synced])
+            # Clear global registrations: guild + global both synced
+            # made every command show twice. Guild copy stays.
+            self.tree.clear_commands(guild=None)
+            global_synced = await self.tree.sync()
+            log.info("Global commands cleared: %s",
+                     [c.name for c in global_synced])
+        except Exception:
+            # A sync hiccup (rate limit, missing access) must not stop
+            # the bot or dashboard from starting; commands already
+            # registered keep working, next restart retries.
+            log.exception("Command sync failed, starting anyway")
         try:
             await dashboard.start_dashboard(self)
             log.info("Admin dashboard started")
@@ -165,24 +256,29 @@ class PepeLordBot(discord.Client):
                     by_symbol = {}
                     for a in alerts:
                         by_symbol.setdefault(a["symbol"], []).append(a)
-                    keep = []
+                    fired = []
                     for symbol, group in by_symbol.items():
                         price = await last_price(symbol)
                         for a in group:
                             if price is not None and alert_fired(a, price):
                                 text = (f"{symbol} hit {fmt_price(price)}, "
                                         f"your alert was {fmt_price(a['price'])}. wake up bro.")
+                                delivered = False
                                 try:
                                     user = await self.fetch_user(a["user"])
                                     await user.send(text)
+                                    delivered = True
                                 except Exception:
                                     ch = self.get_channel(a["channel"])
                                     if ch:
                                         await ch.send(f"<@{a['user']}> {text}")
-                            else:
-                                keep.append(a)
-                    if len(keep) != len(alerts):
-                        save_alerts(keep)
+                                        delivered = True
+                                if delivered:
+                                    fired.append(a)
+                    if fired:
+                        # Reload before saving: alerts added/removed
+                        # while we awaited prices must survive.
+                        save_alerts(_remove_fired_alerts(load_alerts(), fired))
             except Exception:
                 pass
             await asyncio.sleep(60)
@@ -212,26 +308,30 @@ class PepeLordBot(discord.Client):
     async def prediction_loop(self):
         while True:
             try:
-                data = _pred.load()
-                rnd = data.get("round")
-                if rnd and rnd["ends_at"] <= _dt.datetime.now(
-                        _dt.timezone.utc).timestamp():
-                    price = await last_price("BTCUSD")
-                    done = _pred.settle(data, price)
-                    if done:
-                        _pred.save(data)
-                        rnd, winners = done
-                        ch = self.get_channel(rnd["channel"])
-                        if ch:
-                            win = (", ".join(f"**{w}**" for w in winners)
-                                   if winners else "nobody, lol")
-                            await ch.send(
-                                f"BTC prediction done bro. {fmt_price(rnd['start_price'])} "
-                                f"to {fmt_price(rnd['end_price'])}, it went {rnd['result']}. "
-                                f"+{_pred.POINTS} pts: {win}.\n{_pred.board_text(data)}")
+                async with self._pred_lock:
+                    await self._prediction_settle_once()
             except Exception:
                 pass
             await asyncio.sleep(30)
+
+    async def _prediction_settle_once(self):
+        data = _pred.load()
+        rnd = data.get("round")
+        if rnd and rnd["ends_at"] <= _dt.datetime.now(
+                _dt.timezone.utc).timestamp():
+            price = await last_price("BTCUSD")
+            done = _pred.settle(data, price)
+            if done:
+                _pred.save(data)
+                rnd, winners = done
+                ch = self.get_channel(rnd["channel"])
+                if ch:
+                    win = (", ".join(f"**{w}**" for w in winners)
+                           if winners else "nobody, lol")
+                    await ch.send(_clip(
+                        f"BTC prediction done bro. {fmt_price(rnd['start_price'])} "
+                        f"to {fmt_price(rnd['end_price'])}, it went {rnd['result']}. "
+                        f"+{_pred.POINTS} pts: {win}.\n{_pred.board_text(data)}"))
 
     async def scheduled_loop(self):
         sent = set()
@@ -241,21 +341,19 @@ class PepeLordBot(discord.Client):
                 if self.settings.get("session_timer", True):
                     due = due_killzone(now)
                     slot = (now.date(), now.hour, now.minute)
-                    if due and slot not in sent:
-                        sent.add(slot)
-                        ch = self.get_channel(784490845143302175)
-                        if ch and forex_open_at(now):
-                            await ch.send(due[1])
+                    ch = self.get_channel(784490845143302175)
+                    if due and ch and forex_open_at(now):
+                        await _send_once(sent, slot,
+                                         lambda: ch.send(due[1]))
                 if self.settings.get("sched_posts", True):
                     now = _dt.datetime.now(NY_TZ)
                     slot = (now.date(), now.hour)
                     # Asia 7pm, London 3am, New York 8am NY time, weekdays.
                     # Design 2 Minimal Premium embed, no charts attached.
+                    ch = self.get_channel(784490845143302175)
                     if (now.weekday() < 5 and now.hour in SESSION_POSTS
-                            and now.minute < 5 and slot not in sent):
-                        sent.add(slot)
-                        ch = self.get_channel(784490845143302175)
-                        if ch and forex_open_at(now):
+                            and now.minute < 5 and slot not in sent
+                            and ch and forex_open_at(now)):
                             s = session_embed(now.hour)
                             emb = discord.Embed(title=s["title"],
                                                 color=s["color"])
@@ -267,7 +365,9 @@ class PepeLordBot(discord.Client):
                             emb.add_field(name="NEXT SESSION",
                                           value=s["next"], inline=True)
                             emb.set_footer(text=s["footer"])
-                            await ch.send(embed=emb)
+                            await _send_once(
+                                sent, slot,
+                                lambda: ch.send(embed=emb))
             except Exception:
                 pass
             await asyncio.sleep(30)
@@ -287,20 +387,23 @@ class PepeLordBot(discord.Client):
                         key = e["date"] + e.get("title", "")
                         mins = (when - now).total_seconds() / 60
                         if ch and 25 <= mins <= 35 and key not in sent:
-                            sent[key] = when
                             emb = discord.Embed(title=f"{e['country']} {e.get('title','')}", color=0xE5484D,
                                 description=f"in 30 min · {when.astimezone(NY_TZ):%H:%M} New York")
                             emb.set_author(name="HIGH IMPACT")
                             emb.add_field(name="Forecast", value=e.get("forecast") or "-")
                             emb.add_field(name="Previous", value=e.get("previous") or "-")
                             emb.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
-                            await ch.send("@everyone", embed=emb)
+                            # The one intentional @everyone in the bot.
+                            await _send_once(sent, key, lambda: ch.send(
+                                "@everyone", embed=emb,
+                                allowed_mentions=discord.AllowedMentions(
+                                    everyone=True, roles=False, users=False)))
                         if ch and -20 <= mins <= -5 and sent.get(key + "done") is None and key in sent:
-                            sent[key + "done"] = when
                             emb = discord.Embed(title=f"{e['country']} {e.get('title','')} result", color=0x2EE66B,
                                 description=f"Actual {e.get('actual') or 'check calendar'} vs Forecast {e.get('forecast') or '-'}")
                             emb.set_author(name="RESULT")
-                            await ch.send(embed=emb)
+                            await _send_once(sent, key + "done",
+                                             lambda: ch.send(embed=emb))
             except Exception:
                 pass
             await asyncio.sleep(300)
@@ -319,7 +422,7 @@ class PepeLordBot(discord.Client):
             ("Forex", "https://www.fxstreet.com/rss/news"),
         ]
         try:
-            seen = set(json.loads(pathlib.Path("news_seen.json").read_text()))
+            seen = set(json.loads(NEWS_SEEN_FILE.read_text()))
         except Exception:
             seen = set()
         first = not seen
@@ -330,6 +433,7 @@ class PepeLordBot(discord.Client):
                     ch = self.get_channel(NEWS_CHANNEL_ID)
                     if ch:
                         candidates = []
+                        terminal = set()  # decided against for good
                         for cat, url in feeds:
                             try:
                                 async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=15),
@@ -340,23 +444,25 @@ class PepeLordBot(discord.Client):
                                     title = (item.findtext("title") or "").strip()
                                     link = (item.findtext("link") or "").strip()
                                     if not title or link in seen: continue
-                                    seen.add(link)
-                                    if first: continue
+                                    if first:
+                                        terminal.add(link); continue
                                     try:
                                         when = parsedate_to_datetime(
                                             item.findtext("pubDate") or "")
                                         age_h = (_dt.datetime.now(_dt.timezone.utc)
                                                  - when).total_seconds() / 3600
-                                        if age_h > 12: continue
+                                        if age_h > 12:
+                                            terminal.add(link); continue
                                     except Exception:
                                         pass
                                     summary = (item.findtext("description") or "")[:500]
                                     score = news_score(title, summary)
-                                    if score < 3: continue
+                                    if score < 3:
+                                        terminal.add(link); continue
                                     if any(same_story(title, t) for t in posted_titles):
-                                        continue
+                                        terminal.add(link); continue
                                     if any(same_story(title, c[2]) for c in candidates):
-                                        continue
+                                        terminal.add(link); continue
                                     img = next((el.get("url") for el in item.iter()
                                                 if el.tag.endswith("content")
                                                 and el.get("url")), None)
@@ -369,10 +475,17 @@ class PepeLordBot(discord.Client):
                                                 color=0x2EE66B)
                             emb.set_author(name=f"{cat} · Major")
                             if img: emb.set_image(url=img)
-                            await ch.send(embed=emb)
+                            try:
+                                await ch.send(embed=emb)
+                            except Exception:
+                                continue  # not seen: retry next cycle
+                            seen.add(link)
                             posted_titles.append(title)
+                        # Candidates past the top 3 stay unseen and get
+                        # their chance next cycle, not dropped forever.
+                        seen |= terminal
                         posted_titles = posted_titles[-50:]
-                        pathlib.Path("news_seen.json").write_text(
+                        NEWS_SEEN_FILE.write_text(
                             json.dumps(list(seen)[-500:]))
                         first = False
             except Exception:
@@ -406,17 +519,37 @@ class PepeLordBot(discord.Client):
 
     def clear_learning(self):
         LEARN.clear(); LEARN.update({"users": {}, "server": {"topics": {}, "slang": {}}, "seen": 0, "lessons": [], "facts": {}})
-        try:
-            with open(LEARN_FILE, "w", encoding="utf-8") as fh:
-                json.dump(LEARN, fh)
-        except Exception:
-            pass
+        _save_learn()  # atomic
+
+    def _guard_blocked(self, user_id, user_name, channel_id, is_dm):
+        """Paused/muted/channel/quiet guards, one copy for message,
+        deez and slash paths so none of them bypass the others."""
+        if self.settings.get("paused"):
+            return True
+        muted = [m.strip().lower() for m in str(
+            self.settings.get("muted_users", "")).split(",") if m.strip()]
+        if muted and (str(user_id) in muted
+                      or str(user_name).lower() in muted):
+            return True
+        if is_dm:
+            if not self.settings.get("dm_replies", True):
+                return True
+        else:
+            if ALLOWED_CHANNELS and channel_id not in ALLOWED_CHANNELS:
+                return True
+            if (self.settings.get("channel_lock")
+                    and channel_id != 784491310433828895):
+                return True
+        if self.settings.get("quiet_hours") == "night" and _quiet_now():
+            return True
+        return False
 
     def mode_for(self, guild_id: int | None) -> str:
         return self.modes.get(guild_id or 0, self.settings["mode"])
 
     async def reply_to(self, channel_id: int, guild_id: int | None,
-                       user_id: int, user_name: str, prompt: str) -> str:
+                       user_id: int, user_name: str, prompt: str,
+                       memory_prompt: str | None = None) -> str:
         # Memory is per person: each user has their own ongoing chat
         # with the bot in this channel, nobody else's words mixed in.
         key = (channel_id, user_id)
@@ -425,31 +558,63 @@ class PepeLordBot(discord.Client):
                 del self.memory[old]
         history = list(self.memory[key])[-self.settings["memory_size"]:] if self.settings["memory_size"] else []
         prev = next((t for n, t in reversed(history) if n == BOT_NAME), "")
-        learn_from_reply(user_id, user_name, prompt, prev)
-        SETTINGS["_learned"] = learned_context(user_id, user_name)
+        learn_from_reply(user_id, user_name,
+                         memory_prompt if memory_prompt is not None else prompt,
+                         prev)
+        learned = learned_context(user_id, user_name)
         trading_words = ("gold", "xau", "btc", "bitcoin", "eth", "crypto", "forex",
                          "eur", "gbp", "jpy", "nas", "nasdaq", "dow", "spx",
                          "market", "buy", "sell", "long", "short", "trade",
                          "trading", "chart", "price", "pips", "setup", "entry")
         clock = market_status() if any(w in prompt.lower() for w in trading_words) else ""
-        reply = await self.brain.ask(self.mode_for(guild_id), history, user_name, clock + prompt)
-        self.memory[key].append((user_name, prompt[:500]))
+        reply = await self.brain.ask(self.mode_for(guild_id), history,
+                                     user_name, clock + prompt,
+                                     learned=learned)
+        # Memory keeps the user's own words only: a live-price/context
+        # prefix stored here would read as current price next turn.
+        stored = memory_prompt if memory_prompt is not None else prompt
+        self.memory[key].append((user_name, stored[:500]))
         self.memory[key].append((BOT_NAME, reply[:500]))
         return reply
 
     async def _download_image(self, url):
         if not url or not self.session:
             return None
+        # SSRF guard: embed URLs are user-controlled, so only Discord's
+        # own image CDN over https, and never follow a redirect off it.
+        from urllib.parse import urlparse
+        parsed = urlparse(str(url))
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or not (
+                host in _IMAGE_HOSTS
+                or (host.startswith("images-ext-")
+                    and host.endswith(".discordapp.net"))):
+            return None
+        limit = 8 * 1024 * 1024
         try:
             async with self.session.get(
-                    url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+                    url, timeout=aiohttp.ClientTimeout(total=15),
+                    allow_redirects=False) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").split(";")[0]
                 if resp.status != 200 or not ctype.startswith("image/"):
                     return None
-                data = await resp.read()
+                try:
+                    if int(resp.headers.get("Content-Length") or 0) > limit:
+                        return None
+                except ValueError:
+                    return None
+                # Stream with a hard cap: size is checked while reading,
+                # not after a giant body is already in RAM.
+                chunks, total = [], 0
+                async for chunk in resp.content.iter_chunked(65536):
+                    total += len(chunk)
+                    if total > limit:
+                        return None
+                    chunks.append(chunk)
+                data = b"".join(chunks)
         except Exception:
             return None
-        if not data or len(data) > 8 * 1024 * 1024:
+        if not data:
             return None
         return data, ctype
 
@@ -502,7 +667,8 @@ class PepeLordBot(discord.Client):
         """Uploaded image if given, else target/replied message image,
         else latest channel image. Returns ((bytes, type), source_msg)."""
         if image is not None:
-            if not (image.content_type or "").startswith("image/"):
+            if not (image.content_type or "").startswith("image/") \
+                    or (getattr(image, "size", 0) or 0) > 8 * 1024 * 1024:
                 return None, None
             try:
                 return (await image.read(), image.content_type), None
@@ -557,6 +723,12 @@ class PepeLordBot(discord.Client):
         return await self.screenshot_image_reply(got)
 
     async def prediction_reply(self, message, prompt):
+        # Load-modify-save under one lock: two votes (or vote vs
+        # settlement) must not overwrite each other.
+        async with self._pred_lock:
+            return await self._prediction_reply_locked(message, prompt)
+
+    async def _prediction_reply_locked(self, message, prompt):
         low = prompt.lower()
         data = _pred.load()
         if "leaderboard" in low or "prediction points" in low:
@@ -598,15 +770,22 @@ class PepeLordBot(discord.Client):
         # a chat with that person, not with the bot. Stay out.
         replied_to_bot = bool(message.reference and message.reference.resolved
                               and getattr(message.reference.resolved, "author", None) == self.user)
-        if has_deez(message.content) and self.settings.get("deez_replies", True):
-            # User rule: deez gets a proactive reply anywhere, mention or not.
-            # Paused/muted still win, everything else stays mention-only.
-            muted = [m.strip().lower() for m in str(
-                self.settings.get("muted_users", "")).split(",") if m.strip()]
-            if self.settings.get("paused") or (muted and (
-                    str(message.author.id) in muted
-                    or message.author.display_name.lower() in muted)):
+        if (has_deez(message.content) and not mentioned
+                and self.settings.get("deez_replies", True)):
+            # Proactive deez, but never a hijack: a mention means the
+            # real question gets answered, and paused/muted/channel/
+            # quiet guards all still win. Cooldown stops deez spam
+            # turning the bot into a spam cannon.
+            if self._guard_blocked(message.author.id,
+                                   message.author.display_name,
+                                   message.channel.id, is_dm):
                 return
+            import time as _t
+            key = (message.channel.id, message.author.id)
+            cooldown = int(self.settings.get("deez_cooldown", 60) or 0)
+            if _t.time() - self._deez_at.get(key, 0) < cooldown:
+                return
+            self._deez_at[key] = _t.time()
             reply = pick_deez(avoid=self.last_deez.get(message.channel.id))
             self.last_deez[message.channel.id] = reply
             await message.reply(reply, mention_author=False)
@@ -628,16 +807,13 @@ class PepeLordBot(discord.Client):
         if (self.settings.get("channel_lock") and not is_dm
                 and message.channel.id != 784491310433828895):
             return
-        if self.settings.get("quiet_hours") == "night":
-            from datetime import datetime, timezone, timedelta
-            ny_hour = (datetime.now(timezone.utc) - timedelta(hours=5)).hour
-            if ny_hour < 6:
-                return
+        if self.settings.get("quiet_hours") == "night" and _quiet_now():
+            return
         prompt = message.content.replace(f"<@{self.user.id}>", "") \
                                 .replace(f"<@!{self.user.id}>", "").strip()
         if not prompt:
             prompt = "say something"
-        if not self.limiter.allow(message.author.id, self.settings["rate_limit"]):
+        if not self.limiter.allow(message.author.id, self.settings.get("rate_limit")):
             await message.reply("That much love in one minute? Breathe a little, "
                                 "I am not going anywhere.", mention_author=False)
             return
@@ -673,7 +849,7 @@ class PepeLordBot(discord.Client):
                 "prediction" in low_all or _re.search(r"\bpredict\s+(up|down)\b", low_all)):
             txt = await self.prediction_reply(message, prompt)
             if txt:
-                await message.reply(txt, mention_author=False)
+                await message.reply(_clip(txt), mention_author=False)
                 return
         if any(k in low_all for k in ("session timer", "killzone", "next session")):
             await message.reply(session_text(_dt.datetime.now(NY_TZ)),
@@ -695,12 +871,12 @@ class PepeLordBot(discord.Client):
         if any(k in prompt.lower() for k in ("economic calendar","calendar headlines","calendar this week","news headlines")):
             try:
                 events = await fetch_calendar(self.session)
-                await message.reply(format_calendar(events), mention_author=False)
+                await message.reply(_clip(format_calendar(events)), mention_author=False)
             except Exception:
                 await message.reply("calendar feed is down rn bro, try again in a bit.", mention_author=False)
             return
         low_prompt = prompt.lower()
-        if self.settings["charts"] and not is_trading_question(prompt) and (" vs " in low_prompt or "grid" in low_prompt):
+        if self.settings["charts"] and not is_trading_question(prompt) and _wants_grid_vs(prompt):
             tf_m = _re.search(r"\b(\d+(?:m|h)|1d|1w|1mo)\b", low_prompt)
             tf = tf_m.group(1) if tf_m else "1h"
             found = [(m.start(), m.group(1))
@@ -744,7 +920,7 @@ class PepeLordBot(discord.Client):
             if any(w in low for w in ("my alerts", "list alert", "show alert")):
                 txt = ("\n".join(f"{a['symbol']} {a['dir']} {fmt_price(a['price'])}" for a in mine)
                        or "no alerts set bro. try: alert gold 3650")
-                await message.reply(txt, mention_author=False)
+                await message.reply(_clip(txt), mention_author=False)
                 return
             if any(w in low for w in ("remove alert", "delete alert", "clear alert")):
                 save_alerts([a for a in load_alerts() if a["user"] != message.author.id])
@@ -753,13 +929,32 @@ class PepeLordBot(discord.Client):
             parsed_alert = parse_alert(prompt)
             if parsed_alert:
                 display, target, direction = parsed_alert
+                if _alert_cap_reached(mine, message.author.id):
+                    await message.reply(
+                        f"alert limit bro, max {MAX_ALERTS_PER_USER} per person. "
+                        "remove one first: `remove alerts`.",
+                        mention_author=False)
+                    return
                 if not direction:
                     now_price = await last_price(display)
                     direction = "above" if now_price is None or target >= now_price else "below"
                 alerts = load_alerts()
-                alerts.append({"user": message.author.id, "channel": message.channel.id,
-                               "symbol": display, "price": target, "dir": direction})
-                save_alerts(alerts[-200:])
+                new_alert = {"user": message.author.id,
+                             "channel": message.channel.id,
+                             "symbol": display, "price": target,
+                             "dir": direction}
+                if any(all(a.get(k) == new_alert[k] for k in
+                           ("user", "symbol", "price", "dir"))
+                       for a in alerts):
+                    await message.reply("that alert is already set bro.",
+                                        mention_author=False)
+                    return
+                if len(alerts) >= 500:
+                    await message.reply("alert list is full rn bro, try later.",
+                                        mention_author=False)
+                    return
+                alerts.append(new_alert)
+                save_alerts(alerts)
                 await message.reply(
                     f"done bro. i will DM u when {display} goes {direction} {fmt_price(target)}.",
                     mention_author=False)
@@ -872,7 +1067,8 @@ class PepeLordBot(discord.Client):
             reply = await self.reply_to(
                 message.channel.id,
                 message.guild.id if message.guild else None,
-                message.author.id, message.author.display_name, brain_prompt)
+                message.author.id, message.author.display_name, brain_prompt,
+                memory_prompt=prompt)
         if (not answer_chart and self.settings.get("gifs", True)
                 and not any(w in (prompt + reply).lower() for w in
                             ("sad", "cry", "help me", "serious", "sorry", "died", "sick"))
@@ -883,23 +1079,23 @@ class PepeLordBot(discord.Client):
                            mood=self.settings.get("gif_mood", "all"))
             self.recent_gifs[message.channel.id].append(gif)
             try:
-                pathlib.Path("gif_history.json").write_text(json.dumps(
+                GIF_HISTORY_FILE.write_text(json.dumps(
                     {str(k): list(v) for k, v in self.recent_gifs.items()}))
             except Exception:
                 pass
-            reply = reply + "\n" + gif
+            reply = _clip(reply, 1950 - len(gif) - 1) + "\n" + gif
             self.bump("gifs")
         if answer_chart:
             display, tf, png, last, change = answer_chart
             _pct = f" ({change:+.2f}%)" if self.settings.get("caption_pct", True) else ""
             cap = f"{display} {tf}, {fmt_price(last)}{_pct}."
             text = reply + "\n\n" + cap if len(reply) + len(cap) < 1950 else reply
-            await message.reply(text[:2000],
+            await message.reply(_clip(text),
                 file=discord.File(_io.BytesIO(png), filename="chart.png"),
                 mention_author=bool(self.settings.get("ping_author", False)))
             self.bump("charts")
         else:
-            await message.reply(reply, mention_author=bool(self.settings.get("ping_author", False)))
+            await message.reply(_clip(reply), mention_author=bool(self.settings.get("ping_author", False)))
         self.bump("replies")
 
 
@@ -939,6 +1135,19 @@ def help_embed():
 bot = PepeLordBot()
 
 
+async def _slash_blocked(interaction) -> bool:
+    """Slash commands obey the same guards as tagged messages."""
+    if bot._guard_blocked(interaction.user.id,
+                          interaction.user.display_name,
+                          interaction.channel_id,
+                          interaction.guild_id is None):
+        await interaction.response.send_message(
+            "not rn bro, I am paused or this channel is off limits.",
+            ephemeral=True)
+        return True
+    return False
+
+
 @bot.tree.command(name="help", description="All commands and how to use them")
 async def help_cmd(interaction: discord.Interaction):
     await interaction.response.send_message(embed=help_embed())
@@ -952,6 +1161,8 @@ async def help_cmd(interaction: discord.Interaction):
     app_commands.Choice(name="crypto", value="crypto")])
 async def heatmap_cmd(interaction: discord.Interaction,
                       market: app_commands.Choice[str] = None, page: int = 1):
+    if await _slash_blocked(interaction):
+        return
     await interaction.response.defer()
     market = market.value if market else "forex"
     try:
@@ -968,7 +1179,10 @@ async def heatmap_cmd(interaction: discord.Interaction,
 @bot.tree.command(name="ask", description="Ask PepeLord something, get a sarcastic answer")
 @app_commands.describe(question="What do you want to ask?")
 async def ask(interaction: discord.Interaction, question: str):
-    if not bot.limiter.allow(interaction.user.id):
+    if await _slash_blocked(interaction):
+        return
+    if not bot.limiter.allow(interaction.user.id,
+                             bot.settings.get("rate_limit")):
         await interaction.response.send_message(
             "That much love in one minute? Breathe a little.", ephemeral=True)
         return
@@ -977,17 +1191,21 @@ async def ask(interaction: discord.Interaction, question: str):
                                interaction.guild_id,
                                interaction.user.id,
                                interaction.user.display_name, question)
-    await interaction.followup.send(f"**{interaction.user.display_name}:** {question}\n{reply}")
+    await interaction.followup.send(_clip(
+        f"**{interaction.user.display_name}:** {_clip(question, 500)}\n{reply}"))
 
 
 @bot.tree.command(name="roast", description="Roast someone, sarcastically")
 @app_commands.describe(member="Who gets roasted?", topic="About what? (optional)")
 async def roast(interaction: discord.Interaction, member: discord.Member, topic: str = ""):
+    if await _slash_blocked(interaction):
+        return
     if member.bot:
         await interaction.response.send_message(
             "Roasting a bot? Bold. It does not even have feelings to hurt.", ephemeral=True)
         return
-    if not bot.limiter.allow(interaction.user.id):
+    if not bot.limiter.allow(interaction.user.id,
+                             bot.settings.get("rate_limit")):
         await interaction.response.send_message(
             "That much love in one minute? Breathe a little.", ephemeral=True)
         return
@@ -997,11 +1215,16 @@ async def roast(interaction: discord.Interaction, member: discord.Member, topic:
     reply = await bot.reply_to(interaction.channel_id, interaction.guild_id,
                                interaction.user.id,
                                interaction.user.display_name, prompt)
-    await interaction.followup.send(f"{member.mention} {reply}")
+    await interaction.followup.send(_clip(f"{member.mention} {reply}"))
 
 
-@bot.tree.command(name="reset", description="Clear the bot memory for this channel")
+@bot.tree.command(name="reset", description="Clear the bot memory for this channel (admin only)")
+@app_commands.default_permissions(administrator=True)
 async def reset(interaction: discord.Interaction):
+    if interaction.guild_id is not None and not _is_admin(interaction):
+        await interaction.response.send_message(
+            "admins only bro, memory stays.", ephemeral=True)
+        return
     for key in [k for k in bot.memory if k[0] == interaction.channel_id]:
         bot.memory.pop(key, None)
     await interaction.response.send_message(
@@ -1018,6 +1241,10 @@ async def reset(interaction: discord.Interaction):
 ])
 @app_commands.default_permissions(administrator=True)
 async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]):
+    if interaction.guild_id is not None and not _is_admin(interaction):
+        await interaction.response.send_message(
+            "admins only bro.", ephemeral=True)
+        return
     bot.modes[interaction.guild_id or 0] = level.value
     await interaction.response.send_message(
         f"Sarcasm level is now **{level.value}**. Whatever happens next, you asked for it.")
@@ -1080,6 +1307,8 @@ async def chart(interaction: discord.Interaction, symbol: str,
                 grd = pgrid
             if wide and not candles:
                 count = 150
+    if await _slash_blocked(interaction):
+        return
     await interaction.response.defer()
     try:
         made = await make_chart(symbol, tf, ind, sty,
@@ -1103,10 +1332,12 @@ async def chart(interaction: discord.Interaction, symbol: str,
 
 @bot.tree.command(name="news", description="Today's economic calendar, New York time")
 async def news(interaction: discord.Interaction):
+    if await _slash_blocked(interaction):
+        return
     await interaction.response.defer()
     try:
         events = await fetch_calendar(bot.session)
-        await interaction.followup.send(format_calendar(events))
+        await interaction.followup.send(_clip(format_calendar(events)))
     except Exception:
         await interaction.followup.send("calendar feed is down rn bro, try again in a bit.")
 
@@ -1121,6 +1352,8 @@ async def ping(interaction: discord.Interaction):
 
 
 async def _roast_interaction(interaction, image=None, note="", message=None):
+    if await _slash_blocked(interaction):
+        return
     await interaction.response.defer()
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
@@ -1139,6 +1372,8 @@ async def _roast_interaction(interaction, image=None, note="", message=None):
 
 
 async def _screenshot_interaction(interaction, image=None, message=None):
+    if await _slash_blocked(interaction):
+        return
     await interaction.response.defer()
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
@@ -1152,7 +1387,7 @@ async def _screenshot_interaction(interaction, image=None, message=None):
         prefix = (f"From this chart: {src.jump_url}\n"
                   if src is not None and message is None and image is None
                   and getattr(src, "jump_url", None) else "")
-        await interaction.followup.send(prefix + out[0], file=out[1])
+        await interaction.followup.send(_clip(prefix + out[0]), file=out[1])
     else:
         await interaction.followup.send(out[:1900])
 
@@ -1199,6 +1434,8 @@ async def live_context(interaction: discord.Interaction,
     app_commands.Choice(name="leaderboard", value="leaderboard")])
 async def predict_cmd(interaction: discord.Interaction,
                       action: app_commands.Choice[str], minutes: int = 15):
+    if await _slash_blocked(interaction):
+        return
     await interaction.response.defer()
     prompt = {"start": f"start prediction {minutes}",
               "leaderboard": "prediction leaderboard"}.get(
@@ -1207,8 +1444,8 @@ async def predict_cmd(interaction: discord.Interaction,
     class _Msg:  # reuse the mention path, same rules, one code path
         author = interaction.user
         channel = interaction.channel
-    await interaction.followup.send(
-        await bot.prediction_reply(_Msg(), prompt) or "Try /predict start.")
+    await interaction.followup.send(_clip(
+        await bot.prediction_reply(_Msg(), prompt) or "Try /predict start."))
 
 
 @bot.tree.command(name="sessions", description="Killzone session timer, New York time")

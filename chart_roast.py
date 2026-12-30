@@ -1,13 +1,20 @@
 """Chart Roast: roast the setup in the screenshot, then analyse it."""
 
 # "roast AJ" is a person roast for the brain, not a chart roast.
-ROAST_WORDS = ("roast this", "roast my chart", "rate my chart", "chart roast",
-               "analyse this chart", "analyze this chart", "analysis of this")
+import re as _re
+
+# "roast this guy" is a person roast for the brain, not a chart roast:
+# "roast this" only counts alone or with a chart-ish noun after it.
+_ROAST_RE = _re.compile(
+    r"\broast\s+(?:this|my)\s+(?:chart|setup|screenshot|image|pic)\b"
+    r"|\broast\s+this\s*[.!?]*\s*$"
+    r"|\bchart\s+roast\b|\brate\s+my\s+chart\b"
+    r"|\b(?:analyse|analyze)\s+this\s+chart\b|\banalysis\s+of\s+this\b",
+    _re.I)
 
 
 def wants_roast(text: str) -> bool:
-    low = (text or "").lower()
-    return any(w in low for w in ROAST_WORDS)
+    return bool(_ROAST_RE.search(text or ""))
 
 
 def roast_prompt(user: str, note: str = "") -> str:
