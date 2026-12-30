@@ -242,3 +242,97 @@ def same_story(title_a, title_b):
                     or (b & side_x and b & side_y)):
                 return False
     return len(a & b) / min(len(a), len(b)) >= 0.6
+
+
+# --- News card image + topic label ------------------------------------
+# Feeds hide the cover image in different places: Cointelegraph and
+# MarketWatch use media:content, FXStreet only uses <enclosure>, and
+# some feeds only put an <img> inside the description HTML. Checking
+# media:content alone meant every Forex card posted with no image.
+
+def extract_news_image(item):
+    """Cover image URL from an RSS <item>, or None."""
+    if item is None:
+        return None
+    # media:content / media:thumbnail first (largest, typed as image)
+    for suffix in ("content", "thumbnail"):
+        for el in item.iter():
+            if el.tag.endswith("}" + suffix) or el.tag == suffix:
+                url = (el.get("url") or "").strip()
+                medium = (el.get("medium") or el.get("type") or "").lower()
+                if url.startswith("http") and ("image" in medium or not medium):
+                    return url
+    # <enclosure url=... type="image/..."> (FXStreet)
+    for el in item.iter():
+        if el.tag.endswith("enclosure"):
+            url = (el.get("url") or "").strip()
+            kind = (el.get("type") or "").lower()
+            if url.startswith("http") and (kind.startswith("image") or not kind):
+                return url
+    # <img src=...> inside description / content:encoded HTML
+    for el in item.iter():
+        text = el.text or ""
+        m = _re.search(r'<img[^>]+src=["\']([^"\']+)["\']', text, _re.I)
+        if m and m.group(1).startswith("http"):
+            return m.group(1).strip()
+    return None
+
+
+_TOPICS = [
+    (r"\b(bitcoin|btc)\b", "Bitcoin"),
+    (r"\b(ethereum|ether|eth)\b", "Ethereum"),
+    (r"\b(solana|sol)\b", "Solana"),
+    (r"\b(xrp|ripple)\b", "XRP"),
+    (r"\b(dogecoin|doge)\b", "Dogecoin"),
+    (r"\b(etf)\b", "ETF"),
+    (r"\b(hack|hacked|exploit|exploited|breach|stolen|drained)\b",
+     "Hack / Security"),
+    (r"\b(sec|cftc|regulators?|lawsuit|charges?|sues?)\b",
+     "Regulation"),
+    (r"\b(gold|xauusd)\b", "Gold"),
+    (r"\b(silver|xagusd)\b", "Silver"),
+    (r"\b(oil|wti|brent|opec)\b", "Oil"),
+    (r"\b(fed|federal reserve|fomc|powell)\b", "Fed / US Rates"),
+    (r"\b(ecb|lagarde)\b", "ECB / Euro Rates"),
+    (r"\b(bank of england|boe|bailey)\b", "Bank of England"),
+    (r"\b(bank of japan|boj|ueda)\b", "Bank of Japan"),
+    (r"\b(cpi|inflation|consumer prices|ppi|pce)\b", "Inflation Data"),
+    (r"\b(nonfarm|non-farm|payrolls|jobs report|unemployment)\b",
+     "US Jobs Data"),
+    (r"\b(gdp|retail sales|ism|pmi)\b", "Economic Data"),
+    (r"\b(rate (cut|hike|decision)|interest rates?)\b", "Interest Rates"),
+    (r"\b(eurusd|euro)\b", "EUR/USD"),
+    (r"\b(gbpusd|pound|sterling)\b", "GBP/USD"),
+    (r"\b(usdjpy|yen)\b", "USD/JPY"),
+    (r"\b(dollar|dxy)\b", "US Dollar"),
+    (r"\b(nasdaq|s&p|dow|stocks?|shares|earnings)\b", "Stocks"),
+    (r"\b(tariff|tariffs|sanctions?|embargo)\b", "Tariffs / Sanctions"),
+    (r"\b(war|invasion|missile|airstrike|attack)\b", "Geopolitics"),
+    (r"\b(crash|plunge|liquidations?|sell-?off|meltdown)\b",
+     "Market Crash"),
+    (r"\b(record high|all-time high|ath)\b", "Record High"),
+    (r"\b(crypto|binance|coinbase|bybit|okx|kraken)\b", "Crypto"),
+    (r"\b(forex)\b", "Forex"),
+]
+
+
+def news_topic(title, category=""):
+    """Short English label saying what the news is about, e.g.
+    'Bitcoin', 'Gold', 'Fed / US Rates'. Falls back to the feed
+    category so the card heading is never empty."""
+    text = (title or "").lower()
+    for pattern, label in _TOPICS:
+        if _re.search(pattern, text):
+            return label
+    return (category or "Markets").strip() or "Markets"
+
+
+def clean_news_summary(raw, limit=280):
+    """Plain-text summary from RSS description HTML, or ''."""
+    text = _re.sub(r"<[^>]+>", " ", raw or "")
+    text = (text.replace("&amp;", "&").replace("&quot;", '"')
+            .replace("&#39;", "'").replace("&nbsp;", " "))
+    text = _re.sub(r"\s+", " ", text).strip()
+    if len(text) > limit:
+        text = text[:limit - 3].rsplit(" ", 1)[0] + "..."
+    return text

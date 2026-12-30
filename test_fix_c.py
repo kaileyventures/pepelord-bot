@@ -314,6 +314,30 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
               "country": "USD", "title": "CPI"}], now=now)
         self.assertIn("08:30 USD CPI", out)  # 13:30 UTC = 08:30 EST
 
+    def test_83b_news_image_all_feed_shapes(self):
+        import xml.etree.ElementTree as ET
+        fx = ET.fromstring('<item><title>Gold</title>'
+            '<enclosure url="https://x.test/gold.png" type="image/png"/></item>')
+        self.assertEqual(news.extract_news_image(fx), "https://x.test/gold.png")
+        ct = ET.fromstring('<item xmlns:media="http://search.yahoo.com/mrss/">'
+            '<media:content url="https://x.test/btc.webp" medium="image"/></item>')
+        self.assertEqual(news.extract_news_image(ct), "https://x.test/btc.webp")
+        desc = ET.fromstring('<item><description>&lt;p&gt;&lt;img src='
+            '"https://x.test/eth.jpg"&gt;&lt;/p&gt;</description></item>')
+        self.assertEqual(news.extract_news_image(desc), "https://x.test/eth.jpg")
+        self.assertIsNone(news.extract_news_image(ET.fromstring('<item/>')))
+
+    def test_83c_news_topic_label_english(self):
+        self.assertEqual(news.news_topic(
+            "Gold struggles ahead of Fed meeting", "Forex"), "Gold")
+        self.assertEqual(news.news_topic(
+            "Bitcoin ETF inflows hit record", "Crypto"), "Bitcoin")
+        self.assertEqual(news.news_topic(
+            "Fed cuts interest rates", "Markets"), "Fed / US Rates")
+        self.assertEqual(news.news_topic("Quiet day", "Forex"), "Forex")
+        self.assertEqual(news.clean_news_summary(
+            "<p>Hello <b>world</b> &amp; markets</p>"), "Hello world & markets")
+
 
 class AlertTests(unittest.TestCase):
     def test_84_alert_price_and_direction(self):

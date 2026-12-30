@@ -32,7 +32,8 @@ from learn import (  # noqa: F401
     LEARN_FILE, TOPIC_WORDS, SLANG_WORDS, _load_learn, LEARN, _learn_dirty, learn_observe, _save_learn, _CORRECTION, _FACT, learn_from_reply, learned_context)
 from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status,
-    NEWS_CHANNEL_ID, news_score, same_story)
+    NEWS_CHANNEL_ID, news_score, same_story,
+    extract_news_image, news_topic, clean_news_summary)
 from scheduled import EYEBROW, SESSION_POSTS, session_embed  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 import prediction as _pred
@@ -463,20 +464,43 @@ class PepeLordBot(discord.Client):
                                         terminal.add(link); continue
                                     if any(same_story(title, c[2]) for c in candidates):
                                         terminal.add(link); continue
-                                    img = next((el.get("url") for el in item.iter()
-                                                if el.tag.endswith("content")
-                                                and el.get("url")), None)
-                                    candidates.append((score, cat, title, link, img))
+                                    img = extract_news_image(item)
+                                    candidates.append((score, cat, title, link, img,
+                                                       clean_news_summary(summary)))
                             except Exception:
                                 pass
                         candidates.sort(key=lambda c: -c[0])
-                        for score, cat, title, link, img in candidates[:3]:
+                        for score, cat, title, link, img, summary in candidates[:3]:
+                            topic = news_topic(title, cat)
                             emb = discord.Embed(title=title[:256], url=link,
-                                                color=0x2EE66B)
-                            emb.set_author(name=f"{cat} · Major")
-                            if img: emb.set_image(url=img)
+                                                color=0x2EE66B,
+                                                description=summary or None)
+                            emb.set_author(name=f"{topic} · {cat} · Major")
+                            # Attach the image bytes: hotlinked covers
+                            # often fail Discord's proxy (blocked host,
+                            # webp, no extension) and show as nothing.
+                            file = None
+                            if img:
+                                try:
+                                    async with self.session.get(
+                                            img, timeout=aiohttp.ClientTimeout(total=10),
+                                            headers={"User-Agent": "Mozilla/5.0"}) as ir:
+                                        kind = ir.headers.get("Content-Type", "")
+                                        data = await ir.read()
+                                    if ir.status == 200 and kind.startswith("image/") \
+                                            and 0 < len(data) <= 8 * 1024 * 1024:
+                                        ext = kind.split("/")[1].split(";")[0].strip()
+                                        ext = {"jpeg": "jpg"}.get(ext, ext) or "jpg"
+                                        file = discord.File(
+                                            _io.BytesIO(data),
+                                            filename=f"news.{ext}")
+                                        emb.set_image(url=f"attachment://news.{ext}")
+                                except Exception:
+                                    file = None
+                                if file is None:
+                                    emb.set_image(url=img)
                             try:
-                                await ch.send(embed=emb)
+                                await ch.send(embed=emb, file=file)
                             except Exception:
                                 continue  # not seen: retry next cycle
                             seen.add(link)
