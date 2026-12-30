@@ -1,9 +1,9 @@
 """Session timer: ICT killzone starts, New York time, weekdays only.
 
 Killzone open posts use Design 6 (gradient glass): a gradient banner
-in the killzone's dashboard colour, the New York time range only
-(no IST), a closes-in pill on the card, and a live Discord relative
-timestamp in the embed so the countdown keeps ticking.
+in the killzone's dashboard colour and the New York time range only
+(no IST). No static closes countdown is drawn on the card; the live
+Discord relative timestamp in the post carries the countdown.
 """
 
 import datetime as _dt
@@ -99,20 +99,12 @@ def killzone_range_text(name):
     return f"{first} - {last} NY"
 
 
-def killzone_closes_text(name, now):
-    """'CLOSES 3h 00m' pill text from `now` until the close."""
-    mins = max(0, int((killzone_close_at(name, now) - now)
-                      .total_seconds() // 60))
-    return "CLOSES %dh %02dm" % divmod(mins, 60)
-
-
 def killzone_card_png(name, now):
     """Design 6 gradient glass card as PNG bytes.
 
     Gradient banner in the killzone colour fading right, dark glass
-    body, New York range, note, and a closes-in pill. The live
-    countdown itself is the embed's relative timestamp; the pill
-    shows the full window at open.
+    body, New York range, and note. The live countdown stays in the
+    post's Discord relative timestamp, never as static card text.
     """
     import io
     from PIL import Image, ImageDraw, ImageFont
@@ -160,28 +152,10 @@ def killzone_card_png(name, now):
     lum = 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2]
     ink = (20, 22, 24, 255) if lum > 155 else (255, 255, 255, 255)
     d.text((44, 24), card["title"], font=font(46), fill=ink)
-    # Range shrinks to fit before the pill (London Close is longest).
-    pill_w = d.textlength(killzone_closes_text(name, now),
-                          font=font(36)) + 56
-    range_size = 54
-    while range_size > 36 and d.textlength(
-            killzone_range_text(name), font=font(range_size)) \
-            > width - 44 - pill_w - 64:
-        range_size -= 2
     d.text((44, banner_h + 34), killzone_range_text(name),
-           font=font(range_size), fill=(255, 255, 255, 255))
+           font=font(54), fill=(255, 255, 255, 255))
     d.text((44, banner_h + 118), card["note"], font=regular(38),
            fill=(181, 186, 197, 255))
-    # Closes pill, right side, outlined in the killzone colour.
-    pill = killzone_closes_text(name, now)
-    pw = d.textlength(pill, font=font(36)) + 56
-    px, py = width - 44 - pw, banner_h + 40
-    d.rounded_rectangle(
-        (px, py, px + pw, py + 72), 36,
-        fill=tuple(int(c * 0.22) for c in color) + (255,),
-        outline=color + (255,), width=3)
-    d.text((px + 28, py + 15), pill, font=font(36),
-           fill=color + (255,))
     out = io.BytesIO()
     img.save(out, "PNG")
     return out.getvalue()

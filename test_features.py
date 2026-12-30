@@ -9,7 +9,7 @@ from chart_roast import roast_prompt, wants_roast
 from screenshot_chart import parse_detected, wants_live_chart
 from session_timer import (
     KILLZONE_CARDS, due_killzone, killzone_card_png,
-    killzone_close_at, killzone_closes_text, killzone_range_text,
+    killzone_close_at, killzone_range_text,
     next_killzone, session_text)
 from whale import whale_move, whale_text
 import random
@@ -89,29 +89,28 @@ class Sessions(unittest.TestCase):
 
     def test_design6_cards_all_killzones_ny_only(self):
         # Design 6 gradient glass: every killzone, NY range only,
-        # closes pill, dashboard colour, no IST anywhere.
+        # dashboard colour, no IST and no static closes pill anywhere.
         wed = dt.datetime(2026, 12, 30, tzinfo=NY)  # Wednesday
         expect = {
             "Asian killzone": ((20, 0), "8:00 PM - 12:00 AM NY",
-                               "CLOSES 4h 00m", (0x26, 0xC6, 0xDA)),
+                               (0x26, 0xC6, 0xDA)),
             "London killzone": ((2, 0), "2:00 - 5:00 AM NY",
-                                "CLOSES 3h 00m", (0xAB, 0x47, 0xBC)),
+                                (0xAB, 0x47, 0xBC)),
             "New York AM killzone": ((7, 0), "7:00 - 10:00 AM NY",
-                                     "CLOSES 3h 00m", (0x2E, 0xE6, 0x6B)),
+                                     (0x2E, 0xE6, 0x6B)),
             "London close killzone": ((10, 0), "10:00 AM - 12:00 PM NY",
-                                      "CLOSES 2h 00m", (0xFF, 0xA7, 0x26)),
+                                      (0xFF, 0xA7, 0x26)),
             "New York PM killzone": ((13, 30), "1:30 - 4:00 PM NY",
-                                     "CLOSES 2h 30m", (0xEC, 0x40, 0x7A)),
+                                     (0xEC, 0x40, 0x7A)),
         }
         self.assertEqual(set(KILLZONE_CARDS), set(expect))
         from PIL import Image
         import io
-        for name, ((h, m), rng, pill, color) in expect.items():
+        for name, ((h, m), rng, color) in expect.items():
             now = wed.replace(hour=h, minute=m)
             self.assertEqual(due_killzone(now)[0], name)
             self.assertEqual(killzone_range_text(name), rng)
             self.assertNotIn("IST", rng)
-            self.assertEqual(killzone_closes_text(name, now), pill)
             closes = killzone_close_at(name, now)
             self.assertGreater(closes, now)
             if name == "Asian killzone":
@@ -121,6 +120,8 @@ class Sessions(unittest.TestCase):
             self.assertTrue(png.startswith(b"\x89PNG"))
             img = Image.open(io.BytesIO(png)).convert("RGB")
             self.assertEqual(img.size, (1200, 292))
+            # Former static CLOSES pill area is plain card body now.
+            self.assertEqual(img.getpixel((1100, 168)), (30, 31, 34))
             # Gradient: banner left is the killzone colour, right
             # fades much darker.
             left = img.getpixel((6, 46))
