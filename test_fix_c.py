@@ -367,7 +367,8 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<t:{int(when.timestamp())}:R>", src)
         # Banner colour only: no extra card stripe, neutral embed border.
         self.assertEqual(news.IMPACT_EMBED_COLOR, 0x2B2D31)
-        self.assertEqual(src.count("color=IMPACT_EMBED_COLOR"), 2)
+        # Real warning/result + demo warning/result.
+        self.assertEqual(src.count("color=IMPACT_EMBED_COLOR"), 4)
         self.assertNotIn('color=IMPACT_COLORS[e["impact"]]', src)
         from PIL import Image
         import io
@@ -423,6 +424,97 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("force=True", src)
         self.assertIn("-45 <= mins <= -3", src)
         self.assertIn("IMPACT RESULT", src)
+
+    async def test_83g_demo_news_admin_only_no_ping(self):
+        import types
+        from unittest import mock
+        import bot as botmod
+
+        self.assertTrue(botmod._is_demo_news_command("demo news"))
+        self.assertTrue(botmod._is_demo_news_command("  Demo   News! "))
+        self.assertFalse(botmod._is_demo_news_command("demo news please"))
+        self.assertFalse(botmod._message_is_admin(types.SimpleNamespace(
+            guild=None,
+            author=types.SimpleNamespace(guild_permissions=
+                types.SimpleNamespace(administrator=True)))))
+
+        now = dt.datetime(2026, 12, 30, 12, 0,
+                          tzinfo=dt.timezone.utc)
+        payloads = botmod.demo_news_messages(now)
+        self.assertEqual(len(payloads), 2)
+        self.assertIn(f"<t:{int((now + dt.timedelta(minutes=15)).timestamp())}:R>",
+                      payloads[0][1].description)
+        for content, embed, file in payloads:
+            self.assertIn("DEMO", content)
+            self.assertIn("DEMO", embed.author.name)
+            self.assertIn("DEMO", embed.title)
+            self.assertNotIn("@everyone",
+                             content + embed.title + embed.description)
+            self.assertTrue(file.filename.startswith("demo-"))
+            self.assertTrue(file.fp.read(8).startswith(b"\x89PNG"))
+
+        fields = {f.name: f.value for f in botmod.help_embed().fields}
+        self.assertIn("demo news", fields["Demo news (admins only)"])
+        self.assertIn("#forex-chat", fields["Demo news (admins only)"])
+        self.assertNotIn("@everyone", fields["Demo news (admins only)"])
+
+        sent = []
+
+        class FakeChannel:
+            async def send(self, content, **kwargs):
+                sent.append((content, kwargs))
+
+        await botmod.send_demo_news(FakeChannel(), now)
+        self.assertEqual(len(sent), 2)
+        for _content, kwargs in sent:
+            mentions = kwargs["allowed_mentions"]
+            self.assertFalse(mentions.everyone)
+            self.assertFalse(mentions.roles)
+            self.assertFalse(mentions.users)
+
+        # Full tagged-message route: non-admin is refused, admin
+        # sends warning + result to forex-chat only.
+        sent.clear()
+        replies = []
+        bot_user = types.SimpleNamespace(id=999)
+        forex = FakeChannel()
+
+        def msg(admin):
+            async def reply(text, **kwargs):
+                replies.append(text)
+            return types.SimpleNamespace(
+                author=types.SimpleNamespace(
+                    id=5 if admin else 6,
+                    display_name="Admin" if admin else "Member",
+                    bot=False,
+                    guild_permissions=types.SimpleNamespace(
+                        administrator=admin)),
+                guild=types.SimpleNamespace(id=99),
+                channel=types.SimpleNamespace(id=10),
+                content="<@999> demo news", mentions=[bot_user],
+                reference=None, reply=reply)
+
+        with mock.patch.object(
+                type(botmod.bot), "user",
+                new_callable=mock.PropertyMock,
+                return_value=bot_user), \
+                mock.patch.object(botmod.bot, "get_channel",
+                                  return_value=forex) as get_channel, \
+                mock.patch.object(botmod, "learn_observe",
+                                  lambda *args: None), \
+                mock.patch.object(botmod, "ALLOWED_CHANNELS", set()), \
+                mock.patch.dict(botmod.bot.settings, {
+                    "paused": False, "muted_users": "",
+                    "channel_lock": False, "quiet_hours": "off",
+                    "dm_replies": True}):
+            await botmod.bot.on_message(msg(False))
+            self.assertEqual(sent, [])
+            self.assertIn("admins only", replies[-1])
+            await botmod.bot.on_message(msg(True))
+            get_channel.assert_called_with(
+                botmod.FOREX_CHAT_CHANNEL_ID)
+            self.assertEqual(len(sent), 2)
+            self.assertIn("Demo sent to #forex-chat", replies[-1])
 
 
 class AlertTests(unittest.TestCase):
@@ -488,6 +580,20 @@ class WhaleSessionScheduledTests(unittest.TestCase):
         self.assertIn(scheduled.asia_hour(), scheduled.SESSION_POSTS)
         other = 19 if scheduled.asia_hour() == 20 else 20
         self.assertNotIn(other, scheduled.SESSION_POSTS)
+
+    def test_89_killzone_design6_live_countdown(self):
+        # Design 6 gradient glass post: NY time only, live relative
+        # timestamp countdown to the close, card is the whole post.
+        import bot as botmod
+        wed_7am = dt.datetime(2026, 12, 30, 7, 0, tzinfo=NY)
+        content, file = botmod.killzone_message(
+            "New York AM killzone", wed_7am)
+        self.assertIn("**NY AM killzone open**", content)
+        closes = wed_7am.replace(hour=10)
+        self.assertIn(f"Closes <t:{int(closes.timestamp())}:R>", content)
+        self.assertNotIn("IST", content)
+        self.assertEqual(file.filename, "killzone-card.png")
+        self.assertTrue(file.fp.read(8).startswith(b"\x89PNG"))
 
 
 if __name__ == "__main__":

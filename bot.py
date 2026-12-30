@@ -41,7 +41,9 @@ from scheduled import EYEBROW, SESSION_POSTS, session_embed  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 import prediction as _pred
 from whale import whale_move, whale_text
-from session_timer import due_killzone, session_text
+from session_timer import (  # noqa: F401
+    KILLZONE_CARDS, due_killzone, killzone_card_png,
+    killzone_close_at, killzone_range_text, session_text)
 from chart_roast import wants_roast, roast_prompt
 from heatmap import (  # noqa: F401
     _HEAT_PAIRS, _heat_candles, _heat_source_line, make_heatmap,
@@ -126,6 +128,101 @@ def _is_admin(interaction):
     perms = getattr(getattr(interaction, "user", None),
                     "guild_permissions", None)
     return bool(perms and getattr(perms, "administrator", False))
+
+
+def _message_is_admin(message):
+    """Message commands use real Discord permissions, never a
+    display name. DMs have no guild role to check, so they fail."""
+    if getattr(message, "guild", None) is None:
+        return False
+    perms = getattr(getattr(message, "author", None),
+                    "guild_permissions", None)
+    return bool(perms and getattr(perms, "administrator", False))
+
+
+def _is_demo_news_command(prompt):
+    return " ".join(str(prompt or "").lower().strip(" ?!.").split()) \
+        == "demo news"
+
+
+def demo_news_messages(now=None):
+    """DEMO High warning + result payloads for forex-chat.
+
+    Both cards say DEMO in the content, author, title and image, so
+    a test can never be mistaken for a real NFP release."""
+    now = now or _dt.datetime.now(_dt.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=_dt.timezone.utc)
+    when = now + _dt.timedelta(minutes=IMPACT_WARN_MIN)
+    title = "DEMO · USD Non-Farm Employment Change"
+    forecast, previous, actual = "200K", "180K", "256K"
+
+    warning = discord.Embed(
+        title=title, color=IMPACT_EMBED_COLOR,
+        description=(f"in {IMPACT_WARN_MIN} min · "
+                     f"<t:{int(when.timestamp())}:R> · "
+                     f"{when.astimezone(NY_TZ):%H:%M} New York"))
+    warning.set_author(name="DEMO · HIGH IMPACT")
+    warning_file = discord.File(_io.BytesIO(impact_card_png(
+        "High", title,
+        f"DEMO · in {IMPACT_WARN_MIN} min · "
+        f"{when.astimezone(NY_TZ):%H:%M} New York",
+        forecast, previous)), filename="demo-impact-card.png")
+    warning.set_image(url="attachment://demo-impact-card.png")
+    warning.add_field(name="Forecast", value=forecast)
+    warning.add_field(name="Previous", value=previous)
+    warning.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
+
+    verdict = result_verdict(actual, forecast,
+                             "Non-Farm Employment Change")
+    verdict_text = currency_verdict(
+        "USD", "Non-Farm Employment Change", actual, forecast)
+    reaction = "Demo move: Gold -0.42% · EURUSD -0.10% · GBPUSD -0.08%"
+    result = discord.Embed(
+        title=f"{title} result", color=IMPACT_EMBED_COLOR,
+        description=f"**{verdict}** · Actual {actual} vs Forecast {forecast}")
+    result.set_author(name="DEMO · HIGH IMPACT RESULT")
+    result_file = discord.File(_io.BytesIO(result_card_png(
+        "High", f"{title} result", actual, forecast, previous,
+        reaction, verdict_text)), filename="demo-result-card.png")
+    result.set_image(url="attachment://demo-result-card.png")
+    result.add_field(name="Actual", value=actual)
+    result.add_field(name="Forecast", value=forecast)
+    result.add_field(name="Previous", value=previous)
+    result.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
+    result.add_field(name="What changed since the warning",
+                     value=f"{verdict_text}\n{reaction}", inline=False)
+
+    note = "DEMO test only - not a real event."
+    return [(note, warning, warning_file),
+            (note, result, result_file)]
+
+
+def killzone_message(name, now):
+    """Design 6 gradient glass killzone open post for forex-chat.
+
+    New York time only, no IST. One content line carries a Discord
+    relative timestamp for the close, so the countdown ticks live;
+    the card pill shows the full window at open. No embed, so the
+    card is the whole post, exactly like the Design 6 preview.
+    """
+    closes = killzone_close_at(name, now)
+    content = (f"**{name.replace('New York', 'NY')} open** · "
+               f"Closes <t:{int(closes.timestamp())}:R>")
+    file = discord.File(
+        _io.BytesIO(killzone_card_png(name, now)),
+        filename="killzone-card.png")
+    return content, file
+
+
+async def send_demo_news(channel, now=None):
+    """Send the demo pair with every ping switched off."""
+    for content, embed, file in demo_news_messages(now):
+        await channel.send(
+            content, embed=embed, file=file,
+            allowed_mentions=discord.AllowedMentions(
+                everyone=False, roles=False, users=False))
+    return 2
 
 
 class PepeLordBot(discord.Client):
@@ -345,10 +442,16 @@ class PepeLordBot(discord.Client):
                 if self.settings.get("session_timer", True):
                     due = due_killzone(now)
                     slot = (now.date(), now.hour, now.minute)
-                    ch = self.get_channel(784490845143302175)
+                    ch = self.get_channel(FOREX_CHAT_CHANNEL_ID)
                     if due and ch and forex_open_at(now):
-                        await _send_once(sent, slot,
-                                         lambda: ch.send(due[1]))
+                        async def _send_killzone(ch=ch, due=due, now=now):
+                            content, file = killzone_message(due[0], now)
+                            await ch.send(
+                                content, file=file,
+                                allowed_mentions=discord.AllowedMentions(
+                                    everyone=False, roles=False,
+                                    users=False))
+                        await _send_once(sent, slot, _send_killzone)
                 if self.settings.get("sched_posts", True):
                     now = _dt.datetime.now(NY_TZ)
                     slot = (now.date(), now.hour)
@@ -938,6 +1041,30 @@ class PepeLordBot(discord.Client):
                                 .replace(f"<@!{self.user.id}>", "").strip()
         if not prompt:
             prompt = "say something"
+        if _is_demo_news_command(prompt):
+            if not _message_is_admin(message):
+                await message.reply(
+                    "admins only bro, demo news stays locked.",
+                    mention_author=False)
+                return
+            channel = self.get_channel(FOREX_CHAT_CHANNEL_ID)
+            if channel is None:
+                await message.reply(
+                    "forex-chat channel not found bro, demo not sent.",
+                    mention_author=False)
+                return
+            try:
+                await send_demo_news(channel)
+            except Exception:
+                log.exception("Demo news send failed")
+                await message.reply(
+                    "demo news failed bro, check my forex-chat permissions.",
+                    mention_author=False)
+                return
+            await message.reply(
+                "Demo sent to #forex-chat bro. Warning + result, "
+                "no everyone ping.", mention_author=False)
+            return
         if not self.limiter.allow(message.author.id, self.settings.get("rate_limit")):
             await message.reply("That much love in one minute? Breathe a little, "
                                 "I am not going anywhere.", mention_author=False)
@@ -1239,6 +1366,8 @@ def help_embed():
     e.add_field(name="/heatmap", inline=False, value="Every pair heatmap, today % change, best pairs first with pages. `/heatmap forex 2`, `/heatmap crypto 3`, or tag me: `heatmap`, `heatmap crypto 2`. Forex from OANDA, crypto live Binance pairs only, delisted ones drop off on their own.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
+    e.add_field(name="Demo news (admins only)", inline=False,
+        value="Tag me in the server: `demo news`. I send a DEMO High impact warning + result to #forex-chat, without pinging everyone.")
     e.add_field(name="/ask question", inline=False, value="Ask anything, get a proper answer with an example. Tagging me works the same. Tell me a fact about u and I remember it.")
     e.add_field(name="/roast member [topic]", inline=False, value="Roast someone, sarcastically.")
     e.add_field(name="Chart Roast", inline=False,

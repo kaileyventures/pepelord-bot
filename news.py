@@ -326,10 +326,15 @@ def result_card_png(impact, title, actual, forecast, previous,
     d.rounded_rectangle((40, y, 1160, y + 178), 16, fill=(30, 31, 34))
     d.text((76, y + 16), "WHAT CHANGED", font=font(30),
            fill=(180, 185, 195))
+    def fit_font(text, size, max_width=1048):
+        while size > 24 and d.textlength(text, font=font(size)) > max_width:
+            size -= 2
+        return font(size)
     if verdict_text:
-        d.text((76, y + 54), verdict_text[:58], font=font(42), fill=color)
-    rtext = reaction or "Market reaction pending"
-    d.text((76, y + 112), rtext[:58], font=font(38), fill="white")
+        vtext = verdict_text[:58]
+        d.text((76, y + 54), vtext, font=fit_font(vtext, 42), fill=color)
+    rtext = (reaction or "Market reaction pending")[:58]
+    d.text((76, y + 112), rtext, font=fit_font(rtext, 38), fill="white")
     # Rotated stamp over title/table corner.
     stamp = Image.new("RGBA", (520, 180), (0, 0, 0, 0))
     sd = ImageDraw.Draw(stamp)
