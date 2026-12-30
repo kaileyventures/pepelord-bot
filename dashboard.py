@@ -355,6 +355,16 @@ def make_app(bot) -> web.Application:
                 os.replace("usage.json.tmp", "usage.json")
             except Exception:
                 pass
+        stop_host = str(data.get("stop_host") or "")
+        here = os.getenv("HOST_NAME", "SillyDev").strip() or "SillyDev"
+        if stop_host in ("Altare", "SillyDev") and stop_host != here:
+            async def _stop_other():
+                await asyncio.sleep(3)
+                for _ in range(5):
+                    if await _power(stop_host, "stop"):
+                        break
+                    await asyncio.sleep(5)
+            asyncio.create_task(_stop_other())
         return web.json_response({"ok": True})
 
     async def action(request):
@@ -373,14 +383,18 @@ def make_app(bot) -> web.Application:
                 bot.clear_learning()
         elif data.get("action") == "switch_host":
             if True:
-                if not (os.getenv("SILLYDEV_API_TOKEN", "").strip()
-                        and os.getenv("ALTARE_TOKEN", "").strip()):
+                here = os.getenv("HOST_NAME", "SillyDev").strip() or "SillyDev"
+                other = "Altare" if here == "SillyDev" else "SillyDev"
+                # Altare reserves ALTARE_TOKEN, so it can never be set on
+                # Altare itself. From Altare only the SillyDev token is
+                # needed here; SillyDev stops Altare after the sync.
+                need = ("SILLYDEV_API_TOKEN",) if here == "Altare" else (
+                    "SILLYDEV_API_TOKEN", "ALTARE_TOKEN")
+                if not all(os.getenv(k, "").strip() for k in need):
                     return web.json_response(
                         {"ok": False,
                          "error": "Host API tokens not set yet. "
                                   "Nothing was switched."}, status=400)
-                here = os.getenv("HOST_NAME", "SillyDev").strip() or "SillyDev"
-                other = "Altare" if here == "SillyDev" else "SillyDev"
                 if not await _power(other, "start"):
                     return web.json_response(
                         {"ok": False,
@@ -401,15 +415,22 @@ def make_app(bot) -> web.Application:
                             except Exception:
                                 pass
                             await asyncio.sleep(1)
-                    try:
-                        async with aiohttp.ClientSession(
-                                timeout=aiohttp.ClientTimeout(total=8)) as s:
-                            await s.post(url + "api/sync-settings",
-                                         json={"settings": bot.settings, "usage": getattr(bot, "usage", {}), "lessons": getattr(bot, "learn_lessons", []), "facts": getattr(bot, "learn_facts", {})},
-                                         headers={"X-Sync-Token": _token()})
-                    except Exception:
-                        pass
-                    await _power(here, "stop")
+                    payload = {"settings": bot.settings, "usage": getattr(bot, "usage", {}), "lessons": getattr(bot, "learn_lessons", []), "facts": getattr(bot, "learn_facts", {}),
+                               "stop_host": here if here == "Altare" else ""}
+                    for _ in range(5 if here == "Altare" else 1):
+                        try:
+                            async with aiohttp.ClientSession(
+                                    timeout=aiohttp.ClientTimeout(total=8)) as s:
+                                async with s.post(url + "api/sync-settings",
+                                                  json=payload,
+                                                  headers={"X-Sync-Token": _token()}) as r:
+                                    if r.status == 200:
+                                        break
+                        except Exception:
+                            pass
+                        await asyncio.sleep(3)
+                    if here != "Altare":
+                        await _power(here, "stop")
                 asyncio.create_task(_stop_self())
                 return web.json_response(
                     {"ok": True,
