@@ -1073,7 +1073,11 @@ async def ping(interaction: discord.Interaction):
 
 
 async def _roast_interaction(interaction, image=None, note="", message=None):
-    await interaction.response.defer()
+    try:
+        await interaction.response.defer()
+    except discord.errors.NotFound:
+        log.warning("Roast interaction expired before defer")
+        return
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
         await interaction.followup.send(
@@ -1091,7 +1095,11 @@ async def _roast_interaction(interaction, image=None, note="", message=None):
 
 
 async def _screenshot_interaction(interaction, image=None, message=None):
-    await interaction.response.defer()
+    try:
+        await interaction.response.defer()
+    except discord.errors.NotFound:
+        log.warning("Live chart interaction expired before defer")
+        return
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
         await interaction.followup.send(
