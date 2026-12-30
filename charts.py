@@ -386,37 +386,44 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     dark = style != "light"
     img = Image.new("RGB", (W, H), (17, 21, 33) if dark else (255, 255, 255))
     d = ImageDraw.Draw(img)
-    font = chart_font
+    # Every chart label keeps its normal FHD size on every canvas.
+    # Fixed px looked half-size when a 4K chart was shown at normal
+    # width, so scale by whichever canvas dimension grew (wide
+    # included). Grid cells (_clean) keep the old absolute size:
+    # each cell is shown at half width, scaling down would shrink it.
+    s = 1 if opts.get("_clean") else max(W / 1920, H / 1080)
+    def font(size, bold=False):
+        return chart_font(max(1, round(size * s)), bold)
     closes = [c[4] for c in candles]
     last, first = closes[-1], candles[0][1]
     change = (last - first) / first * 100 if first else 0.0
     up = change >= 0
     accent = ((38, 198, 218) if up else (233, 30, 99)) if dark else ((0,121,107) if up else (211,47,47))
     title = f"{display}  {tf}"
-    d.text((24, 16), title, font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
+    d.text((24*s, 16*s), title, font=font(25, True), fill=(240, 248, 243) if dark else (20, 35, 28))
     tw = d.textlength(title, font=font(25, True))
     try:
         from PIL import Image as _LI
         _map = {"Binance":"binance","OANDA":"oanda","KuCoin":"kucoin","OKX":"okx","Coinbase":"coinbase"}
         if source in _map and not opts.get("_no_broker"):
             _logo = _LI.open(f"assets/logos/{_map[source]}{'' if dark or source!='OANDA' else '-light'}.png").convert("RGBA")
-            _logo=_logo.resize((int(_logo.width*32/_logo.height),32))
-            img.paste(_logo, (int(24+tw+16), 18), _logo)
+            _logo=_logo.resize((max(1,int(_logo.width*32*s/_logo.height)),max(1,int(32*s))))
+            img.paste(_logo, (int(24*s+tw+16*s), int(18*s)), _logo)
             if source != "OANDA":
-                d.text((24+tw+16+_logo.width+8, 16), source, font=font(25, True), fill=(240,248,243) if dark else (20,35,28))
-                tw = tw + 16 + _logo.width + 8 + d.textlength(source, font=font(25, True))
+                d.text((24*s+tw+16*s+_logo.width+8*s, 16*s), source, font=font(25, True), fill=(240,248,243) if dark else (20,35,28))
+                tw = tw + 16*s + _logo.width + 8*s + d.textlength(source, font=font(25, True))
             else:
-                tw = tw + 16 + _logo.width
+                tw = tw + 16*s + _logo.width
     except Exception:
         pass
     if opts.get("market_closed"):
-        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(229, 72, 77))
-        d.text((24 + tw + 34, 20), "Market closed", font=font(18, True), fill=(229, 72, 77))
+        d.ellipse((24*s + tw + 14*s, 24*s, 24*s + tw + 26*s, 36*s), fill=(229, 72, 77))
+        d.text((24*s + tw + 34*s, 20*s), "Market closed", font=font(18, True), fill=(229, 72, 77))
     else:
-        d.ellipse((24 + tw + 14, 24, 24 + tw + 26, 36), fill=(46, 230, 107))
+        d.ellipse((24*s + tw + 14*s, 24*s, 24*s + tw + 26*s, 36*s), fill=(46, 230, 107))
     if not opts.get("_clean"):
         o_, h_, l_ = candles[-1][1], candles[-1][2], candles[-1][3]
-        d.text((24, 56), f"O {fmt_price(o_)}  H {fmt_price(h_)}  L {fmt_price(l_)}  "
+        d.text((24*s, 56*s), f"O {fmt_price(o_)}  H {fmt_price(h_)}  L {fmt_price(l_)}  "
                f"C {fmt_price(last)}  {change:+.2f}%", font=font(19, True), fill=accent)
     # Branding: exact Tradingo x PepeLord wordmark, transparent, no bg
     try:
@@ -446,15 +453,15 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             img.paste(bw, (44, H - 58 - bw.height - 28), bw)
     except Exception:
         pass
-    left, right, top = 24, W - 132, 64 if opts.get("_clean") else 104
+    left, right, top = int(24*s), int(W - 132*s), int((64 if opts.get("_clean") else 104) * s)
     panels = [n for n in ("volume", "rsi", "macd", "stoch") if n in indicators]
-    bottom = H - 58 - 96 * len(panels)
+    bottom = int(H - 58*s - 96*s * len(panels))
     hi = max(c[2] for c in candles)
     lo = min(c[3] for c in candles)
     pad = (hi - lo) * 0.06 or hi * 0.01 or 1
     hi, lo = hi + pad, lo - pad
     _lw = max(d.textlength(fmt_price(lo + (hi - lo) * i / 4), font=font(20)) for i in range(5))
-    right = W - max(132, int(_lw) + 28)
+    right = int(W - max(132*s, int(_lw) + 28*s))
     def y(price):
         return top + (hi - price) / (hi - lo) * (bottom - top)
     step = (right - left) / (len(candles) + 28)  # empty space after last candle
@@ -480,7 +487,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
         if abs(yy - y(last)) < 22:
             continue  # last-price tag sits here, label would hide behind it
-        d.text((right + 12, yy), f"{fmt_price(p)}", font=font(20),
+        d.text((right + 12*s, yy), f"{fmt_price(p)}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
     body_w = max(2, int(step * 0.62))
     if opts.get("chart_sessions"):
@@ -505,7 +512,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 _bg = (17,21,33) if dark else (255,255,255)
                 _band = tuple(int(_col[j]*.1+_bg[j]*.9) for j in range(3))
                 d.rectangle([_x-step*.5, top, _x+step*.5, bottom], fill=_band)
-                d.text((_x, bottom - 18), _label, font=font(20, True), fill=_col, anchor="mm", stroke_width=2, stroke_fill=(0,0,0) if dark else (255,255,255))
+                d.text((_x, bottom - 18*s), _label, font=font(20, True), fill=_col, anchor="mm", stroke_width=max(1, round(2*s)), stroke_fill=(0,0,0) if dark else (255,255,255))
                 break
 
     if "smc" in indicators:
@@ -626,8 +633,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             pts = [(left + step * (i + 0.5), y(v))
                    for i, v in enumerate(_ema(closes, period))]
             d.line(pts, fill=col, width=2)
-        d.text((left, top - 36), "EMA20", font=font(18, True), fill=(255, 193, 7))
-        d.text((left + 115, top - 36), "EMA50", font=font(18, True),
+        d.text((left, top - 36*s), "EMA20", font=font(18, True), fill=(255, 193, 7))
+        d.text((left + 115*s, top - 36*s), "EMA50", font=font(18, True),
                fill=(66, 165, 245))
     if "bb" in indicators:
         import statistics as _st
@@ -640,19 +647,19 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         for series in (upper, lower):
             pts = [(left + step * (i + 0.5), y(v)) for i, v in enumerate(series)]
             d.line(pts, fill=(255, 138, 101), width=2)
-        d.text((left + 230, top - 36), "BB", font=font(18, True),
+        d.text((left + 230*s, top - 36*s), "BB", font=font(18, True),
                fill=(255, 138, 101))
     if "vwap" in indicators:
         pts = [(left + step * (i + 0.5), y(v))
                for i, v in enumerate(_vwap(candles))]
         d.line(pts, fill=(255, 213, 79), width=2)
-        d.text((left + 560, top - 36), "VWAP", font=font(18, True),
+        d.text((left + 560*s, top - 36*s), "VWAP", font=font(18, True),
                fill=(255, 213, 79))
     if "supertrend" in indicators:
         pts = [(left + step * (i + 0.5), y(v))
                for i, v in enumerate(_supertrend(candles))]
         d.line(pts, fill=(46, 230, 107), width=2)
-        d.text((left + 660, top - 36), "SUPERTREND", font=font(18, True),
+        d.text((left + 660*s, top - 36*s), "SUPERTREND", font=font(18, True),
                fill=(46, 230, 107))
     if "fib" in indicators:
         # auto fibonacci, Nishant's levels: 0, 0.5, 0.62, 0.705, 0.79,
@@ -714,7 +721,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             label = f"{r:g} ({fmt_price(price)})"
             d.text((x1 + 8, yy), label, font=font(18), fill=col,
                    anchor="lm")
-        d.text((left + 830, top - 36), "FIB", font=font(18, True),
+        d.text((left + 830*s, top - 36*s), "FIB", font=font(18, True),
                fill=(41, 121, 255))
 
     if "bosob" in indicators:
@@ -745,7 +752,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                      font=font(16, True), fill=_col + (255,), anchor="mm")
         img.paste(_Im2.alpha_composite(img.convert("RGBA"), _ov).convert("RGB"), (0, 0))
         d = ImageDraw.Draw(img)
-        d.text((left + 830, top - 36), "BOS-OB", font=font(18, True),
+        d.text((left + 830*s, top - 36*s), "BOS-OB", font=font(18, True),
                fill=(150, 160, 175))
     if "swing" in indicators:
         pts = []
@@ -1036,13 +1043,13 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d = ImageDraw.Draw(img)
         for _lx, _name, _col, _ly in _kz_labels:
             d.text((_lx, _ly), _name, font=font(13, True), fill=_col, anchor="mm")
-        d.text((left + 830, top - 36), "ICT", font=font(18, True),
+        d.text((left + 830*s, top - 36*s), "ICT", font=font(18, True),
                fill=(150, 160, 175))
-    panel_y = bottom + 10
+    panel_y = bottom + 10*s
     if "volume" in indicators:
         vmax = max((c[5] for c in candles), default=0) or 1
-        vtop, vbot = panel_y, panel_y + 72
-        panel_y = vbot + 14
+        vtop, vbot = panel_y, panel_y + 72*s
+        panel_y = vbot + 14*s
         for i, c in enumerate(candles):
             x = left + step * (i + 0.5)
             vh = c[5] / vmax * (vbot - vtop)
@@ -1051,14 +1058,14 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d.text((left, vtop - 2), "VOL", font=font(16, True),
                fill=(150, 175, 160) if dark else (90, 110, 100))
     if "rsi" in indicators:
-        rtop, rbot = panel_y, panel_y + 72
-        panel_y = rbot + 14
+        rtop, rbot = panel_y, panel_y + 72*s
+        panel_y = rbot + 14*s
         rsi = _rsi(closes)
         for level in (30, 50, 70):
             yy = rbot - level / 100 * (rbot - rtop)
             d.line([(left, yy), (right, yy)],
                    fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
-            d.text((right + 10, yy), str(level), font=font(20),
+            d.text((right + 10*s, yy), str(level), font=font(20),
                    fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
         pts = [(left + step * (i + 0.5), rbot - v / 100 * (rbot - rtop))
                for i, v in enumerate(rsi)]
@@ -1070,7 +1077,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         macd = [f - sl for f, sl in zip(fast, slow)]
         signal = _ema(macd, 9)
         hist = [m - sg for m, sg in zip(macd, signal)]
-        mtop, mbot = panel_y, panel_y + 72
+        mtop, mbot = panel_y, panel_y + 72*s
         peak = max(max(abs(v) for v in macd), max(abs(v) for v in hist), 1e-9)
         zero = (mtop + mbot) / 2
         def my(v):
@@ -1085,11 +1092,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         for series, col in ((macd, (66, 165, 245)), (signal, (255, 138, 101))):
             pts = [(left + step * (i + 0.5), my(v)) for i, v in enumerate(series)]
             d.line(pts, fill=col, width=2)
-        panel_y = mbot + 14  # stoch panel sits below, not on top
+        panel_y = mbot + 14*s  # stoch panel sits below, not on top
         d.text((left, mtop - 2), "MACD", font=font(16, True),
                fill=(66, 165, 245))
     if "stoch" in indicators:
-        stop_, sbot = panel_y, panel_y + 72
+        stop_, sbot = panel_y, panel_y + 72*s
         stoch = _stoch(candles)
         for level in (20, 50, 80):
             yy = sbot - level / 100 * (sbot - stop_)
@@ -1104,10 +1111,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     for x in range(left, right, 10):
         d.line([(x, y(last)), (x + 6, y(last))], fill=accent, width=3)
     tag = f"{fmt_price(last)}"
-    tw = d.textlength(tag, font=font(16, True)) + 16
-    d.rounded_rectangle([right + 8, y(last) - 17, right + 8 + tw, y(last) + 17],
-                        radius=5, fill=accent)
-    d.text((right + 8 + tw / 2, y(last)), tag, font=font(16, True),
+    tw = d.textlength(tag, font=font(16, True)) + 16*s
+    d.rounded_rectangle([right + 8*s, y(last) - 17*s, right + 8*s + tw, y(last) + 17*s],
+                        radius=max(1, round(5*s)), fill=accent)
+    d.text((right + 8*s + tw / 2, y(last)), tag, font=font(16, True),
            fill=(10, 14, 20), anchor="mm")
     # bottom time axis, New York time
     import datetime as _dt
@@ -1125,7 +1132,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         if lx - _half < _label_end + 8:
             continue  # would overlap the previous label
         _label_end = lx + _half
-        d.text((lx, H - 26), label, font=font(19),
+        d.text((lx, H - 26*s), label, font=font(19),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="mm")
     if _sz[0] > W and not opts.get("_wh"):
         img = img.resize((_sz[0] * 4 // 3 if wide else _sz[0], _sz[1]), Image.LANCZOS)

@@ -165,6 +165,41 @@ class RenderTests(unittest.TestCase):
             opts={"news_times": [(cs[-1][0] + 600, "CPI", "high")]})
         self.assertNotEqual(plain, marked)
 
+    def test_header_normal_size_every_canvas(self):
+        # Nishant's screenshots: FHD header was normal, the larger
+        # canvas header was about half-size at the same display
+        # width. Header must keep its FHD proportions on HD, 4K
+        # and wide canvases, event overlay or not.
+        cs = candles(90)
+        def header_ratio(img):
+            pts = [(x, y) for y in range(int(img.height * .09))
+                   for x in range(int(img.width * .30))
+                   if sum(img.getpixel((x, y))) > 430]
+            return ((max(x for x, y in pts) - min(x for x, y in pts)) / img.width,
+                    (max(y for x, y in pts) - min(y for x, y in pts)) / img.width)
+        event = {"news_times": [(cs[45][0] + 600,
+                                 "USD President Trump Speaks", "medium")]}
+        cases = [
+            charts.render_chart_png("XAUUSD", "1h", cs, source="OANDA"),
+            charts.render_chart_png("XAUUSD", "1h", cs, source="OANDA",
+                                    opts={"chart_size": "hd", **event}),
+            charts.render_chart_png("XAUUSD", "1h", cs, source="OANDA",
+                                    opts={"chart_size": "4k", **event}),
+            charts.render_chart_png("XAUUSD", "1h", cs, source="OANDA",
+                                    wide=True, opts=event),
+        ]
+        ratios = [header_ratio(pixels(png)) for png in cases]
+        grid = pixels(charts.render_chart_png(
+            "XAUUSD", "1h", cs, source="OANDA",
+            opts={"_wh": (960, 540), "_clean": True}))
+        grid_pts = [(x, y) for y in range(60) for x in range(400)
+                    if sum(grid.getpixel((x, y))) > 430]
+        self.assertGreater(max(y for x, y in grid_pts)
+                           - min(y for x, y in grid_pts), 20)
+        for ratio in ratios[1:]:
+            self.assertAlmostEqual(ratio[0], ratios[0][0], delta=.015)
+            self.assertAlmostEqual(ratio[1], ratios[0][1], delta=.005)
+
     def test_35_live_ob_extends_past_last_candle(self):  # 35
         import bos_ob
         cs = candles(90)
