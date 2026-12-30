@@ -33,7 +33,7 @@ from learn import (  # noqa: F401
 from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status,
     NEWS_CHANNEL_ID, news_score, same_story)
-from scheduled import SESSION_POSTS, session_embed  # noqa: F401
+from scheduled import EYEBROW, SESSION_POSTS, session_embed  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 import prediction as _pred
 from whale import whale_move, whale_text
@@ -250,17 +250,22 @@ class PepeLordBot(discord.Client):
                     now = _dt.datetime.now(NY_TZ)
                     slot = (now.date(), now.hour)
                     # Asia 7pm, London 3am, New York 8am NY time, weekdays.
-                    # One compact embed in forex-chat, no charts attached.
+                    # Design 2 Minimal Premium embed, no charts attached.
                     if (now.weekday() < 5 and now.hour in SESSION_POSTS
                             and now.minute < 5 and slot not in sent):
                         sent.add(slot)
                         ch = self.get_channel(784490845143302175)
                         if ch and forex_open_at(now):
                             s = session_embed(now.hour)
-                            emb = discord.Embed(
-                                title=s["title"],
-                                description=s["description"],
-                                color=s["color"])
+                            emb = discord.Embed(title=s["title"],
+                                                color=s["color"])
+                            emb.set_author(name=EYEBROW)
+                            emb.add_field(name="MARKETS", value=s["markets"],
+                                          inline=True)
+                            emb.add_field(name="FOCUS", value=s["focus"],
+                                          inline=True)
+                            emb.add_field(name="NEXT SESSION",
+                                          value=s["next"], inline=True)
                             emb.set_footer(text=s["footer"])
                             await ch.send(embed=emb)
             except Exception:

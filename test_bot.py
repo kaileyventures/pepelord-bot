@@ -346,14 +346,20 @@ class ChartTests(unittest.TestCase):
         colors = set()
         for hour, name in ((19, "Asia"), (3, "London"), (8, "New York")):
             s = bot.session_embed(hour)
-            self.assertIn(f"{name} session started", s["title"])
-            self.assertIn("Focus:", s["description"])
+            self.assertEqual(s["title"], f"{name} session started")
+            self.assertTrue(s["markets"] and s["focus"] and s["next"])
             self.assertIn("Pepe Lord", s["footer"])
             colors.add(s["color"])
+        self.assertEqual(bot.EYEBROW, "S E S S I O N   O P E N")
+        self.assertEqual(bot.session_embed(19)["next"], "London · 3:00 AM")
+        self.assertEqual(bot.session_embed(3)["next"], "New York · 8:00 AM")
+        self.assertEqual(bot.session_embed(8)["next"], "Asia · 7:00 PM")
         self.assertEqual(len(colors), 3)  # each session its own colour
         src = open("bot.py").read()
         block = src[src.index('sched_posts'):src.index('async def impact_loop')]
         self.assertIn("discord.Embed", block)
+        for label in ("MARKETS", "FOCUS", "NEXT SESSION", "set_author"):
+            self.assertIn(label, block)
         self.assertNotIn("make_chart", block)
         self.assertNotIn("discord.File", block)
 

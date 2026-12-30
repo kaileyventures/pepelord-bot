@@ -61,7 +61,7 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Live charts** | Full HD candlestick charts on command, clean by default, indicators only when asked. Typos and shorthand still chart the real pair: `guldd 4h`, `eu 1h` and `golddd` all work, chart comes even when the market is closed, title always shows the broker pair name |
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Grid and compare** | Up to 6 charts in one image, many pairs or one pair across timeframes, and side by side compare as a percent chart |
 | <img src="assets/icons/target.svg" width="20" alt=""> | **Price alerts** | Tag him with a level, he DMs you when price hits it, once |
-| <img src="assets/icons/book.svg" width="20" alt=""> | **Session posts** | Asia, London and New York open post one compact colour embed in forex-chat on weekdays, no charts |
+| <img src="assets/icons/book.svg" width="20" alt=""> | **Session posts** | Asia, London and New York open post one Minimal Premium embed in forex-chat on weekdays (Markets / Focus / Next Session), no charts |
 | <img src="assets/icons/book.svg" width="20" alt=""> | **Economic calendar** | `/news` or tag him with `news`, today's high and medium impact events in New York time, winter and summer handled on its own |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Rate limit** | Replies per user per minute, dashboard-controlled, spam gets ignored |
 | <img src="assets/icons/sliders.svg" width="20" alt=""> | **Admin dashboard** | Private web dashboard with full live control, see below |
@@ -172,7 +172,7 @@ He DMs you when price hits your level, once, then the alert is gone. If DMs are 
 /heatmap crypto 3
 ```
 
-Calendar is today, high and medium impact, New York time. High impact USD, EUR and GBP events also get an alert 30 minutes before and the result after, in forex-chat. Session open posts (Asia, London, New York) are one compact colour embed in forex-chat with the focus pairs, no charts.
+Calendar is today, high and medium impact, New York time. High impact USD, EUR and GBP events also get an alert 30 minutes before and the result after, in forex-chat. Session open posts (Asia, London, New York) are one Minimal Premium embed in forex-chat with markets, focus pairs and the next session, no charts.
 
 **Chart Roast, Screenshot to Chart, Prediction, Whale, Sessions**
 
@@ -187,7 +187,7 @@ Right-click / long-press chart > Apps > Live chart from this
 @Pepe Lord killzone
 ```
 
-Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Session opens post one compact colour embed in forex-chat (which session started, markets open, focus pairs), no charts. The news channel gets major trading news only (rate decisions, CPI/NFP, crashes, ETF rulings, big hacks, tariffs), filler is filtered out, max 3 per 5 minutes. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`, `deez_replies`.
+Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Session opens post one Minimal Premium embed in forex-chat (session started, markets, focus pairs, next session), no charts. The news channel gets major trading news only (rate decisions, CPI/NFP, crashes, ETF rulings, big hacks, tariffs), filler is filtered out, max 3 per 5 minutes. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`, `deez_replies`.
 
 ## <img src="assets/icons/chart.svg" width="22" alt=""> Charts
 
