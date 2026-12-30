@@ -23,7 +23,7 @@ from discord import app_commands
 
 import dashboard
 from brain import (  # noqa: F401
-    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, vary_catchphrase, CATCHPHRASES, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
+    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fix_level_direction, vary_catchphrase, CATCHPHRASES, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
 from charts import (  # noqa: F401
     fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price, _candles_for, make_compare, make_grid, render_compare_png)
 from config import (  # noqa: F401
@@ -1117,11 +1117,7 @@ async def ping(interaction: discord.Interaction):
 
 
 async def _roast_interaction(interaction, image=None, note="", message=None):
-    try:
-        await interaction.response.defer()
-    except discord.errors.NotFound:
-        log.warning("Roast interaction expired before defer")
-        return
+    await interaction.response.defer()
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
         await interaction.followup.send(
@@ -1139,11 +1135,7 @@ async def _roast_interaction(interaction, image=None, note="", message=None):
 
 
 async def _screenshot_interaction(interaction, image=None, message=None):
-    try:
-        await interaction.response.defer()
-    except discord.errors.NotFound:
-        log.warning("Live chart interaction expired before defer")
-        return
+    await interaction.response.defer()
     got, src = await bot._interaction_image(interaction, image, message)
     if not got:
         await interaction.followup.send(

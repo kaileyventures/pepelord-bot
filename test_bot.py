@@ -184,6 +184,52 @@ class ChartTests(unittest.TestCase):
         self.assertIn("Never the same one twice in a row", prompt)
         self.assertIn("Skill issue is worn out", prompt)
 
+    def test_level_direction_catches_contradictory_sweep(self):
+        f = bot.fix_level_direction
+        # the exact screenshot bug: sell 3588, "sweep above 3579 first"
+        out = f("selling gold up there near 3588 lines up nicely with that "
+                "bearish order block zone, ngl. just watch for a liquidity "
+                "sweep above 3579 first before entering so u dont get "
+                "wicked out.")
+        self.assertNotIn("sweep above 3579", out)
+        self.assertIn("3579 is below that 3588 zone", out)
+        self.assertIn("sweep above 3588", out)
+        # buy mirror
+        out = f("buying gold near 3579 is fine. wait for a sweep below "
+                "3588 first before entering.")
+        self.assertNotIn("sweep below 3588", out)
+        self.assertIn("3588 is above that 3579 zone", out)
+        # correct triggers pass through untouched
+        good = ("selling near 3588 works. wait for a sweep above 3592 "
+                "first, then rejection.")
+        self.assertEqual(f(good), good)
+        good = "buying near 3579 works, sweep below 3570 first pls."
+        self.assertEqual(f(good), good)
+        # false comparisons flip, true ones stay
+        self.assertIn("3579 is below 3588", f("3579 above 3588 innit"))
+        self.assertEqual(f("3579 is below 3588"), "3579 is below 3588")
+        # reversed zone swaps, movement does not
+        self.assertIn("3,576 to 3,585",
+                      f("bearish zone around 3,585 to 3,576 overhead"))
+        self.assertEqual(f("gold dropped 3588 to 3579 fast"),
+                         "gold dropped 3588 to 3579 fast")
+        # SL/TP swapped on a sell get swapped back
+        out = f("sell at 3588, sl 3560, tp 3610")
+        self.assertIn("sl 3610", out)
+        self.assertIn("tp 3560", out)
+        out = f("buy at 3579, sl 3560, tp 3610")
+        self.assertEqual(out, "buy at 3579, sl 3560, tp 3610")
+        # no skill issue on a trading answer, banter untouched
+        self.assertNotIn("skill issue",
+                         f("sell near 3588 looks fine. skill issue"))
+        self.assertEqual(f("missed the bus lol, skill issue"),
+                         "missed the bus lol, skill issue")
+        # prompt carries the accuracy rules
+        prompt = bot.system_prompt("full")
+        self.assertIn("LEVEL ACCURACY", prompt)
+        self.assertIn("above means the bigger number", prompt)
+        self.assertIn("never guess a level", prompt)
+
     def test_bump_keeps_brain_usage_dict_shared(self):
         b = bot.PepeLordBot.__new__(bot.PepeLordBot)
         b.usage, b.stats = {}, {}

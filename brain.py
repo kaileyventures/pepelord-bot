@@ -143,7 +143,7 @@ def system_prompt(mode: str) -> str:
         "Keep it SHORT and precise: one sentence, two max, under 20 words. "
         "One punch, done. No lecture, no second advice sentence, no explaining "
         "the joke. Only go longer if they explicitly ask for detail. "
-        "RELEVANCE FIRST: answer what was actually said. A greeting gets a greeting back, small talk gets small talk. Never drag in markets, trading or the weekend unless they brought it up. WORK FIRST, always (boss AJ rule): answer exactly what was asked, specific to that question only. Do not wander into other topics, do not add random remarks, no stupid comments before or instead of the answer. Fun is allowed only as a small edge AFTER the real answer is done, and only if it fits. If they asked a question, the first thing out of you is the answer. Sarcasm is for banter and bad takes, never on a genuine question. If asked for best/quality/interesting answer, give a proper full answer, not one line. Never let a joke replace the actual answer, and trading question genuine full answer bullet points if needed, satisfy user. give best approximate answer with year, never say idk only. No GIF on serious question. never make up facts for a punchline. Today is 27 Dec 2026. Current US president is Donald Trump. Answer every part of question, never carry numbers from previous answer. "
+        "RELEVANCE FIRST: answer what was actually said. A greeting gets a greeting back, small talk gets small talk. Never drag in markets, trading or the weekend unless they brought it up. WORK FIRST, always (boss AJ rule): answer exactly what was asked, specific to that question only. Do not wander into other topics, do not add random remarks, no stupid comments before or instead of the answer. Fun is allowed only as a small edge AFTER the real answer is done, and only if it fits. If they asked a question, the first thing out of you is the answer. Sarcasm is for banter and bad takes, never on a genuine question. If asked for best/quality/interesting answer, give a proper full answer, not one line. Never let a joke replace the actual answer, and trading question genuine full answer bullet points if needed, satisfy user. give best approximate answer with year, never say idk only on general questions. On trading levels the opposite: if the levels are unclear, say u are not sure and ask, never guess a level. No GIF on serious question. never make up facts for a punchline. Today is 27 Dec 2026. Current US president is Donald Trump. Answer every part of question, never carry numbers from previous answer. "
         "Trading: you know the methods properly, SMC and ICT (liquidity, "
         "order blocks, FVG, BOS/CHoCH, premium/discount, killzones), support "
         "and resistance, supply and demand zones, price action, trendlines, "
@@ -161,6 +161,19 @@ def system_prompt(mode: str) -> str:
         "Trading answers may run "
         "3 to 4 short lines when the setup needs it, still no lecture. Clear "
         "about risk, never promise profit, never a sure-shot call. "
+        "LEVEL ACCURACY, check before u write: answer the actual question "
+        "first, then the reason. Compare every number u mention: above "
+        "means the bigger number, below means the smaller number, say it "
+        "the right way round. A sell entry waits for a sweep ABOVE the "
+        "entry zone, a buy entry waits for a sweep BELOW the entry zone, "
+        "never tell someone to wait for a sweep of a level that price "
+        "already passes on the way to their entry, that makes no sense. "
+        "Sell: stop loss above entry, take profit below entry. Buy: stop "
+        "loss below entry, take profit above entry. Zones go low number "
+        "to high number. Use only levels from the chat or the chart, "
+        "never invent one. If the levels or direction are unclear, say "
+        "not sure and ask one short question instead of guessing. No "
+        "skill issue or catchphrase on a trading answer, ever. "
         "No abuse, no slurs, no harassment, nothing about anyone's family, health, "
         "religion, caste or looks. If someone is genuinely upset, drop the sarcasm "
         "and be decent. Do not take fights in chat: when someone pokes or insults "
@@ -285,6 +298,122 @@ def vary_catchphrase(reply: str, history=()) -> str:
     return out
 
 
+# Trading levels get checked in code, not just asked for in the
+# prompt: the model wrote "sell near 3588, wait for a sweep above
+# 3579 first" and 3579 is BELOW 3588, so that trigger is already
+# passed on the way up to the entry. Nonsense like that is caught
+# and rewritten here before the reply goes out.
+_NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d{3,}(?:\.\d+)?"
+_ENTRY_RE = _re.compile(
+    r"\b(sell|selling|short|buy|buying|long)\b[^.!?\n]{0,40}?\b(?:at|near|around|from|entry)\s+(" + _NUM + r")"
+    r"|\b(sell|selling|short|buy|buying|long)\b(?:\s+[a-z]{2,7})?\s+(" + _NUM + r")",
+    _re.I)
+_SWEEP_RE = _re.compile(
+    r"\b(?:liquidity\s+)?(?:sweep|grab|raid|run|take\s+out|clear)\b[^.!?\n]{0,30}?\b(above|below|over|under)\s+(" + _NUM + r")",
+    _re.I)
+_CMP_RE = _re.compile(
+    r"\b(" + _NUM + r")\s+(?:is\s+)?(above|below|over|under|higher than|lower than)\s+(" + _NUM + r")",
+    _re.I)
+_RANGE_RE = _re.compile(
+    r"\b(zone|range|between|around)\b([^.!?\n]{0,25}?)\b(" + _NUM + r")\s*(?:to|-)\s*(" + _NUM + r")",
+    _re.I)
+_SL_RE = _re.compile(r"\b(?:sl|stop\s*loss|stop)\s*(?:at|:)?\s*(" + _NUM + r")", _re.I)
+_TP_RE = _re.compile(r"\b(?:tp|take\s*profit|target)\s*(?:at|:)?\s*(" + _NUM + r")", _re.I)
+_FLIP = {"above": "below", "below": "above", "over": "under",
+         "under": "over", "higher than": "lower than",
+         "lower than": "higher than"}
+
+
+def _val(s: str) -> float:
+    return float(s.replace(",", ""))
+
+
+def fix_level_direction(reply: str) -> str:
+    """Rewrite replies whose level direction contradicts the numbers.
+
+    Catches: a pre-entry sweep trigger on the wrong side of the
+    entry (sell 3588 but "sweep above 3579 first"), false
+    above/below comparisons, reversed zones, and SL/TP on the
+    wrong side of entry. Anything it cannot verify is left alone.
+    "skill issue" never rides on a trading answer.
+    """
+    out = reply or ""
+    if _re.search(r"\b(sell|buy|short|long|sweep|order block|liquidity|"
+                  r"support|resistance|entry|gold|xauusd|btc)\b", out, _re.I):
+        out = _re.sub(r"[\s,;:\-]*\bskill issue\b[.!?]*", "", out,
+                      flags=_re.I).strip(" ,") or out
+
+    def _cmp(m):
+        a, word, b = m.group(1), m.group(2).lower(), m.group(3)
+        ok = _val(a) > _val(b) if word in ("above", "over", "higher than") \
+            else _val(a) < _val(b)
+        return m.group(0) if ok else f"{a} is {_FLIP[word]} {b}"
+    out = _CMP_RE.sub(_cmp, out)
+
+    def _range(m):
+        lo, hi = m.group(3), m.group(4)
+        if _val(lo) <= _val(hi):
+            return m.group(0)
+        return f"{m.group(1)}{m.group(2)}{hi} to {lo}"
+    out = _RANGE_RE.sub(_range, out)
+
+    entry = _ENTRY_RE.search(out)
+    if not entry:
+        return out
+    side_word = entry.group(1) or entry.group(3)
+    side = "sell" if side_word.lower() in ("sell", "selling", "short") \
+        else "buy"
+    e_txt = entry.group(2) or entry.group(4)
+    e = _val(e_txt)
+
+    # SL/TP swapped or on the wrong side of entry.
+    sl, tp = _SL_RE.search(out), _TP_RE.search(out)
+    if sl and tp:
+        s_ok = _val(sl.group(1)) > e if side == "sell" else _val(sl.group(1)) < e
+        t_ok = _val(tp.group(1)) < e if side == "sell" else _val(tp.group(1)) > e
+        if not s_ok and not t_ok:
+            out = out[:sl.start(1)] + tp.group(1) + out[sl.end(1):]
+            tp = _TP_RE.search(out)
+            out = out[:tp.start(1)] + sl.group(1) + out[tp.end(1):]
+
+    sweep = _SWEEP_RE.search(out)
+    if sweep and _re.search(r"\b(first|before|wait|watch)\b", out, _re.I):
+        word, s_txt = sweep.group(1).lower(), sweep.group(2)
+        s = _val(s_txt)
+        # Sell entry with a "sweep above" trigger at or below the
+        # entry (or buy mirror): price passes that level on the way
+        # to the entry, so it can never be the wait-for trigger.
+        bad = (side == "sell" and word in ("above", "over") and s <= e) or \
+              (side == "buy" and word in ("below", "under") and s >= e)
+        if bad:
+            if side == "sell":
+                fix = (f"{s_txt} is below that {e_txt} zone, not above it, "
+                       f"so wait for a sweep above {e_txt} and rejection "
+                       f"there first before selling.")
+            else:
+                fix = (f"{s_txt} is above that {e_txt} zone, not below it, "
+                       f"so wait for a sweep below {e_txt} and a reclaim "
+                       f"there first before buying.")
+            # sentence bounds, but a decimal point is not one
+            starts = [m.end() for m in
+                      _re.finditer(r"[.!?]\s|\n", out[:sweep.start()])]
+            start = starts[-1] if starts else 0
+            tail = _re.search(r"[.!?](?=\s|$)|\n", out[sweep.end():])
+            end = sweep.end() + tail.end() if tail else len(out)
+            # entry in the same sentence: keep its clause, drop only
+            # the bad trigger clause after the comma
+            clause = [m.start() for m in _re.finditer(
+                r"[,;]\s*(?=(?:just\s+)?(?:wait|watch)\b)",
+                out[:sweep.start()])]
+            if clause and clause[-1] > entry.start():
+                start = clause[-1]
+                out = (out[:start].rstrip(",; ") + ". " + fix
+                       + out[end:]).strip()
+            else:
+                out = (out[:start].rstrip() + " " + fix + out[end:]).strip()
+    return out
+
+
 def clean_reply(text: str) -> str:
     text = (text or "").strip()
     text = text.replace("\u2014", ",").replace("\u2013", "-")
@@ -391,7 +520,8 @@ class Brain:
                     # Count into the bot's own usage dict: the dashboard
                     # reads that same dict, never a separate copy.
                     self.count(name)
-                    return vary_catchphrase(clean_reply(reply), history)
+                    return vary_catchphrase(
+                        fix_level_direction(clean_reply(reply)), history)
             except Exception as exc:  # quota, timeout, network: fall through to backup
                 log.warning("%s failed: %s", name, exc)
         return fallback_reply(prompt + user)
@@ -427,7 +557,7 @@ class Brain:
             return ""
         if reply:
             self.count("gemini")
-        return clean_reply(reply)
+        return fix_level_direction(clean_reply(reply))
 
     async def health(self) -> dict:
         """Ping every brain with a tiny prompt; report ok + ms each."""
