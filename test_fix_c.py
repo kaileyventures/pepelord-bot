@@ -365,6 +365,64 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
         src = open("bot.py").read()
         self.assertIn("IMPACT_WARN_MIN - 2 <= mins <= IMPACT_WARN_MIN + 2", src)
         self.assertIn("<t:{int(when.timestamp())}:R>", src)
+        # Banner colour only: no extra card stripe, neutral embed border.
+        self.assertEqual(news.IMPACT_EMBED_COLOR, 0x2B2D31)
+        self.assertEqual(src.count("color=IMPACT_EMBED_COLOR"), 2)
+        self.assertNotIn('color=IMPACT_COLORS[e["impact"]]', src)
+        from PIL import Image
+        import io
+        for impact in ("High", "Medium"):
+            for png in (
+                    news.impact_card_png(impact, "USD CPI", "in 15 min",
+                                         "0.3%", "0.2%"),
+                    news.result_card_png(impact, "USD CPI result",
+                                         "256K", "200K", "180K")):
+                img = Image.open(io.BytesIO(png)).convert("RGB")
+                self.assertEqual(img.getpixel((2, img.height // 2)),
+                                 (43, 45, 49))
+
+    def test_83f_result_card_design1_verdict(self):
+        self.assertEqual(news.result_verdict("256K", "200K"), "BEAT")
+        self.assertEqual(news.result_verdict("150K", "200K"), "MISS")
+        self.assertEqual(news.result_verdict("0.3%", "0.3%"), "IN LINE")
+        self.assertEqual(news.result_verdict("", "200K"), "RESULT")
+        self.assertEqual(news.result_verdict("-0.1%", "0.2%"), "MISS")
+        for impact in ("High", "Medium"):
+            png = news.result_card_png(impact, "USD CPI result",
+                                       "256K", "200K", "180K")
+            self.assertTrue(png.startswith(b"\x89PNG"))
+        # Currency strong/weak + market reaction, honest pending.
+        self.assertEqual(news.currency_verdict(
+            "USD", "Non-Farm Employment Change", "256K", "200K"),
+            "USD stronger · Gold pressure")
+        self.assertEqual(news.result_verdict(
+            "4.2%", "4.0%", "Unemployment Rate"), "MISS")
+        self.assertEqual(news.currency_verdict(
+            "USD", "Unemployment Rate", "4.2%", "4.0%"),
+            "USD weaker · Gold support")
+        self.assertEqual(news.currency_verdict(
+            "EUR", "CPI y/y", "2.0%", "2.4%"), "EUR weaker")
+        self.assertIn("neutral", news.currency_verdict(
+            "USD", "CPI m/m", "0.3%", "0.3%"))
+        self.assertIn("pending", news.currency_verdict(
+            "USD", "CPI", "", "0.3%"))
+        self.assertEqual(news.market_reaction_text(
+            {"Gold": 2600, "EURUSD": 1.05},
+            {"Gold": 2611, "EURUSD": 1.049}),
+            "Gold +0.42% · EURUSD -0.10%")
+        self.assertEqual(news.market_reaction_text({}, {}),
+                         "Market reaction pending")
+        png = news.result_card_png(
+            "High", "USD Non-Farm Employment Change result",
+            "256K", "200K", "180K",
+            "Gold -0.42% · EURUSD -0.10% · GBPUSD -0.08%",
+            "USD stronger · Gold pressure")
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        src = open("bot.py").read()
+        # Actual refresh around event, result held until it lands.
+        self.assertIn("force=True", src)
+        self.assertIn("-45 <= mins <= -3", src)
+        self.assertIn("IMPACT RESULT", src)
 
 
 class AlertTests(unittest.TestCase):

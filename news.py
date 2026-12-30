@@ -8,9 +8,9 @@ from config import NY_TZ
 
 _CAL_CACHE = {"at": 0, "events": []}
 
-async def fetch_calendar(session):
+async def fetch_calendar(session, force=False):
     import time as _time
-    if _time.time() - _CAL_CACHE["at"] < 3600 and _CAL_CACHE["events"]:
+    if not force and _time.time() - _CAL_CACHE["at"] < 3600 and _CAL_CACHE["events"]:
         return _CAL_CACHE["events"]
     try:
         async with session.get(
@@ -32,7 +32,8 @@ async def fetch_calendar(session):
                        "date": e.get("date", ""),
                        "impact": e.get("impact", ""),
                        "forecast": e.get("forecast", ""),
-                       "previous": e.get("previous", "")}
+                       "previous": e.get("previous", ""),
+                       "actual": e.get("actual") or e.get("actualValue") or ""}
                       for e in (raw or []) if isinstance(e, dict)]
             if not events:
                 raise ValueError("empty backup calendar feed")
@@ -132,6 +133,9 @@ def news_impact(score):
 
 IMPACT_WARN_MIN = 15
 IMPACT_COLORS = {"High": 0xE5484D, "Medium": 0xFF9800}
+# Banner carries the impact colour; the Discord embed border stays
+# neutral so there is no second red/orange line beside the card.
+IMPACT_EMBED_COLOR = 0x2B2D31
 
 
 def impact_banner_png(impact):
@@ -170,9 +174,8 @@ def impact_card_png(impact, title, when_text, forecast, previous):
                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size)
         except Exception:
             return ImageFont.load_default()
-    d.rectangle((0, 0, 14, 560), fill=color)
     banner = Image.open(io.BytesIO(impact_banner_png(impact)))
-    img.paste(banner, (40, 30))
+    img.paste(banner.resize((1120, 112)), (40, 30))
     d.text((40, 150), title[:52], font=font(46), fill="white")
     d.text((40, 215), when_text, font=font(36), fill=(200, 205, 215))
     for x, label, val in ((40, "FORECAST", forecast or "-"),
@@ -182,6 +185,159 @@ def impact_card_png(impact, title, when_text, forecast, previous):
         d.text((x + 28, 348), str(val)[:18], font=font(52), fill="white")
     d.text((40, 465), "Watch  Gold · EURUSD · GBPUSD",
            font=font(38), fill=color)
+    out = io.BytesIO(); img.save(out, "PNG"); return out.getvalue()
+
+
+def _num(val):
+    """'256K' / '0.3%' / '-1.2M' -> float in base units, or None."""
+    m = _re.search(r"-?[\d,]+(?:\.\d+)?", str(val or ""))
+    if not m:
+        return None
+    n = float(m.group(0).replace(",", ""))
+    suffix = str(val)[m.end():m.end() + 1].upper()
+    return n * {"K": 1e3, "M": 1e6, "B": 1e9}.get(suffix, 1)
+
+
+_INVERSE = ("unemployment", "jobless claims", "claimant count")
+
+
+def result_verdict(actual, forecast, title=""):
+    """BEAT / MISS / IN LINE vs forecast, RESULT if unparseable.
+    Unemployment/jobless claims are inverse: higher is a MISS."""
+    a, f = _num(actual), _num(forecast)
+    if a is None or f is None:
+        return "RESULT"
+    if a == f:
+        return "IN LINE"
+    beat = a > f
+    if any(k in (title or "").lower() for k in _INVERSE):
+        beat = not beat
+    return "BEAT" if beat else "MISS"
+
+
+def _diff_text(actual, forecast):
+    a, f = _num(actual), _num(forecast)
+    if a is None or f is None:
+        return "-"
+    d = a - f
+    sign = "+" if d > 0 else ""
+    raw = str(actual or "")
+    if "%" in raw:
+        return f"{sign}{d:.1f}%"
+    for div, suf in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(d) >= div:
+            v = d / div
+            return f"{sign}{v:.0f}{suf}" if v == int(v) else f"{sign}{v:.1f}{suf}"
+    return f"{sign}{d:.1f}" if d != int(d) else f"{sign}{int(d)}"
+
+
+REACTION_SYMBOLS = ("Gold", "EURUSD", "GBPUSD")
+
+
+def market_reaction_text(before, after):
+    """'Gold +0.42% · EURUSD -0.08% · GBPUSD +0.05%' from price
+    dicts taken before/after the event. Any symbol missing on
+    either side is dropped; nothing usable means the honest
+    pending line, never a made-up move."""
+    parts = []
+    for sym in REACTION_SYMBOLS:
+        b = (before or {}).get(sym)
+        a = (after or {}).get(sym)
+        try:
+            b, a = float(b), float(a)
+        except (TypeError, ValueError):
+            continue
+        if b <= 0 or a <= 0:
+            continue
+        parts.append(f"{sym} {(a - b) / b * 100:+.2f}%")
+    if not parts:
+        return "Market reaction pending"
+    return " · ".join(parts)
+
+
+def currency_verdict(country, title, actual, forecast):
+    """'USD stronger · Gold pressure' style line. Most releases
+    beating forecast strengthen the currency; unemployment and
+    jobless claims are inverse, higher means weaker. Unparseable
+    numbers give an honest pending line."""
+    cur = (country or "").strip().upper() or "Currency"
+    a, f = _num(actual), _num(forecast)
+    if a is None or f is None:
+        return f"{cur} verdict pending"
+    if a == f:
+        return f"{cur} neutral, in line with forecast"
+    stronger = a > f
+    if any(k in (title or "").lower() for k in _INVERSE):
+        stronger = not stronger
+    if stronger:
+        return f"{cur} stronger" + (" · Gold pressure" if cur == "USD" else "")
+    return f"{cur} weaker" + (" · Gold support" if cur == "USD" else "")
+
+
+def result_card_png(impact, title, actual, forecast, previous,
+                    reaction=None, verdict_text=None):
+    """Result Design 2 stamp + table. Banner High red / Medium
+    orange always, rotated BEAT/MISS stamp, table rows Actual /
+    Forecast / Previous / Difference. No extra coloured line."""
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+    high = impact == "High"
+    color = (229, 72, 77) if high else (255, 152, 0)
+    verdict = result_verdict(actual, forecast, title)
+    vcolor = {"BEAT": (46, 230, 107), "MISS": (229, 72, 77)}.get(
+        verdict, (200, 205, 215))
+    img = Image.new("RGB", (1200, 1030), (43, 45, 49))
+    d = ImageDraw.Draw(img)
+    def font(size):
+        try:
+            return ImageFont.truetype(
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size)
+        except Exception:
+            return ImageFont.load_default()
+    d.rounded_rectangle((40, 30, 1160, 150), 18, fill=color)
+    left = "HIGH IMPACT RESULT" if high else "MEDIUM IMPACT RESULT"
+    w = d.textlength(left, font=font(52))
+    d.text(((1200 - w) / 2, 62), left, font=font(52), fill="white")
+    # Title, two lines max, left room for stamp.
+    words, lines, cur = str(title).split(), [], ""
+    for word in words:
+        if d.textlength(cur + " " + word, font=font(54)) > 700 and cur:
+            lines.append(cur); cur = word
+        else:
+            cur = (cur + " " + word).strip()
+    if cur:
+        lines.append(cur)
+    y = 185
+    for line in lines[:2]:
+        d.text((40, y), line, font=font(54), fill="white"); y += 68
+    # Table rows.
+    rows = (("Actual", actual or "pending", vcolor),
+            ("Forecast", forecast or "-", "white"),
+            ("Previous", previous or "-", "white"),
+            ("Difference", _diff_text(actual, forecast), vcolor))
+    y = 350
+    for label, val, vc in rows:
+        d.rounded_rectangle((40, y, 1160, y + 92), 16, fill=(30, 31, 34))
+        d.text((76, y + 26), label, font=font(40), fill=(180, 185, 195))
+        vw = d.textlength(str(val)[:14], font=font(48))
+        d.text((1124 - vw, y + 20), str(val)[:14], font=font(48), fill=vc)
+        y += 108
+    # What changed line under the table.
+    d.rounded_rectangle((40, y, 1160, y + 178), 16, fill=(30, 31, 34))
+    d.text((76, y + 16), "WHAT CHANGED", font=font(30),
+           fill=(180, 185, 195))
+    if verdict_text:
+        d.text((76, y + 54), verdict_text[:58], font=font(42), fill=color)
+    rtext = reaction or "Market reaction pending"
+    d.text((76, y + 112), rtext[:58], font=font(38), fill="white")
+    # Rotated stamp over title/table corner.
+    stamp = Image.new("RGBA", (520, 180), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stamp)
+    sd.rounded_rectangle((8, 8, 512, 172), 28, outline=vcolor + (255,), width=12)
+    sw = sd.textlength(verdict, font=font(96))
+    sd.text(((520 - sw) / 2, 38), verdict, font=font(96), fill=vcolor + (255,))
+    stamp = stamp.rotate(12, expand=True, resample=Image.BICUBIC)
+    img.paste(stamp, (640, 165), stamp)
     out = io.BytesIO(); img.save(out, "PNG"); return out.getvalue()
 
 

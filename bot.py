@@ -33,7 +33,9 @@ from learn import (  # noqa: F401
 from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status,
     NEWS_CHANNEL_ID, FOREX_CHAT_CHANNEL_ID, news_score, news_impact,
-    news_channels, same_story, IMPACT_WARN_MIN, IMPACT_COLORS, impact_card_png,
+    news_channels, same_story, IMPACT_WARN_MIN, IMPACT_EMBED_COLOR, impact_card_png,
+    result_card_png, result_verdict, market_reaction_text, currency_verdict,
+    REACTION_SYMBOLS,
     extract_news_image, news_topic, clean_news_summary)
 from scheduled import EYEBROW, SESSION_POSTS, session_embed  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
@@ -382,7 +384,24 @@ class PepeLordBot(discord.Client):
                 if self.session:
                     ch = self.get_channel(FOREX_CHAT_CHANNEL_ID)
                     now = _d.datetime.now(_d.timezone.utc)
-                    for e in await fetch_calendar(self.session):
+                    events = await fetch_calendar(self.session)
+                    # Around a warned event the 1h cache hides the
+                    # actual, so force one fresh pull (throttled by
+                    # the 60s loop) while a result is still pending.
+                    for e in events:
+                        try:
+                            when0 = _d.datetime.fromisoformat(
+                                str(e["date"]).replace("Z", "+00:00"))
+                        except Exception:
+                            continue
+                        key0 = e["date"] + e.get("title", "")
+                        mins0 = (when0 - now).total_seconds() / 60
+                        if key0 in sent and not e.get("actual") \
+                                and -45 <= mins0 <= -2:
+                            events = await fetch_calendar(
+                                self.session, force=True)
+                            break
+                    for e in events:
                         if e.get("impact") not in ("High", "Medium") or e.get("country") not in ("USD", "EUR", "GBP"):
                             continue
                         when = _d.datetime.fromisoformat(str(e["date"]).replace("Z", "+00:00"))
@@ -391,7 +410,7 @@ class PepeLordBot(discord.Client):
                         if ch and IMPACT_WARN_MIN - 2 <= mins <= IMPACT_WARN_MIN + 2 and key not in sent:
                             high = e.get("impact") == "High"
                             emb = discord.Embed(title=f"{e['country']} {e.get('title','')}",
-                                color=IMPACT_COLORS[e["impact"]],
+                                color=IMPACT_EMBED_COLOR,
                                 description=(f"in {IMPACT_WARN_MIN} min · "
                                              f"<t:{int(when.timestamp())}:R> · "
                                              f"{when.astimezone(NY_TZ):%H:%M} New York"))
@@ -405,6 +424,18 @@ class PepeLordBot(discord.Client):
                             emb.add_field(name="Forecast", value=e.get("forecast") or "-")
                             emb.add_field(name="Previous", value=e.get("previous") or "-")
                             emb.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
+                            # Price snapshot for the result card's
+                            # "what changed" line. Failures leave
+                            # gaps, the line then says pending.
+                            snap = {}
+                            for sym in REACTION_SYMBOLS:
+                                try:
+                                    px = await last_price(sym)
+                                except Exception:
+                                    px = None
+                                if px:
+                                    snap[sym] = px
+                            sent[key + "prices"] = snap
                             if high:
                                 # The one intentional @everyone in the bot.
                                 await _send_once(sent, key, lambda: ch.send(
@@ -414,12 +445,48 @@ class PepeLordBot(discord.Client):
                             else:
                                 await _send_once(sent, key,
                                                  lambda: ch.send(embed=emb, file=banner))
-                        if ch and -20 <= mins <= -5 and sent.get(key + "done") is None and key in sent:
-                            emb = discord.Embed(title=f"{e['country']} {e.get('title','')} result", color=0x2EE66B,
-                                description=f"Actual {e.get('actual') or 'check calendar'} vs Forecast {e.get('forecast') or '-'}")
-                            emb.set_author(name="RESULT")
+                        # Hold the result until the actual lands,
+                        # deadline 45 min after the event.
+                        if ch and -45 <= mins <= -3 and sent.get(key + "done") is None and key in sent and (e.get("actual") or mins <= -40):
+                            verdict = result_verdict(e.get("actual"),
+                                                     e.get("forecast"),
+                                                     e.get("title"))
+                            emb = discord.Embed(
+                                title=f"{e['country']} {e.get('title','')} result",
+                                color=IMPACT_EMBED_COLOR,
+                                description=(f"**{verdict}** · Actual "
+                                             f"{e.get('actual') or 'pending'} vs "
+                                             f"Forecast {e.get('forecast') or '-'}"))
+                            emb.set_author(name=f"{e['impact'].upper()} IMPACT RESULT")
+                            after = {}
+                            for sym in REACTION_SYMBOLS:
+                                try:
+                                    px = await last_price(sym)
+                                except Exception:
+                                    px = None
+                                if px:
+                                    after[sym] = px
+                            reaction = market_reaction_text(
+                                sent.get(key + "prices"), after)
+                            verdict_text = currency_verdict(
+                                e.get("country"), e.get("title"),
+                                e.get("actual"), e.get("forecast"))
+                            card = discord.File(_io.BytesIO(result_card_png(
+                                e["impact"], emb.title, e.get("actual"),
+                                e.get("forecast"), e.get("previous"),
+                                reaction, verdict_text)),
+                                filename="result-card.png")
+                            emb.set_image(url="attachment://result-card.png")
+                            emb.add_field(name="Actual", value=e.get("actual") or "pending")
+                            emb.add_field(name="Forecast", value=e.get("forecast") or "-")
+                            emb.add_field(name="Previous", value=e.get("previous") or "-")
+                            emb.add_field(name="Watch", value="Gold · EURUSD · GBPUSD")
+                            emb.add_field(
+                                name="What changed since the warning",
+                                value=f"{verdict_text}\n{reaction}",
+                                inline=False)
                             await _send_once(sent, key + "done",
-                                             lambda: ch.send(embed=emb))
+                                             lambda: ch.send(embed=emb, file=card))
             except Exception:
                 pass
             await asyncio.sleep(60)
