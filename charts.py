@@ -504,7 +504,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                                 fill=tuple(int(x * .12 + y * .88) for x, y in zip(col, (17,21,33) if dark else (250,252,250))))
     for _ev in opts.get("news_times", []):
         _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
-        _col = (229,72,77) if _imp == "high" else (255,140,0)
+        _col = (229,72,77) if _imp == "high" else (255,183,77)
         _span = candles[-1][0] - candles[-2][0] if len(candles) > 1 else 3600
         for i, c in enumerate(candles):
             if c[0] <= _ts < c[0] + _span:  # current candle counts too

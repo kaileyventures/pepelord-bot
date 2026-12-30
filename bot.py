@@ -700,7 +700,7 @@ class PepeLordBot(discord.Client):
                                 emb = discord.Embed(
                                     title=title[:256], url=link,
                                     color=0xE5484D if impact == "High"
-                                    else 0xFFB020,
+                                    else 0xFFB74D,
                                     description=summary or None)
                                 emb.set_author(
                                     name=f"{topic} · {cat} · {impact} impact")

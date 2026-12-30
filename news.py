@@ -132,18 +132,18 @@ def news_impact(score):
 
 
 IMPACT_WARN_MIN = 15
-IMPACT_COLORS = {"High": 0xE5484D, "Medium": 0xFF9800}
+IMPACT_COLORS = {"High": 0xE5484D, "Medium": 0xFFB74D}
 # Banner carries the impact colour; the Discord embed border stays
 # neutral so there is no second red/orange line beside the card.
 IMPACT_EMBED_COLOR = 0x2B2D31
 
 
 def impact_banner_png(impact):
-    """Design 1 bold banner. High always red, Medium always orange."""
+    """Design 1 bold banner. High always red, Medium always light orange."""
     import io
     from PIL import Image, ImageDraw, ImageFont
     high = impact == "High"
-    color = (229, 72, 77) if high else (255, 152, 0)
+    color = (229, 72, 77) if high else (255, 183, 77)
     img = Image.new("RGB", (1200, 120), color)
     d = ImageDraw.Draw(img)
     try:
@@ -153,9 +153,9 @@ def impact_banner_png(impact):
         font = ImageFont.load_default()
     left = "HIGH IMPACT" if high else "MEDIUM IMPACT"
     right = f"{IMPACT_WARN_MIN} MIN"
-    d.text((36, 30), left, font=font, fill="white")
+    d.text((36, 30), left, font=font, fill="white" if high else (43, 45, 49))
     w = d.textlength(right, font=font)
-    d.text((1200 - 36 - w, 30), right, font=font, fill="white")
+    d.text((1200 - 36 - w, 30), right, font=font, fill="white" if high else (43, 45, 49))
     out = io.BytesIO(); img.save(out, "PNG"); return out.getvalue()
 
 
@@ -165,7 +165,7 @@ def impact_card_png(impact, title, when_text, forecast, previous):
     import io
     from PIL import Image, ImageDraw, ImageFont
     high = impact == "High"
-    color = (229, 72, 77) if high else (255, 152, 0)
+    color = (229, 72, 77) if high else (255, 183, 77)
     img = Image.new("RGB", (1200, 560), (43, 45, 49))
     d = ImageDraw.Draw(img)
     def font(size):
@@ -277,12 +277,12 @@ def currency_verdict(country, title, actual, forecast):
 def result_card_png(impact, title, actual, forecast, previous,
                     reaction=None, verdict_text=None):
     """Result Design 2 stamp + table. Banner High red / Medium
-    orange always, rotated BEAT/MISS stamp, table rows Actual /
+    light orange always, rotated BEAT/MISS stamp, table rows Actual /
     Forecast / Previous / Difference. No extra coloured line."""
     import io
     from PIL import Image, ImageDraw, ImageFont
     high = impact == "High"
-    color = (229, 72, 77) if high else (255, 152, 0)
+    color = (229, 72, 77) if high else (255, 183, 77)
     verdict = result_verdict(actual, forecast, title)
     vcolor = {"BEAT": (46, 230, 107), "MISS": (229, 72, 77)}.get(
         verdict, (200, 205, 215))
@@ -297,7 +297,7 @@ def result_card_png(impact, title, actual, forecast, previous,
     d.rounded_rectangle((40, 30, 1160, 150), 18, fill=color)
     left = "HIGH IMPACT RESULT" if high else "MEDIUM IMPACT RESULT"
     w = d.textlength(left, font=font(52))
-    d.text(((1200 - w) / 2, 62), left, font=font(52), fill="white")
+    d.text(((1200 - w) / 2, 62), left, font=font(52), fill="white" if high else (43, 45, 49))
     # Title, two lines max, left room for stamp.
     words, lines, cur = str(title).split(), [], ""
     for word in words:

@@ -358,7 +358,7 @@ class NewsTests(unittest.IsolatedAsyncioTestCase):
     def test_83e_impact_design1_countdown(self):
         self.assertEqual(news.IMPACT_WARN_MIN, 15)
         self.assertEqual(news.IMPACT_COLORS["High"], 0xE5484D)
-        self.assertEqual(news.IMPACT_COLORS["Medium"], 0xFF9800)
+        self.assertEqual(news.IMPACT_COLORS["Medium"], 0xFFB74D)
         for impact in ("High", "Medium"):
             png = news.impact_card_png(impact, "USD CPI", "in 15 min", "0.3%", "0.2%")
             self.assertTrue(png.startswith(b"\x89PNG"))
