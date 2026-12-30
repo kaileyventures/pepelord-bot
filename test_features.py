@@ -9,6 +9,8 @@ from chart_roast import roast_prompt, wants_roast
 from screenshot_chart import parse_detected, wants_live_chart
 from session_timer import due_killzone, next_killzone, session_text
 from whale import whale_move, whale_text
+import random
+from deez import REPLIES, has_deez, pick_deez
 
 NY = ZoneInfo("America/New_York")
 
@@ -88,6 +90,26 @@ class ImageFeatures(unittest.TestCase):
         self.assertIsNone(parse_detected("UNKNOWN"))
         self.assertIsNone(parse_detected(""))
         self.assertIsNone(parse_detected("some random words here"))
+
+
+class Deez(unittest.TestCase):
+    def test_100_unique_and_word_match(self):
+        self.assertEqual(len(REPLIES), 100)
+        self.assertEqual(len(set(REPLIES)), 100)
+        self.assertTrue(has_deez("deez"))
+        self.assertTrue(has_deez("Deez!"))
+        self.assertTrue(has_deez("what are deez things"))
+        self.assertFalse(has_deez("deeznuts"))
+        self.assertFalse(has_deez("nope"))
+
+    def test_random_never_repeats_last(self):
+        rng = random.Random(7)
+        last = None
+        for _ in range(200):
+            got = pick_deez(avoid=last, rng=rng)
+            self.assertIn(got, REPLIES)
+            self.assertNotEqual(got, last)
+            last = got
 
 
 if __name__ == "__main__":

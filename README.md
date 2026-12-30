@@ -73,6 +73,7 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | <img src="assets/icons/target.svg" width="20" alt=""> | **BTC Prediction Game** | `start prediction 15`, vote `predict up` / `predict down`, right call +10 points, persistent leaderboard |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Whale Alert** | BTC moves 1% or more in 15 minutes (both settings adjustable) and he posts it once in the crypto chat channel (`899530443064479794`, `whale_channel` setting), 30 min cooldown |
 | <img src="assets/icons/book.svg" width="20" alt=""> | **Session Timer** | ICT killzone starts post on weekdays, New York time: London 02:00, NY AM 07:00, London close 10:00, NY PM 13:30, Asian 20:00 |
+| <img src="assets/icons/laugh.svg" width="20" alt=""> | **Deez Replies** | Anyone says `deez` anywhere and he proactively replies with a random witty roast from 100 lines, never the same one twice in a row in a channel. No mention needed, this is the one exception to the mention rule |
 
 ## <img src="assets/icons/command.svg" width="22" alt=""> Commands
 
@@ -182,7 +183,7 @@ Calendar is today, high and medium impact, New York time. High impact USD, EUR a
 @Pepe Lord killzone
 ```
 
-Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`.
+Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`, `deez_replies`.
 
 ## <img src="assets/icons/chart.svg" width="22" alt=""> Charts
 

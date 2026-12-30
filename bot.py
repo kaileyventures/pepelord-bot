@@ -39,6 +39,7 @@ from whale import whale_move, whale_text
 from session_timer import due_killzone, session_text
 from chart_roast import wants_roast, roast_prompt
 from screenshot_chart import wants_live_chart, detect_prompt, parse_detected
+from deez import has_deez, pick_deez
 from symbols import (  # noqa: F401
     TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request)
 
@@ -70,6 +71,7 @@ class PepeLordBot(discord.Client):
             lambda: collections.deque(maxlen=3))
         self.recent_gifs: dict[int, collections.deque] = collections.defaultdict(
             lambda: collections.deque(maxlen=20))
+        self.last_deez: dict[int, str] = {}
         try:  # GIF memory must survive restarts or repeats come back
             for cid, gifs in json.loads(
                     pathlib.Path("gif_history.json").read_text()).items():
@@ -495,6 +497,19 @@ class PepeLordBot(discord.Client):
         # a chat with that person, not with the bot. Stay out.
         replied_to_bot = bool(message.reference and message.reference.resolved
                               and getattr(message.reference.resolved, "author", None) == self.user)
+        if has_deez(message.content) and self.settings.get("deez_replies", True):
+            # User rule: deez gets a proactive reply anywhere, mention or not.
+            # Paused/muted still win, everything else stays mention-only.
+            muted = [m.strip().lower() for m in str(
+                self.settings.get("muted_users", "")).split(",") if m.strip()]
+            if self.settings.get("paused") or (muted and (
+                    str(message.author.id) in muted
+                    or message.author.display_name.lower() in muted)):
+                return
+            reply = pick_deez(avoid=self.last_deez.get(message.channel.id))
+            self.last_deez[message.channel.id] = reply
+            await message.reply(reply, mention_author=False)
+            return
         if is_dm and not self.settings.get("dm_replies", True):
             return
         if not should_reply(is_dm, mentioned) and not (

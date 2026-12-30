@@ -7,6 +7,7 @@
 - BTC Prediction Game (`start prediction 15`, `predict up/down`, `prediction leaderboard`, `/predict`): timed up/down rounds, +10 points for a right call, persistent leaderboard
 - Whale Alert: BTC move of 1%+ in 15 min posts once in the crypto chat channel (`899530443064479794`, `whale_channel` default) with a 30 min cooldown, threshold and window are settings
 - Session Timer: ICT killzone starts post on weekdays in New York time, `killzone` or `/sessions` shows the next one
+- Deez Replies: saying `deez` anywhere gets a proactive random witty roast from 100 lines, no mention needed, never the same line twice in a row in a channel (`deez_replies` setting, on by default)
 
 ## 2026-12-28
 ### Improved
