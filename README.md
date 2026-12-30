@@ -261,7 +261,7 @@ flowchart TD
     style H fill:#171d2e,stroke:#252e47,color:#edf1f5
 ```
 
-- **Hosts:** two hosts, SillyDev primary and Altare standby, both running the same code. The dashboard switches between them in one click: the other host starts first, then the current one stops, so replies never duplicate. Never run both on the same token at once.
+- **Hosts:** two hosts, SillyDev primary and Altare standby, both running the same code. The dashboard switches between them in one click: the other host starts first, the current host pushes its dashboard settings over and verifies the other host applied exactly those settings, and only then stops itself; if that sync fails, the switch aborts and the current host keeps running with its settings intact. Settings carry a revision counter, so a stale host can never overwrite newer settings, and a starting host pulls newer settings from the other host. Never run both on the same token at once.
 - **Brain 1:** Gemini Flash-Lite free tier via Google AI Studio.
 - **Brain 2:** Groq free tier, kicks in automatically when Gemini fails or runs out of quota.
 - **Brain 3:** OpenRouter free model router, third in line.
