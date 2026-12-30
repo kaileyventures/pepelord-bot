@@ -38,6 +38,9 @@ import prediction as _pred
 from whale import whale_move, whale_text
 from session_timer import due_killzone, session_text
 from chart_roast import wants_roast, roast_prompt
+from heatmap import (  # noqa: F401
+    _HEAT_PAIRS, _heat_candles, _heat_source_line, make_heatmap,
+    parse_heatmap_request)
 from screenshot_chart import wants_live_chart, detect_prompt, parse_detected
 from deez import has_deez, pick_deez
 from symbols import (  # noqa: F401
@@ -619,10 +622,14 @@ class PepeLordBot(discord.Client):
         if prompt.lower().strip(" ?!.") in ("help", "commands", "menu"):
             await message.reply(embed=help_embed(), mention_author=False)
             return
-        if prompt.lower().strip(" ?!.") in ("heatmap", "heat map"):
+        heat = parse_heatmap_request(prompt)
+        if heat:
             try:
-                png = await make_heatmap()
-                await message.reply("heatmap, green up red down. deeper = bigger move.",
+                png, page, pages, total = await make_heatmap(*heat)
+                await message.reply(
+                    f"{heat[0]} heatmap page {page}/{pages}, {total} pairs A-Z. "
+                    "green up red down, deeper = bigger move."
+                    + (f" next: heatmap {heat[0]} {page % pages + 1}" if pages > 1 else ""),
                     file=discord.File(_io.BytesIO(png), filename="heatmap.png"),
                     mention_author=False)
             except Exception:
@@ -863,52 +870,6 @@ class PepeLordBot(discord.Client):
         self.bump("replies")
 
 
-_HEAT_PAIRS = ["EURUSD","GBPUSD","USDJPY","USDCHF","AUDUSD","USDCAD",
-               "NZDUSD","EURGBP","EURJPY","GBPJPY","XAUUSD","BTCUSD"]
-
-async def make_heatmap():
-    import asyncio as _a
-    async def one(sym):
-        try:
-            disp, src, code = resolve_symbol(sym)
-            candles = await fetch_candles(src, code, "1d", 5)
-            if len(candles) < 2:
-                return sym, None, None
-            last, prev = candles[-1][4], candles[-2][4]
-            return sym, last, (last - prev) / prev * 100
-        except Exception:
-            return sym, None, None
-    rows = await _a.gather(*[one(s) for s in _HEAT_PAIRS])
-    from PIL import Image, ImageDraw, ImageFont
-    W, H = 1920, 1080
-    img = Image.new("RGB", (W, H), (17, 21, 33))
-    d = ImageDraw.Draw(img)
-    font = chart_font
-    d.text((40, 30), "Forex heatmap", font=font(34, True), fill=(240,248,243))
-    d.text((40, 92), "today % change - Yahoo Finance - Tradingo x Pepe Lord",
-           font=font(17), fill=(150,165,185))
-    cols, rows_n, gap, top = 4, 3, 18, 150
-    tw = (W - 80 - gap * (cols - 1)) // cols
-    th = (H - top - 40 - gap * (rows_n - 1)) // rows_n
-    for i, (sym, last, pct) in enumerate(rows):
-        x = 40 + (i % cols) * (tw + gap); y = top + (i // cols) * (th + gap)
-        if pct is None:
-            fill = (35, 42, 60)
-        elif pct >= 0:
-            k = min(abs(pct) / 1.5, 1); fill = (int(20+30*k), int(90+110*k), int(60+40*k))
-        else:
-            k = min(abs(pct) / 1.5, 1); fill = (int(110+110*k), int(35+10*k), int(55+20*k))
-        d.rounded_rectangle([x, y, x + tw, y + th], 22, fill=fill)
-        d.text((x + 26, y + 22), sym, font=font(24, True), fill=(255,255,255))
-        d.text((x + 26, y + th // 2 - 10),
-               "no data" if pct is None else f"{pct:+.2f}%",
-               font=font(38, True), fill=(255,255,255))
-        if last is not None:
-            d.text((x + 26, y + th - 52), f"{fmt_price(last)}", font=font(18),
-                   fill=(230,238,245))
-    buf = _io.BytesIO(); img.save(buf, "PNG"); return buf.getvalue()
-
-
 def help_embed():
     e = discord.Embed(title="Pepe Lord help",
         description="Tag me or DM me and just talk. Commands below if u want the fancy way.",
@@ -921,7 +882,7 @@ def help_embed():
         value="Grid up to 6 charts: `eu grid 5 15 30 1h 4h 1d` (bare number = minutes) or `chart grid gold eurusd gbpusd nas100 btc eth 1h`.\nCompare: `chart dxy vs eurusd 1h`, both pairs as % change on one chart.")
     e.add_field(name="Price alerts", inline=False,
         value="`alert gold 3650` or `eurusd alert below 1.08`, I DM u when price hits, once. `my alerts` lists them, `remove alerts` clears them.")
-    e.add_field(name="/heatmap", inline=False, value="Forex heatmap, today % change per pair. Or tag me with `heatmap`.")
+    e.add_field(name="/heatmap", inline=False, value="Every pair heatmap, today % change, A-Z with pages. `/heatmap forex 2`, `/heatmap crypto 3`, or tag me: `heatmap`, `heatmap crypto 2`. Forex from OANDA, crypto live Binance pairs only, delisted ones drop off on their own.")
     e.add_field(name="/news", inline=False,
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
     e.add_field(name="/ask question", inline=False, value="Ask anything, get a proper answer with an example. Tagging me works the same. Tell me a fact about u and I remember it.")
@@ -950,12 +911,22 @@ async def help_cmd(interaction: discord.Interaction):
     await interaction.response.send_message(embed=help_embed())
 
 
-@bot.tree.command(name="heatmap", description="Forex heatmap, today % change")
-async def heatmap_cmd(interaction: discord.Interaction):
+@bot.tree.command(name="heatmap", description="All-pairs heatmap, today % change")
+@app_commands.describe(market="forex (OANDA) or crypto (live Binance pairs)",
+                       page="Page number, pairs are A-Z")
+@app_commands.choices(market=[
+    app_commands.Choice(name="forex", value="forex"),
+    app_commands.Choice(name="crypto", value="crypto")])
+async def heatmap_cmd(interaction: discord.Interaction,
+                      market: app_commands.Choice[str] = None, page: int = 1):
     await interaction.response.defer()
+    market = market.value if market else "forex"
     try:
-        png = await make_heatmap()
-        await interaction.followup.send("heatmap, green up red down. deeper = bigger move.",
+        png, page, pages, total = await make_heatmap(market, max(1, page))
+        await interaction.followup.send(
+            f"{market} heatmap page {page}/{pages}, {total} pairs A-Z. "
+            "green up red down, deeper = bigger move."
+            + (f" next: /heatmap {market} {page % pages + 1}" if pages > 1 else ""),
             file=discord.File(_io.BytesIO(png), filename="heatmap.png"))
     except Exception:
         await interaction.followup.send("heatmap feed is down rn bro, try again in a bit.")

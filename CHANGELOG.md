@@ -2,12 +2,12 @@
 
 ## 2026-12-30
 ### Improved
+- Heatmap now covers every pair A-Z with pages (48 tiles per page): forex/metal list comes live from OANDA account instruments, crypto list from Binance exchangeInfo with only TRADING spot pairs, so delisted pairs are removed automatically within a minute. Tag `heatmap crypto 3` or `/heatmap crypto 3` for later pages; forex candles are fetched only for the page shown
+- Heatmap data: forex and gold from OANDA, BTC from Binance, Yahoo only as a fallback and the image labels the actual feed per tile, so it never claims OANDA/Binance when fallback data was used. OANDA token stays in server env only
 - Dashboard host section redesigned as one tiny row: small SillyDev/Altare pill and small switch button on desktop, mobile hides the label and stretches the pill with a proper tap target; pill colours unchanged
 ### Fixed
-- Roast this chart / Live chart Apps menu verified synced in guild commands; expired interaction on defer no longer throws a traceback
 - Catchphrases rotate and stay rare: `skill issue` no longer ends every reply. Prompt pool widened and frequency cut (sometimes is about 1 in 10, often at most 1 in 3), plus a code guard strips a trailing catchphrase if either of the last two replies had one and caps `skill issue` over the last five, so the same line never repeats back to back
 - Trading questions answer first: `can we sell gold from 3588`, `gold buy or sell?` and `EURUSD setup?` no longer get a chart-only reply just because a pair was named. The bot answers with the live price in context and attaches the chart after the answer; chart-only replies are only for actual chart asks (`chart gold 1h`, `eu 15m`), and a sentence naming a pair goes to the brain
-- Host switch Altare to SillyDev no longer fails with tokens not set: Altare reserves ALTARE_TOKEN so it cannot exist on Altare, the switch now needs only the SillyDev token there and SillyDev stops Altare after settings sync
 - Chart Roast and Screenshot to Chart no longer need an upload: reply to any chart and tag `roast this chart` / `live chart`, or right-click / long-press the chart > Apps > Roast this chart / Live chart from this. `/chartroast` and `/screenshotchart` image is optional now, skipped image uses the latest chart in the channel (Discord slash commands carry no reply reference, so the reply says which chart was picked), embed images work too
 ### Added
 - Chart Roast: attach a chart screenshot and tag the bot `roast this chart` or `/chartroast`, setup gets roasted then analysed (structure, level, confirm/invalidate, risk), vision brain reads the real image

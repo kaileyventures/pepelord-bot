@@ -138,7 +138,11 @@ _OANDA_FOLD = {"3m": ("1m", 3), "45m": ("15m", 3)}
 def _oanda_symbol(display: str):
     if display in _OANDA_SYMBOLS:
         return _OANDA_SYMBOLS[display]
-    if len(display) == 6 and display[:3] in _FOREX_CCYS and display[3:] in _FOREX_CCYS:
+    if "_" in display:  # already an OANDA instrument name, e.g. EUR_CZK
+        return display
+    # Any 6-letter pair splits 3/3: majors and exotics alike (EURCZK,
+    # USDZAR, XAUUSD...). Callers only route forex/metal symbols here.
+    if len(display) == 6 and display.isalpha():
         return display[:3] + "_" + display[3:]
     return None
 

@@ -86,7 +86,7 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | `/reset` | Clear the bot memory for this channel |
 | `/news` | Today's economic calendar, high and medium impact, New York time |
 | `/ping` | Check if he is alive and which brains are set |
-| `/heatmap` | Forex strength heatmap image |
+| `/heatmap` | All-pairs heatmap image A-Z with pages: every OANDA forex/metal pair, every live Binance spot pair (delisted pairs drop off automatically). `/heatmap forex 2`, `/heatmap crypto 3`. Yahoo only as labelled fallback |
 | `/chartroast [image] [note]` | Roast + analyse a chart, image optional: skip it and he roasts the latest chart in the channel. Exact chart: reply to it and tag `roast this chart`, or right-click / long-press it > Apps > Roast this chart |
 | `/screenshotchart [image]` | Live chart of the symbol read off a chart, image optional: skip it and he uses the latest chart in the channel. Exact chart: reply and tag `live chart`, or right-click / long-press > Apps > Live chart from this |
 | `/predict start/up/down/leaderboard` | BTC prediction game |
@@ -168,6 +168,8 @@ He DMs you when price hits your level, once, then the alert is gone. If DMs are 
 /news
 @Pepe Lord news
 /heatmap
+/heatmap forex 2
+/heatmap crypto 3
 ```
 
 Calendar is today, high and medium impact, New York time. High impact USD, EUR and GBP events also get an alert 30 minutes before and the result after, in forex-chat. Session open posts (Asia, London, New York) drop their relevant pairs with 1h charts on weekdays.

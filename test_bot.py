@@ -4,6 +4,7 @@ import unittest
 
 import bot
 import dashboard
+import heatmap
 
 
 class FakeBrain(bot.Brain):
@@ -422,6 +423,135 @@ class TestChartImageNoUpload(unittest.TestCase):
         got, src = asyncio.run(b._interaction_image(interaction))
         self.assertIsNone(got)
         self.assertIsNone(src)
+
+
+class HeatmapSourceTests(unittest.TestCase):
+    CANDLES = [(1, 1.0, 1.0, 1.0, 100.0, 0), (2, 1.0, 1.0, 1.0, 101.0, 0)]
+
+    def _run(self, sym, oanda=None, binance=None, yahoo=None):
+        calls = []
+        async def fake_oanda(s, tf, n=90):
+            calls.append(("oanda", s)); return oanda or []
+        async def fake_binance(s, tf, n=90):
+            calls.append(("binance", s)); return binance or []
+        async def fake_yahoo(src, code, tf, n=90):
+            calls.append(("yahoo", code)); return yahoo or []
+        old = heatmap.fetch_oanda, heatmap.fetch_binance, heatmap.fetch_candles
+        heatmap.fetch_oanda, heatmap.fetch_binance, heatmap.fetch_candles = (
+            fake_oanda, fake_binance, fake_yahoo)
+        try:
+            return asyncio.run(bot._heat_candles(sym)), calls
+        finally:
+            heatmap.fetch_oanda, heatmap.fetch_binance, heatmap.fetch_candles = old
+
+    def test_forex_uses_oanda_not_yahoo(self):
+        (candles, src), calls = self._run("EURUSD", oanda=self.CANDLES,
+                                          yahoo=self.CANDLES)
+        self.assertEqual(src, "OANDA")
+        self.assertEqual(calls, [("oanda", "EURUSD")])
+
+    def test_gold_uses_oanda(self):
+        (_c, src), calls = self._run("XAUUSD", oanda=self.CANDLES)
+        self.assertEqual((src, calls), ("OANDA", [("oanda", "XAUUSD")]))
+
+    def test_crypto_uses_binance_usdt_pair(self):
+        (_c, src), calls = self._run("BTCUSD", binance=self.CANDLES,
+                                     yahoo=self.CANDLES)
+        self.assertEqual((src, calls), ("Binance", [("binance", "BTCUSDT")]))
+
+    def test_fallback_is_labelled_yahoo(self):
+        (_c, src), calls = self._run("EURUSD", oanda=[], yahoo=self.CANDLES)
+        self.assertEqual(src, "Yahoo fallback")
+        self.assertEqual([c[0] for c in calls], ["oanda", "yahoo"])
+        (_c, src), _calls = self._run("BTCUSD", binance=[], yahoo=self.CANDLES)
+        self.assertEqual(src, "Yahoo fallback")
+
+    def test_source_line_names_actual_feeds(self):
+        rows = [("EURUSD", 1.0, 0.1, "OANDA")]
+        self.assertIn("forex OANDA", bot._heat_source_line(rows, "forex"))
+        rows = [("BTCUSDT", 1.0, 0.1, "Binance")]
+        self.assertIn("crypto Binance", bot._heat_source_line(rows, "crypto"))
+        rows = [("EURUSD", 1.0, 0.1, "Yahoo fallback")]
+        self.assertIn("Yahoo fallback (OANDA unavailable)",
+                      bot._heat_source_line(rows, "forex"))
+
+    def test_binance_delisted_pairs_auto_removed(self):
+        info = {"symbols": [
+            {"symbol": "BTCUSDT", "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "DEADUSDT", "status": "BREAK", "isSpotTradingAllowed": True},
+            {"symbol": "HALTUSDT", "status": "TRADING", "isSpotTradingAllowed": False},
+            {"symbol": "ETHBTC", "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "AAATUSDT", "status": "TRADING", "isSpotTradingAllowed": True}]}
+        tickers = [{"symbol": s, "lastPrice": "10", "priceChangePercent": "1.5"}
+                   for s in ("BTCUSDT", "DEADUSDT", "ETHBTC")]
+        rows = heatmap.parse_binance_rows(info, tickers)
+        self.assertEqual([r[0] for r in rows],
+                         ["AAATUSDT", "BTCUSDT", "ETHBTC"])  # A-Z, dead gone
+        self.assertEqual(rows[0][3], "no data")  # live but no ticker yet
+        self.assertEqual(rows[1][1:], (10.0, 1.5, "Binance"))
+
+    def test_oanda_pairs_all_forex_and_metal_a_to_z(self):
+        data = {"instruments": [
+            {"name": "USD_JPY", "type": "CURRENCY"},
+            {"name": "EUR_CZK", "type": "CURRENCY"},
+            {"name": "XAU_USD", "type": "METAL"},
+            {"name": "NAS100_USD", "type": "CFD"},
+            {"name": "WTICO_USD", "type": "CFD"}]}
+        self.assertEqual(heatmap.parse_oanda_pairs(data),
+                         ["EURCZK", "USDJPY", "XAUUSD"])
+        # exotic pairs still map to an OANDA instrument name
+        self.assertEqual(bot._oanda_symbol("EURCZK"), "EUR_CZK")
+
+    def test_pagination_clamps_and_slices(self):
+        items = list(range(100))
+        page_items, page, pages = heatmap.paginate(items, 3)
+        self.assertEqual((len(page_items), page, pages), (4, 3, 3))
+        self.assertEqual(heatmap.paginate(items, 99)[1], 3)
+        self.assertEqual(heatmap.paginate(items, 0)[1], 1)
+        self.assertEqual(heatmap.paginate([], 5), ([], 1, 1))
+
+    def test_parse_heatmap_request(self):
+        self.assertEqual(heatmap.parse_heatmap_request("heatmap"), ("forex", 1))
+        self.assertEqual(heatmap.parse_heatmap_request("heatmap crypto 3"),
+                         ("crypto", 3))
+        self.assertEqual(heatmap.parse_heatmap_request("heat map forex 2"),
+                         ("forex", 2))
+        self.assertEqual(heatmap.parse_heatmap_request("heatmap 2"), ("forex", 2))
+        self.assertIsNone(heatmap.parse_heatmap_request("heatmap pls bro"))
+        self.assertIsNone(heatmap.parse_heatmap_request("chart gold"))
+
+    def test_make_heatmap_crypto_pages_all_live_pairs(self):
+        rows = [(f"C{i:04d}USDT", 1.0, 0.5, "Binance") for i in range(100)]
+        async def fake_rows():
+            return rows
+        old = heatmap.fetch_binance_rows
+        heatmap.fetch_binance_rows = fake_rows
+        try:
+            png, page, pages, total = asyncio.run(
+                heatmap.make_heatmap("crypto", 2))
+        finally:
+            heatmap.fetch_binance_rows = old
+        self.assertEqual((page, pages, total), (2, 3, 100))
+        self.assertTrue(png.startswith(b"\x89PNG"))
+
+    def test_make_heatmap_forex_fetches_only_shown_page(self):
+        pairs = [f"P{i:03d}USD" for i in range(100)]
+        fetched = []
+        async def fake_pairs():
+            return pairs, True
+        async def fake_candles(sym, market=None):
+            fetched.append(sym)
+            return self.CANDLES, "OANDA"
+        old = heatmap.fetch_oanda_pairs, heatmap._heat_candles
+        heatmap.fetch_oanda_pairs, heatmap._heat_candles = fake_pairs, fake_candles
+        try:
+            png, page, pages, total = asyncio.run(
+                heatmap.make_heatmap("forex", 2))
+        finally:
+            heatmap.fetch_oanda_pairs, heatmap._heat_candles = old
+        self.assertEqual((page, pages, total), (2, 3, 100))
+        self.assertEqual(fetched, pairs[48:96])  # page 2 only, not all 100
+        self.assertTrue(png.startswith(b"\x89PNG"))
 
 
 if __name__ == "__main__":
