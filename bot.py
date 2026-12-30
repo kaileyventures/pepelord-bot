@@ -37,7 +37,8 @@ from news import (  # noqa: F401
     result_card_png, result_verdict, market_reaction_text, currency_verdict,
     REACTION_SYMBOLS,
     extract_news_image, news_topic, clean_news_summary)
-from scheduled import EYEBROW, SESSION_POSTS, session_embed  # noqa: F401
+from scheduled import (EYEBROW, SESSION_POSTS, next_session_at,
+                       session_card_png, session_embed)  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 import prediction as _pred
 from whale import whale_move, whale_text
@@ -212,6 +213,23 @@ def killzone_message(name, now):
     file = discord.File(
         _io.BytesIO(killzone_card_png(name, now)),
         filename="killzone-card.png")
+    return content, file
+
+
+def session_message(hour, now):
+    """Design 2 bold banner session open post for forex-chat.
+
+    New York time only, no IST. Content line carries a Discord
+    relative timestamp for the next session, countdown live.
+    No embed, card is the whole post like the preview.
+    """
+    s = session_embed(hour, now)
+    nxt = next_session_at(hour, now)
+    content = (f"**{s['title']}** · Next session {s['next_name']} "
+               f"<t:{int(nxt.timestamp())}:R>")
+    file = discord.File(
+        _io.BytesIO(session_card_png(hour, now)),
+        filename="session-card.png")
     return content, file
 
 
@@ -456,25 +474,20 @@ class PepeLordBot(discord.Client):
                     now = _dt.datetime.now(NY_TZ)
                     slot = (now.date(), now.hour)
                     # Asia 7pm, London 3am, New York 8am NY time, weekdays.
-                    # Design 2 Minimal Premium embed, no charts attached.
+                    # Design 2 bold banner card, live next countdown.
                     ch = self.get_channel(784490845143302175)
                     if (now.weekday() < 5 and now.hour in SESSION_POSTS
                             and now.minute < 5 and slot not in sent
                             and ch and forex_open_at(now)):
-                            s = session_embed(now.hour)
-                            emb = discord.Embed(title=s["title"],
-                                                color=s["color"])
-                            emb.set_author(name=EYEBROW)
-                            emb.add_field(name="MARKETS", value=s["markets"],
-                                          inline=True)
-                            emb.add_field(name="FOCUS", value=s["focus"],
-                                          inline=True)
-                            emb.add_field(name="NEXT SESSION",
-                                          value=s["next"], inline=True)
-                            emb.set_footer(text=s["footer"])
-                            await _send_once(
-                                sent, slot,
-                                lambda: ch.send(embed=emb))
+                            async def _send_session(ch=ch, now=now):
+                                content, file = session_message(
+                                    now.hour, now)
+                                await ch.send(
+                                    content, file=file,
+                                    allowed_mentions=discord.AllowedMentions(
+                                        everyone=False, roles=False,
+                                        users=False))
+                            await _send_once(sent, slot, _send_session)
             except Exception:
                 pass
             await asyncio.sleep(30)

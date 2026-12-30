@@ -355,13 +355,32 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(bot.session_embed(3)["next"], "New York · 8:00 AM")
         self.assertEqual(bot.session_embed(8)["next"], "Asia · 7:00 PM")
         self.assertEqual(len(colors), 3)  # each session its own colour
+        # Design 2 bold banner: card image, NY only, live countdown.
+        import datetime as _dt
+        from config import NY_TZ
+        winter = _dt.datetime(2026, 12, 30, tzinfo=NY_TZ)
+        for hour, name, color in ((19, "ASIA", 0x08A9C4),
+                                  (3, "LONDON", 0x9C27B0),
+                                  (8, "NEW YORK", 0x2EE66B)):
+            s = bot.session_embed(hour, winter)
+            self.assertEqual((s["name"], s["color"]), (name, color))
+            png = bot.session_card_png(hour, winter.replace(hour=hour))
+            self.assertTrue(png.startswith(b"\x89PNG"))
+            self.assertNotIn("IST", str(s))
+        self.assertEqual(bot.session_embed(19, winter)["focus"],
+                         "USDJPY \u00b7 AUDUSD \u00b7 XAUUSD")
+        nxt = bot.next_session_at(8, winter.replace(hour=8))
+        self.assertEqual((nxt.hour, (nxt - winter.replace(hour=8)).total_seconds()),
+                         (19, 11 * 3600))
+        content, file = bot.session_message(8, winter.replace(hour=8))
+        self.assertIn("<t:", content)
+        self.assertIn(":R>", content)
+        self.assertNotIn("IST", content)
+        self.assertEqual(file.filename, "session-card.png")
         src = open("bot.py").read()
         block = src[src.index('sched_posts'):src.index('async def impact_loop')]
-        self.assertIn("discord.Embed", block)
-        for label in ("MARKETS", "FOCUS", "NEXT SESSION", "set_author"):
-            self.assertIn(label, block)
+        self.assertIn("session_message", block)
         self.assertNotIn("make_chart", block)
-        self.assertNotIn("discord.File", block)
 
     def test_compare_render(self):
         a = [(i, 100, 101, 99, 100 + i * 0.1, 1) for i in range(60)]
