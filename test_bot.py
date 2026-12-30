@@ -358,6 +358,14 @@ class ChartTests(unittest.TestCase):
         candles = [(i, 100 + i, 102 + i, 99 + i, 101 + i, 10) for i in range(90)]
         png = bot.render_chart_png("TEST", "1h", candles)
         self.assertTrue(png.startswith(b"\x89PNG"))
+        # vertical grid must reach the right side, past the last candle
+        from PIL import Image
+        import io
+        img = Image.open(io.BytesIO(png)).convert("RGB")
+        grid_px = sum(1 for x in range(img.width * 3 // 4, img.width - 140)
+                      for y in range(120, img.height - 80)
+                      if img.getpixel((x, y)) == (30, 38, 56))
+        self.assertGreater(grid_px, 500)
 
 
 class TestChartImageNoUpload(unittest.TestCase):

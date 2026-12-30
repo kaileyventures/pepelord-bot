@@ -410,14 +410,31 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     right = W - max(132, int(_lw) + 28)
     def y(price):
         return top + (hi - price) / (hi - lo) * (bottom - top)
+    step = (right - left) / (len(candles) + 28)  # empty space after last candle
+    if grid:
+        # Vertical grid covers the whole plot, including the empty
+        # space after the last candle, at the same spacing as the
+        # time-axis ticks. It used to stop at the last candle, so
+        # the right side of the chart had no grid at all.
+        tick_step = step * (len(candles) - 1) / 7
+        x = left + step * 0.5
+        while x <= right:
+            d.line([(x, top), (x, bottom)],
+                   fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
+            x += tick_step
+        # Plot border + price-axis separator, so the grid ends
+        # exactly where the price labels start.
+        d.rectangle([left, top, right, bottom],
+                    outline=(38, 46, 66) if dark else (220, 230, 224), width=1)
     for i in range(5):
         p = lo + (hi - lo) * i / 4
         yy = y(p)
         if grid:
             d.line([(left, yy), (right, yy)], fill=(38, 46, 66) if dark else (220, 230, 224), width=1)
+        if abs(yy - y(last)) < 22:
+            continue  # last-price tag sits here, label would hide behind it
         d.text((right + 12, yy), f"{fmt_price(p)}", font=font(20),
                fill=(150, 175, 160) if dark else (90, 110, 100), anchor="lm")
-    step = (right - left) / (len(candles) + 28)  # empty space after last candle
     body_w = max(2, int(step * 0.62))
     if opts.get("chart_sessions"):
         import datetime as _dt
@@ -1047,9 +1064,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     for k in range(ticks):
         i = int(k * (len(candles) - 1) / (ticks - 1))
         x = left + step * (i + 0.5)
-        if grid:
-            d.line([(x, top), (x, bottom)],
-                   fill=(30, 38, 56) if dark else (228, 236, 230), width=1)
+        # vertical grid is drawn with the horizontal grid, behind candles
         label = _dt.datetime.fromtimestamp(candles[i][0], ist).strftime(fmt)
         _half = d.textlength(label, font=font(19)) / 2
         lx = min(max(x, _half + 4), W - _half - 4)  # keep labels inside chart
