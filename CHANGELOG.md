@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-30
+### Improved
+- Dashboard host section redesigned as one tiny row: small SillyDev/Altare pill and small switch button on desktop, mobile hides the label and stretches the pill with a proper tap target; pill colours unchanged
 ### Fixed
 - Roast this chart / Live chart Apps menu verified synced in guild commands; expired interaction on defer no longer throws a traceback
 - Host switch Altare to SillyDev no longer fails with tokens not set: Altare reserves ALTARE_TOKEN so it cannot exist on Altare, the switch now needs only the SillyDev token there and SillyDev stops Altare after settings sync

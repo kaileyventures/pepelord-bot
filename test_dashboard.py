@@ -15,6 +15,20 @@ class DashboardTests(unittest.TestCase):
         for key in ("paused", "nav_style", "nav_anim", "learning", "mode"):
             self.assertIn(key, dashboard.DEFAULTS)
 
+    def test_host_row_tiny_and_mobile_optimized(self):
+        # one small row: label, tiny host pill, tiny switch button
+        self.assertIn(".hostpanel{padding:10px 14px;display:flex;", dashboard.PAGE)
+        self.assertIn(".hostwrap span{padding:4px 12px;font-size:12.5px;", dashboard.PAGE)
+        self.assertIn(".switchbtn{position:relative;overflow:hidden;width:auto;",
+                      dashboard.PAGE)
+        self.assertNotIn("min(360px", dashboard.PAGE)
+        # mobile: label hides, pill stretches, switch stays a tap target
+        self.assertIn("@media(max-width:520px){.hostpanel{padding:10px 12px;",
+                      dashboard.PAGE)
+        self.assertIn(".hostlabel{display:none}", dashboard.PAGE)
+        self.assertIn(".segwrap::before{content:\"\";position:absolute;left:4px;",
+                      dashboard.PAGE)
+
     def test_page_matches_source_file(self):
         with open("dashboard-page.html", encoding="utf-8") as fh:
             self.assertEqual(dashboard.PAGE, fh.read())

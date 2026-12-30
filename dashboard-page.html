@@ -281,8 +281,11 @@ transition:color .25s}
 .loader .lt{font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);animation:lpulse 1.4s ease-in-out infinite}
 .loader .lt b{color:var(--bright)}
 @keyframes lpulse{0%,100%{opacity:.45}50%{opacity:1}}
-.hostbox{padding:0 20px 16px;display:grid;gap:10px}
-.hostwrap{display:flex}.hostwrap span{flex:1;justify-content:center}
+.hostpanel{padding:10px 14px;display:flex;align-items:center;gap:12px}
+.hostlabel{font-size:13px;font-weight:700;flex:none}
+.hostbox{display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0}
+.hostwrap{display:inline-flex;padding:3px}.hostwrap::before{left:3px;top:3px;bottom:3px;width:calc((100% - 6px)/2)}
+.hostwrap span{padding:4px 12px;font-size:12.5px;gap:6px;white-space:nowrap}.hostwrap span i{width:7px;height:7px}
 .navsec summary small{display:block;color:var(--dim);font-size:12.5px;font-weight:400;margin-top:2px}
 .navsec.danger summary{color:#ff5c8a}
 .navsec.danger summary:after{background:rgba(233,30,99,.14);color:#ff5c8a}
@@ -293,10 +296,12 @@ transition:color .25s}
 .segwrap span i{width:8px;height:8px;border-radius:50%;background:#3a4358}
 .segwrap span.on{color:var(--ink)}
 .segwrap span.on i{background:var(--bright)}
-.switchbtn{position:relative;overflow:hidden;width:100%;border:1px solid var(--line);border-radius:999px;padding:13px;font-weight:650;font-size:15px;color:var(--ink);background:var(--panel2);transition:opacity .15s}
+.switchbtn{position:relative;overflow:hidden;width:auto;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:650;font-size:12.5px;color:var(--ink);background:transparent;white-space:nowrap;transition:border-color .15s,color .15s}
+.switchbtn:hover{border-color:var(--bright);color:var(--bright)}
 .switchbtn:disabled{opacity:1;transform:none}
 .switchbtn i{position:absolute;inset:0;width:0;background:rgba(46,230,107,.25);transition:width .6s}
 .switchbtn b{position:relative}
+@media(max-width:520px){.hostpanel{padding:10px 12px;gap:8px}.hostlabel{display:none}.hostbox{margin-left:0;width:100%}.hostwrap{flex:1}.hostwrap span{flex:1;justify-content:center;padding:7px 8px}.switchbtn{padding:8px 12px}}
 .swov{position:fixed;inset:0;background:rgba(5,8,15,.82);display:flex;align-items:center;justify-content:center;z-index:99}
 .swcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 30px;width:min(420px,90vw);text-align:center}
 .swcard h3{margin:0 0 6px}.swcard p{color:var(--dim);margin:0 0 18px;font-size:14px}
@@ -960,8 +965,7 @@ row('Killzones','Asian, London, NY AM, LDN Close, NY PM','<button class="btn" on
 grp('Limits')+row('Chart cooldown','Seconds one user waits between tagged charts. 0 is off.',seg('chart_cooldown',+st.chart_cooldown||0,[0,15,30,60]))+
 row('News marker','Red line on charts at high impact news time.',tog('chart_news',!!st.chart_news)))}
 ${`<section class="${query||tab==='session'?'on':''}"><h2>Session</h2><div class="stack">
-<div class="panel"><div class="cardhead"><b>Host</b><span></span></div>
-<div class="hostbox"><span class="segwrap hostwrap" style="--i:${s.host==='Altare'?1:0}"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span>
+<div class="panel hostpanel"><span class="hostlabel">Host</span><div class="hostbox"><span class="segwrap hostwrap" style="--i:${s.host==='Altare'?1:0}"><span class="${s.host!=='Altare'?'on':''}"><i></i>SillyDev</span><span class="${s.host==='Altare'?'on':''}"><i></i>Altare</span></span>
 <button class="switchbtn" data-label="Switch to ${s.host==='Altare'?'SillyDev':'Altare'}" onclick="switchHost(this)"><i></i><b>Switch to ${s.host==='Altare'?'SillyDev':'Altare'}</b></button></div></div>
 <div class="panel">`+
 '<details class="navsec"'+(query||sessionStorage.getItem('navsec')==='1'?' open':'')+' ontoggle="sessionStorage.setItem(\'navsec\',this.open?\'1\':\'0\')"><summary>Look: navigation bar</summary>'+row('Nav style','Mobile navigation: glass dock, liquid bead, or glass bubble.',seg('nav_style',['glass','liquid','bubble'].includes(st.nav_style)?st.nav_style:'glass',['glass','liquid','bubble']))+
