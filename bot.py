@@ -25,7 +25,7 @@ import dashboard
 from brain import (  # noqa: F401
     admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
 from charts import (  # noqa: F401
-    fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price, make_compare, make_grid, render_compare_png)
+    fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price, _candles_for, make_compare, make_grid, render_compare_png)
 from config import (  # noqa: F401
     log, BOT_NAME, NY_TZ, GEMINI_MODEL, GROQ_MODEL, DEFAULT_MODE, ALLOWED_CHANNELS, GUILD_ID, MODES, FALLBACKS, SETTINGS)
 from learn import (  # noqa: F401
@@ -34,6 +34,11 @@ from news import (  # noqa: F401
     _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status)
 from scheduled import SESSION_POSTS  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
+import prediction as _pred
+from whale import whale_move, whale_text
+from session_timer import due_killzone, session_text
+from chart_roast import wants_roast, roast_prompt
+from screenshot_chart import wants_live_chart, detect_prompt, parse_detected
 from symbols import (  # noqa: F401
     TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request)
 
@@ -143,6 +148,8 @@ class PepeLordBot(discord.Client):
             self._impact_task = asyncio.ensure_future(self.impact_loop())
             self._alert_task = asyncio.ensure_future(self.alert_loop())
             self._sched_task = asyncio.ensure_future(self.scheduled_loop())
+            self._whale_task = asyncio.ensure_future(self.whale_loop())
+            self._pred_task = asyncio.ensure_future(self.prediction_loop())
 
     async def alert_loop(self):
         while True:
@@ -174,10 +181,65 @@ class PepeLordBot(discord.Client):
                 pass
             await asyncio.sleep(60)
 
+    async def whale_loop(self):
+        last_alert = 0.0
+        while True:
+            try:
+                import time as _t
+                if (self.settings.get("whale_alerts", True)
+                        and _t.time() - last_alert > 1800):
+                    window = int(self.settings.get("whale_window_min", 15) or 15)
+                    _, candles = await _candles_for("BTCUSD", "1m", window + 2)
+                    move = whale_move(candles, self.settings.get(
+                        "whale_threshold_pct", 1.0), window)
+                    if move:
+                        cid = int(self.settings.get(
+                            "whale_channel", 899530443064479794) or 0)
+                        ch = self.get_channel(cid or 899530443064479794)
+                        if ch:
+                            await ch.send(whale_text(move, fmt_price))
+                            last_alert = _t.time()
+            except Exception:
+                pass
+            await asyncio.sleep(60)
+
+    async def prediction_loop(self):
+        while True:
+            try:
+                data = _pred.load()
+                rnd = data.get("round")
+                if rnd and rnd["ends_at"] <= _dt.datetime.now(
+                        _dt.timezone.utc).timestamp():
+                    price = await last_price("BTCUSD")
+                    done = _pred.settle(data, price)
+                    if done:
+                        _pred.save(data)
+                        rnd, winners = done
+                        ch = self.get_channel(rnd["channel"])
+                        if ch:
+                            win = (", ".join(f"**{w}**" for w in winners)
+                                   if winners else "nobody, lol")
+                            await ch.send(
+                                f"BTC prediction done bro. {fmt_price(rnd['start_price'])} "
+                                f"to {fmt_price(rnd['end_price'])}, it went {rnd['result']}. "
+                                f"+{_pred.POINTS} pts: {win}.\n{_pred.board_text(data)}")
+            except Exception:
+                pass
+            await asyncio.sleep(30)
+
     async def scheduled_loop(self):
         sent = set()
         while True:
             try:
+                now = _dt.datetime.now(NY_TZ)
+                if self.settings.get("session_timer", True):
+                    due = due_killzone(now)
+                    slot = (now.date(), now.hour, now.minute)
+                    if due and slot not in sent:
+                        sent.add(slot)
+                        ch = self.get_channel(784490845143302175)
+                        if ch and forex_open_at(now):
+                            await ch.send(due[1])
                 if self.settings.get("sched_posts", True):
                     now = _dt.datetime.now(NY_TZ)
                     slot = (now.date(), now.hour)
@@ -200,7 +262,7 @@ class PepeLordBot(discord.Client):
                                     self.bump("charts")
             except Exception:
                 pass
-            await asyncio.sleep(120)
+            await asyncio.sleep(30)
 
     async def impact_loop(self):
         import datetime as _d
@@ -337,6 +399,89 @@ class PepeLordBot(discord.Client):
         self.memory[key].append((BOT_NAME, reply[:500]))
         return reply
 
+    async def _image_from(self, message):
+        """First image attached here or on the quoted message, or None."""
+        sources = [message]
+        ref = message.reference.resolved if message.reference else None
+        if ref is None and message.reference and message.reference.message_id:
+            try:
+                ref = await message.channel.fetch_message(
+                    message.reference.message_id)
+            except Exception:
+                ref = None
+        if ref is not None:
+            sources.append(ref)
+        for src in sources:
+            for att in getattr(src, "attachments", []) or []:
+                if (att.content_type or "").startswith("image/") \
+                        and att.size <= 8 * 1024 * 1024:
+                    try:
+                        return await att.read(), att.content_type
+                    except Exception:
+                        return None
+        return None
+
+    async def chart_roast_reply(self, message, prompt):
+        got = await self._image_from(message)
+        if not got:
+            return "Attach the chart screenshot bro, I cannot roast a chart I cannot see."
+        reply = await self.brain.ask_image(
+            self.mode_for(message.guild.id if message.guild else None),
+            got[0], got[1],
+            roast_prompt(message.author.display_name, prompt))
+        return reply or ("My vision brain is out of quota rn bro, roast "
+                         "postponed. Try again in a bit.")
+
+    async def screenshot_chart_reply(self, message, prompt):
+        got = await self._image_from(message)
+        if not got:
+            return None
+        seen = await self.brain.ask_image("full", got[0], got[1],
+                                          detect_prompt())
+        found = parse_detected(seen)
+        if not found:
+            return ("I cannot read the symbol off that screenshot bro. "
+                    "Tell me the pair, like `chart gold 1h`, and I will "
+                    "send the live one.")
+        display, tf = found
+        made = await make_chart(display, tf, opts=await self.chart_opts(display))
+        if not made:
+            return f"Read {display} {tf} off it, but live feed said no bro. Try again in a bit."
+        display, tf, png, last, change = made
+        self.bump("charts")
+        return (f"That screenshot is {display} {tf}. Live one, "
+                f"{fmt_price(last)} ({change:+.2f}%).",
+                discord.File(_io.BytesIO(png), filename="chart.png"))
+
+    async def prediction_reply(self, message, prompt):
+        low = prompt.lower()
+        data = _pred.load()
+        if "leaderboard" in low or "prediction points" in low:
+            return _pred.board_text(data)
+        if "start prediction" in low or "prediction start" in low:
+            m = _re.search(r"(\d+)\s*(?:m|min)?\b", low.split("prediction", 1)[-1])
+            price = await last_price("BTCUSD")
+            if price is None:
+                return "BTC feed is down rn bro, prediction cannot start."
+            rnd = _pred.start_round(data, message.channel.id, price,
+                                    int(m.group(1)) if m else 15)
+            if not rnd:
+                left = max(1, int((data["round"]["ends_at"]
+                                   - _dt.datetime.now(_dt.timezone.utc).timestamp()) // 60))
+                return f"One round already running bro, {left}m left. Vote: `predict up` or `predict down`."
+            _pred.save(data)
+            return (f"BTC prediction open bro. Now {fmt_price(price)}, "
+                    f"{rnd['minutes']} min on the clock. Vote `predict up` "
+                    f"or `predict down`, right call gets +{_pred.POINTS} pts.")
+        m = _re.search(r"\bpredict\s+(up|down)\b", low)
+        if m:
+            if _pred.vote(data, message.author.id,
+                          message.author.display_name, m.group(1)):
+                _pred.save(data)
+                return f"Locked in bro: BTC {m.group(1)}. No crying at settlement."
+            return "No live round bro. Start one: `start prediction 15`."
+        return None
+
     async def on_message(self, message: discord.Message):
         if message.author.bot or self.user is None:
             return
@@ -403,6 +548,30 @@ class PepeLordBot(discord.Client):
             except Exception:
                 await message.reply("heatmap feed is down rn bro, try again in a bit.", mention_author=False)
             return
+        low_all = prompt.lower()
+        if self.settings.get("prediction_game", True) and (
+                "prediction" in low_all or _re.search(r"\bpredict\s+(up|down)\b", low_all)):
+            txt = await self.prediction_reply(message, prompt)
+            if txt:
+                await message.reply(txt, mention_author=False)
+                return
+        if any(k in low_all for k in ("session timer", "killzone", "next session")):
+            await message.reply(session_text(_dt.datetime.now(NY_TZ)),
+                                mention_author=False)
+            return
+        if wants_roast(prompt) or wants_live_chart(prompt):
+            async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
+                if wants_roast(prompt):
+                    txt = await self.chart_roast_reply(message, prompt)
+                    await message.reply(txt[:1900], mention_author=False)
+                    return
+                got = await self.screenshot_chart_reply(message, prompt)
+            if isinstance(got, tuple):
+                await message.reply(got[0], file=got[1], mention_author=False)
+                return
+            if got:
+                await message.reply(got, mention_author=False)
+                return
         if any(k in prompt.lower() for k in ("economic calendar","calendar headlines","calendar this week","news headlines")):
             try:
                 events = await fetch_calendar(self.session)
@@ -633,6 +802,14 @@ def help_embed():
         value="Today's economic calendar, high and medium impact, New York time. Or tag me with `news`.")
     e.add_field(name="/ask question", inline=False, value="Ask anything, get a proper answer with an example. Tagging me works the same. Tell me a fact about u and I remember it.")
     e.add_field(name="/roast member [topic]", inline=False, value="Roast someone, sarcastically.")
+    e.add_field(name="Chart Roast", inline=False,
+        value="Attach a chart screenshot and tag me: `roast this chart`. I roast the setup, then analyse structure, level, confirm/invalidate and risk. Or `/chartroast`.")
+    e.add_field(name="Screenshot to Chart", inline=False,
+        value="Attach someone's chart screenshot and tag me: `live chart`. I read the symbol off it and send my live chart of the same pair. Or `/screenshotchart`.")
+    e.add_field(name="BTC Prediction Game", inline=False,
+        value="`start prediction 15` opens a 15 min round, `predict up` / `predict down` votes, right call +10 pts, `prediction leaderboard` shows points. Or `/predict`.")
+    e.add_field(name="Whale + Session Timer", inline=False,
+        value="Big BTC move in 15 min posts a whale alert on its own. Killzone starts (London, NY AM, London close, NY PM, Asian, NY time) post on weekdays. Tag me `killzone` or `/sessions` for the next one.")
     e.add_field(name="/ping", inline=False, value="Check if I am alive.")
     e.add_field(name="/reset", inline=False, value="Clear my memory for this channel.")
     e.add_field(name="/mode level", inline=False, value="Admins only. Sarcasm level: mild, full or savage.")
@@ -813,6 +990,74 @@ async def ping(interaction: discord.Interaction):
               f"Groq {'set' if brain and brain.groq_key else 'missing'}")
     await interaction.response.send_message(
         f"Alive, {round(bot.latency * 1000)}ms. Brain: {status}.", ephemeral=True)
+
+
+@bot.tree.command(name="chartroast", description="Roast + analyse a chart screenshot")
+@app_commands.describe(image="Chart screenshot", note="Anything to add? (optional)")
+async def chartroast_cmd(interaction: discord.Interaction,
+                         image: discord.Attachment, note: str = ""):
+    await interaction.response.defer()
+    if not (image.content_type or "").startswith("image/"):
+        await interaction.followup.send("That is not an image bro.")
+        return
+    reply = await bot.brain.ask_image(
+        bot.mode_for(interaction.guild_id), await image.read(),
+        image.content_type,
+        roast_prompt(interaction.user.display_name, note))
+    await interaction.followup.send(
+        (reply or "My vision brain is out of quota rn bro, try again in a bit.")[:1900])
+
+
+@bot.tree.command(name="screenshotchart", description="Live chart from a screenshot")
+@app_commands.describe(image="Chart screenshot to read the symbol from")
+async def screenshotchart_cmd(interaction: discord.Interaction,
+                              image: discord.Attachment):
+    await interaction.response.defer()
+    seen = await bot.brain.ask_image("full", await image.read(),
+                                     image.content_type, detect_prompt())
+    found = parse_detected(seen)
+    if not found:
+        await interaction.followup.send(
+            "I cannot read the symbol off that screenshot bro. Tell me the pair.")
+        return
+    display, tf = found
+    made = await make_chart(display, tf, opts=await bot.chart_opts(display))
+    if not made:
+        await interaction.followup.send(f"Read {display} {tf}, live feed said no bro.")
+        return
+    display, tf, png, last, change = made
+    bot.bump("charts")
+    await interaction.followup.send(
+        f"That screenshot is {display} {tf}. Live one, {fmt_price(last)} ({change:+.2f}%).",
+        file=discord.File(_io.BytesIO(png), filename="chart.png"))
+
+
+@bot.tree.command(name="predict", description="BTC up/down prediction game")
+@app_commands.describe(action="start, up, down or leaderboard",
+                       minutes="Round length when starting (default 15)")
+@app_commands.choices(action=[
+    app_commands.Choice(name="start", value="start"),
+    app_commands.Choice(name="up", value="up"),
+    app_commands.Choice(name="down", value="down"),
+    app_commands.Choice(name="leaderboard", value="leaderboard")])
+async def predict_cmd(interaction: discord.Interaction,
+                      action: app_commands.Choice[str], minutes: int = 15):
+    await interaction.response.defer()
+    prompt = {"start": f"start prediction {minutes}",
+              "leaderboard": "prediction leaderboard"}.get(
+                  action.value, f"predict {action.value}")
+
+    class _Msg:  # reuse the mention path, same rules, one code path
+        author = interaction.user
+        channel = interaction.channel
+    await interaction.followup.send(
+        await bot.prediction_reply(_Msg(), prompt) or "Try /predict start.")
+
+
+@bot.tree.command(name="sessions", description="Killzone session timer, New York time")
+async def sessions_cmd(interaction: discord.Interaction):
+    await interaction.response.send_message(
+        session_text(_dt.datetime.now(NY_TZ)))
 
 
 def main():

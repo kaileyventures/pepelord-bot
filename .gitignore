@@ -1,3 +1,4 @@
 .env
 .pylibs/
 __pycache__/
+prediction.json

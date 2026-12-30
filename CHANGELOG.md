@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-30
+### Added
+- Chart Roast: attach a chart screenshot and tag the bot `roast this chart` or `/chartroast`, setup gets roasted then analysed (structure, level, confirm/invalidate, risk), vision brain reads the real image
+- Screenshot to Chart (`live chart`, `/screenshotchart`): symbol and timeframe read off a screenshot, live chart of the same pair sent back, unreadable screenshots ask instead of guessing
+- BTC Prediction Game (`start prediction 15`, `predict up/down`, `prediction leaderboard`, `/predict`): timed up/down rounds, +10 points for a right call, persistent leaderboard
+- Whale Alert: BTC move of 1%+ in 15 min posts once in the crypto chat channel (`899530443064479794`, `whale_channel` default) with a 30 min cooldown, threshold and window are settings
+- Session Timer: ICT killzone starts post on weekdays in New York time, `killzone` or `/sessions` shows the next one
+
 ## 2026-12-28
 ### Improved
 - Killzones popup simple, one killzone at a time, all editable

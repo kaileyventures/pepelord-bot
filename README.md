@@ -68,6 +68,11 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | <img src="assets/icons/spark.svg" width="20" alt=""> | **Relevance first** | A greeting gets a greeting back. Market talk only when you bring up trading |
 | <img src="assets/icons/gauge.svg" width="20" alt=""> | **Weekend market clock** | Knows forex, gold and indices close Friday 5pm to Sunday 5pm New York, only crypto runs 24/7 |
 | <img src="assets/icons/chat.svg" width="20" alt=""> | **Quoted context** | Tag him on someone else's message and he reads that message as the topic |
+| <img src="assets/icons/laugh.svg" width="20" alt=""> | **Chart Roast** | Attach a chart screenshot, tag him `roast this chart`: one roast line about the setup, then structure, key level, confirm/invalidate and risk. Vision brain reads the actual image |
+| <img src="assets/icons/chart.svg" width="20" alt=""> | **Screenshot to Chart** | Attach someone's chart screenshot, tag him `live chart`: he reads the symbol and timeframe off it and sends his own live chart. Unreadable means he asks, never guesses |
+| <img src="assets/icons/target.svg" width="20" alt=""> | **BTC Prediction Game** | `start prediction 15`, vote `predict up` / `predict down`, right call +10 points, persistent leaderboard |
+| <img src="assets/icons/gauge.svg" width="20" alt=""> | **Whale Alert** | BTC moves 1% or more in 15 minutes (both settings adjustable) and he posts it once in the crypto chat channel (`899530443064479794`, `whale_channel` setting), 30 min cooldown |
+| <img src="assets/icons/book.svg" width="20" alt=""> | **Session Timer** | ICT killzone starts post on weekdays, New York time: London 02:00, NY AM 07:00, London close 10:00, NY PM 13:30, Asian 20:00 |
 
 ## <img src="assets/icons/command.svg" width="22" alt=""> Commands
 
@@ -81,6 +86,10 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | `/news` | Today's economic calendar, high and medium impact, New York time |
 | `/ping` | Check if he is alive and which brains are set |
 | `/heatmap` | Forex strength heatmap image |
+| `/chartroast image` | Roast + analyse a chart screenshot |
+| `/screenshotchart image` | Live chart of the symbol read off a screenshot |
+| `/predict start/up/down/leaderboard` | BTC prediction game |
+| `/sessions` | Killzone session timer, next one included |
 | Tag: `alert gold 3650` | Price alert, bot DMs you when it hits. `my alerts`, `remove alerts` |
 | `/help` | Command list |
 
@@ -161,6 +170,19 @@ He DMs you when price hits your level, once, then the alert is gone. If DMs are 
 ```
 
 Calendar is today, high and medium impact, New York time. High impact USD, EUR and GBP events also get an alert 30 minutes before and the result after, in forex-chat. Session open posts (Asia, London, New York) drop their relevant pairs with 1h charts on weekdays.
+
+**Chart Roast, Screenshot to Chart, Prediction, Whale, Sessions**
+
+```text
+@Pepe Lord roast this chart        (chart screenshot attached, or tagged on one)
+@Pepe Lord live chart              (screenshot attached: symbol read, live chart sent)
+@Pepe Lord start prediction 15
+@Pepe Lord predict up
+@Pepe Lord prediction leaderboard
+@Pepe Lord killzone
+```
+
+Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`.
 
 ## <img src="assets/icons/chart.svg" width="22" alt=""> Charts
 
@@ -283,7 +305,7 @@ python bot.py
 ### Tests
 
 ```bash
-python -m unittest test_bot test_dashboard
+python -m unittest test_bot test_dashboard test_features
 ```
 
 ## <img src="assets/icons/folder.svg" width="22" alt=""> Project layout
@@ -306,12 +328,18 @@ pepelord-bot/
 ├── news.py                 economic calendar, market clock
 ├── alerts.py               price alerts, DM when price hits
 ├── scheduled.py            Asia, London, New York session posts
+├── chart_roast.py          roast + analysis of a chart screenshot
+├── screenshot_chart.py     symbol off a screenshot, live chart back
+├── prediction.py           BTC up/down game, points, leaderboard
+├── whale.py                big BTC move alert
+├── session_timer.py        ICT killzone starts, New York time
 ├── dashboard.py            private admin web dashboard
 ├── dashboard-page.html     dashboard page source
 ├── proxy-worker.js         one-link dashboard proxy logic
 ├── run.py                  loads host .env, then starts bot.py
 ├── test_bot.py             bot unit tests
 ├── test_dashboard.py       dashboard unit tests
+├── test_features.py        roast/prediction/whale/session tests
 ├── requirements.txt        Python dependencies
 ├── Procfile                host start command
 └── .env.example            variable names, no real values

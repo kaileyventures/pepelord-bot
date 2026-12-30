@@ -1,5 +1,6 @@
 """The brains: prompt, Gemini/Groq/OpenRouter, reactions."""
 
+import base64
 import collections
 import datetime as _dt
 import hashlib
@@ -345,6 +346,39 @@ class Brain:
             except Exception as exc:  # quota, timeout, network: fall through to backup
                 log.warning("%s failed: %s", name, exc)
         return fallback_reply(prompt + user)
+
+    async def ask_image(self, mode: str, image: bytes, mime: str,
+                        prompt: str) -> str:
+        """Vision: Gemini reads the screenshot. '' when no key/quota,
+        caller says so honestly instead of inventing an answer."""
+        if not self.gemini_key or not image:
+            return ""
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt(mode)}]},
+            "contents": [{"role": "user", "parts": [
+                {"text": prompt},
+                {"inlineData": {"mimeType": mime or "image/png",
+                                "data": base64.b64encode(image).decode()}},
+            ]}],
+            "generationConfig": {"temperature": 0.5, "maxOutputTokens": 700},
+        }
+        try:
+            async with self.session.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{GEMINI_MODEL}:generateContent",
+                json=payload, headers={"x-goog-api-key": self.gemini_key},
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as resp:
+                if resp.status != 200:
+                    log.warning("gemini vision HTTP %s", resp.status)
+                    return ""
+                reply = parse_gemini(await resp.json())
+        except Exception as exc:
+            log.warning("gemini vision failed: %s", exc)
+            return ""
+        if reply:
+            self.count("gemini")
+        return clean_reply(reply)
 
     async def health(self) -> dict:
         """Ping every brain with a tiny prompt; report ok + ms each."""
