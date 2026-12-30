@@ -88,3 +88,106 @@ def market_status() -> str:
             f"the last close, no live move happening. Never talk like "
             f"forex is moving right now.] ")
 
+
+# --- Major-news filter for the auto news channel -------------------------
+# The channel gets only market-moving trading news. Every RSS item used to
+# be posted, so opinion pieces, price predictions, technical-analysis
+# filler and coin promos flooded it. Now an item needs a strong trigger
+# (central-bank decision, big data release, crash, hack, ETF ruling,
+# war/tariff shock...) tied to a traded market, and filler formats are
+# vetoed outright.
+import re as _re
+
+NEWS_CHANNEL_ID = 784503851209719809
+
+_FILLER = _re.compile(
+    r"price prediction|price forecast|technical analysis|analyst (says|predicts|"
+    r"warns|expects)|could (reach|hit|soar|surge|fall)|might (reach|hit)|"
+    r"top \d+ (altcoins|coins|cryptos|stocks)|best .* to (buy|watch)|coins? to watch|how to|what is|why (is|are|did)|"
+    r"explained|opinion|interview|podcast|airdrop|giveaway|meme coin|nft|"
+    r"partners? with|partnership|launches? (new|its)|unveils|introduces|"
+    r"price analysis|market wrap|weekly (roundup|recap)|daily (roundup|recap)|"
+    r"horoscope|celebrity|influencer|sponsored|press release|hike bets|rate bets|\bbets\b|traders eye|eye(s)? fomc|minutes|edges (higher|lower)|stalls|denies|rules out|could show|prepping|fake|to settle|clash over", _re.I)
+
+_STRONG = [
+    # central banks and macro data that actually moves forex/gold/indices
+    r"\b(fed|federal reserve|fomc|ecb|bank of england|boe|bank of japan|boj|"
+    r"rba|rbnz|bank of canada|boc|snb)\b.*\b(cut|cuts|hike|hikes|raise|raises|"
+    r"lower|lowers|hold|holds|keeps|decision|rate)\b",
+    r"\b(rate (cut|hike|decision)|interest rates? (cut|hike|raised|lowered))\b",
+    r"\b(cpi|ppi|pce|nonfarm|non-farm|payrolls|jobs report|unemployment|"
+    r"gdp|retail sales|inflation (rate|data|report|rose|fell|cooled|heated)|"
+    r"consumer prices|producer prices|ism|pmi)\b",
+    r"\b(powell|lagarde|bailey|ueda)\b.*\b(says|signals|warns|hints)\b.*"
+    r"\b(rate|cut|hike|inflation|tighten|ease)\b",
+    # market shocks
+    r"\b(crash|crashes|crashed|plunge|plunges|plunged|tumble|tumbles|"
+    r"liquidations?|sell-?off|rout|meltdown)\b",
+    r"\b(record high|all-time high|ath|hits? \$[\d,]+|breaks? above \$)\b",
+    r"\b(surge|surges|surged|soar|soars|soared|rally|rallies|rallied|jumps?|"
+    r"spikes?)\b.*\b(\d+(\.\d+)?%|record)\b",
+    r"\b\d+(\.\d+)?%\b.*\b(crash|plunge|drop|fall|surge|jump|rally)\b",
+    # crypto events that move the whole market
+    r"\b(etf)\b.*\b(approved|approval|rejected|denied|inflows?|outflows?)\b",
+    r"\b(approves?|rejects?|denies)\b.*\b(etf)\b",
+    r"\b(sec|cftc|regulators?)\b.*\b(approve|approved|reject|ban|bans|charge|"
+    r"sue|sues|lawsuit|fine|fines)\b",
+    r"\b(hack|hacked|exploit|exploited|breach|stolen|drained)\b",
+    r"\b(halts?|pauses?|suspends?)\b.*\b(withdrawals?|trading|deposits?)\b",
+    r"\b(bankrupt|bankruptcy|insolv|collapse|collapses|collapsed)\b",
+    r"\b(mainnet|upgrade|halving|hard fork)\b.*\b(live|complete|completed|done)\b",
+    # geopolitics / commodities shocks
+    r"\b(tariff|tariffs|sanctions?|embargo)\b",
+    r"\b(war|invasion|missile|airstrike|attack)\b",
+    r"\b(opec)\b.*\b(cut|cuts|raise|output|production)\b",
+    r"\b(debt ceiling|government shutdown|sovereign default)\b",
+    r"\b(earnings)\b.*\b(nvidia|apple|microsoft|amazon|alphabet|meta|tesla)\b",
+]
+_STRONG_RE = [_re.compile(p, _re.I) for p in _STRONG]
+
+_MARKET = _re.compile(
+    r"\b(bitcoin|btc|ethereum|eth|crypto|gold|xauusd|silver|oil|wti|brent|"
+    r"dollar|euro|pound|yen|franc|forex|eurusd|gbpusd|usdjpy|nasdaq|s&p|"
+    r"dow|stocks?|markets?|treasury|yields?|bonds?|fed|ecb|inflation|"
+    r"binance|coinbase|etf|opec|tariffs?|rates?|payrolls?|unemployment|cpi|ppi|gdp|powell|central bank)\b", _re.I)
+
+def news_score(title, summary=""):
+    """0 = filler, higher = more market-moving. Title counts most;
+    the summary can only add a little, so a clickbait title with a
+    strong word buried in the blurb does not sneak through."""
+    title = (title or "").strip()
+    if not title or not _MARKET.search(title + " " + (summary or "")):
+        return 0
+    score = 3 * sum(1 for rx in _STRONG_RE if rx.search(title))
+    # Small hack/exploit on an unknown platform is not market-moving:
+    # it needs a big amount ($50M+) or a top exchange name.
+    if score == 3 and _re.search(r"hack|exploit|breach|stolen|drained", title, _re.I):
+        m = _re.search(r"\$([\d.]+)\s*([MB])", title, _re.I)
+        big = m and float(m.group(1)) * (1000 if m.group(2).upper() == "B" else 1) >= 50
+        top = _re.search(r"binance|coinbase|bybit|okx|kraken|bitfinex", title, _re.I)
+        if not big and not top:
+            return 0
+    if _FILLER.search(title):
+        # Filler format: only a truly huge event (hack, rate decision,
+        # ETF ruling) still gets through.
+        huge = _re.search(r"hack|rate (cut|hike|decision)|etf.*(approved|rejected)",
+                          title, _re.I)
+        return score if huge and score >= 6 else 0
+    return score
+
+def is_major_news(title, summary=""):
+    return news_score(title, summary) >= 3
+
+_STOP = {"the", "a", "an", "to", "of", "in", "on", "for", "and", "as",
+         "at", "by", "with", "is", "are", "after", "amid", "over"}
+
+def _title_words(title):
+    return {w for w in _re.findall(r"[a-z0-9]+", (title or "").lower())
+            if w not in _STOP and len(w) > 2}
+
+def same_story(title_a, title_b):
+    """Same event from two feeds (CoinDesk + Cointelegraph) posts once."""
+    a, b = _title_words(title_a), _title_words(title_b)
+    if not a or not b:
+        return False
+    return len(a & b) / min(len(a), len(b)) >= 0.6

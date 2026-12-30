@@ -338,10 +338,15 @@ class ChartTests(unittest.TestCase):
         png = bot.render_chart_png("TEST", "1h", candles, "vwap+supertrend+stoch")
         self.assertTrue(png.startswith(b"\x89PNG"))
 
-    def test_scheduled_session_pairs(self):
-        self.assertEqual(bot.SESSION_POSTS[3][1], ["GBPUSD", "EURUSD", "XAUUSD"])
-        self.assertEqual(bot.SESSION_POSTS[8][1], ["XAUUSD", "NAS100", "EURUSD"])
-        self.assertIn("USDJPY", bot.SESSION_POSTS[19][1])
+    def test_scheduled_session_start_text_only(self):
+        # Session start only informs which session started, no charts.
+        self.assertEqual(bot.SESSION_POSTS[3], "London session started.")
+        self.assertEqual(bot.SESSION_POSTS[8], "New York session started.")
+        self.assertEqual(bot.SESSION_POSTS[19], "Asia session started.")
+        src = open("bot.py").read()
+        block = src[src.index('sched_posts'):src.index('async def impact_loop')]
+        self.assertNotIn("make_chart", block)
+        self.assertNotIn("discord.File", block)
 
     def test_compare_render(self):
         a = [(i, 100, 101, 99, 100 + i * 0.1, 1) for i in range(60)]
@@ -594,3 +599,49 @@ class HeatmapSourceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MajorNewsTests(unittest.TestCase):
+    def test_major_trading_news_passes(self):
+        for title in (
+                "Fed cuts interest rates by 25 basis points",
+                "US CPI inflation rose 3.1% in December",
+                "Nonfarm payrolls jump as unemployment falls",
+                "ECB cuts rates by 25 basis points",
+                "Bitcoin crashes 12% as liquidations top $1 billion",
+                "SEC approves spot Ethereum ETF",
+                "Binance halts withdrawals after hack",
+                "Gold hits record high as dollar falls",
+                "Trump announces new tariffs on China",
+                "OPEC cuts oil output again"):
+            self.assertTrue(bot.news_score(title) >= 3, title)
+
+    def test_filler_and_irrelevant_blocked(self):
+        for title in (
+                "XRP price prediction: could reach $5 in 2026",
+                "Analyst says Bitcoin could soar soon",
+                "Top 5 altcoins to watch this week",
+                "EUR/USD technical analysis: pair tests resistance",
+                "Dogecoin meme coin launches NFT airdrop",
+                "Bitcoin rises 2% in quiet trading",
+                "Why is Ethereum up today?",
+                "Local bakery partners with crypto payments firm",
+                "Fed official gives speech on community banking",
+                "Celebrity buys a Bitcoin-themed watch",
+                "BitMart liquidators clash over crypto transfers",
+                "Bitget Wallet denies breach after fake tools found",
+                "Gold stalls as traders eye FOMC Minutes for rate cues",
+                "Euro edges higher despite ECB pause, Fed hike bets",
+                "Small exchange halts after suspected $6.7M hack"):
+            self.assertEqual(bot.news_score(title), 0, title)
+
+    def test_same_story_posts_once(self):
+        self.assertTrue(bot.same_story(
+            "Fed cuts interest rates by 25 basis points",
+            "Federal Reserve cuts interest rates"))
+        self.assertFalse(bot.same_story(
+            "Fed cuts interest rates by 25 basis points",
+            "Gold hits record high as dollar falls"))
+
+    def test_news_channel_id(self):
+        self.assertEqual(bot.NEWS_CHANNEL_ID, 784503851209719809)

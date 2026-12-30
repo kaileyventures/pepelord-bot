@@ -187,7 +187,7 @@ Right-click / long-press chart > Apps > Live chart from this
 @Pepe Lord killzone
 ```
 
-Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`, `deez_replies`.
+Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Session opens post one line only (which session started), no charts. The news channel gets major trading news only (rate decisions, CPI/NFP, crashes, ETF rulings, big hacks, tariffs), filler is filtered out, max 3 per 5 minutes. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`, `deez_replies`.
 
 ## <img src="assets/icons/chart.svg" width="22" alt=""> Charts
 

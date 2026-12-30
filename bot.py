@@ -31,7 +31,8 @@ from config import (  # noqa: F401
 from learn import (  # noqa: F401
     LEARN_FILE, TOPIC_WORDS, SLANG_WORDS, _load_learn, LEARN, _learn_dirty, learn_observe, _save_learn, _CORRECTION, _FACT, learn_from_reply, learned_context)
 from news import (  # noqa: F401
-    _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status)
+    _CAL_CACHE, fetch_calendar, format_calendar, HOLIDAYS, forex_open_at, market_status,
+    NEWS_CHANNEL_ID, news_score, same_story)
 from scheduled import SESSION_POSTS  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 import prediction as _pred
@@ -248,23 +249,14 @@ class PepeLordBot(discord.Client):
                 if self.settings.get("sched_posts", True):
                     now = _dt.datetime.now(NY_TZ)
                     slot = (now.date(), now.hour)
-                    # Asia 7pm, London 3am, New York 8am NY time, weekdays,
-                    # each session posts its own relevant pairs
+                    # Asia 7pm, London 3am, New York 8am NY time, weekdays.
+                    # Only inform which session started, no charts.
                     if (now.weekday() < 5 and now.hour in SESSION_POSTS
                             and now.minute < 5 and slot not in sent):
                         sent.add(slot)
                         ch = self.get_channel(784490845143302175)
                         if ch and forex_open_at(now):
-                            name, pairs = SESSION_POSTS[now.hour]
-                            await ch.send(f"{name}. relevant pairs, no dumb entries bro.")
-                            for pair in pairs:
-                                made = await make_chart(pair, "1h", opts=await self.chart_opts(pair))
-                                if made:
-                                    display, tf, png, last, change = made
-                                    await ch.send(
-                                        f"{display} {tf}, {fmt_price(last)} ({change:+.2f}%).",
-                                        file=discord.File(_io.BytesIO(png), filename="chart.png"))
-                                    self.bump("charts")
+                            await ch.send(SESSION_POSTS[now.hour])
             except Exception:
                 pass
             await asyncio.sleep(30)
@@ -303,7 +295,12 @@ class PepeLordBot(discord.Client):
             await asyncio.sleep(300)
 
     async def news_loop(self):
+        """Major trading news only into the news channel. Feeds are full
+        of filler, so every item must pass news_score, the same story
+        from two feeds posts once, stale items never post, and at most
+        3 go out per 5-minute cycle, biggest first."""
         import xml.etree.ElementTree as ET
+        from email.utils import parsedate_to_datetime
         feeds = [
             ("Crypto", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
             ("Crypto", "https://cointelegraph.com/rss"),
@@ -315,11 +312,13 @@ class PepeLordBot(discord.Client):
         except Exception:
             seen = set()
         first = not seen
+        posted_titles = []
         while True:
             try:
                 if self.settings.get("news_auto", True) and self.session:
-                    ch = self.get_channel(784503851209719809)
+                    ch = self.get_channel(NEWS_CHANNEL_ID)
                     if ch:
+                        candidates = []
                         for cat, url in feeds:
                             try:
                                 async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=15),
@@ -331,16 +330,39 @@ class PepeLordBot(discord.Client):
                                     link = (item.findtext("link") or "").strip()
                                     if not title or link in seen: continue
                                     seen.add(link)
-                                    if not first:
-                                        emb = discord.Embed(title=title[:256], url=link, color=0x2EE66B)
-                                        emb.set_author(name=cat)
-                                        for el in item.iter():
-                                            if el.tag.endswith("content") and el.get("url"):
-                                                emb.set_image(url=el.get("url")); break
-                                        await ch.send(embed=emb)
+                                    if first: continue
+                                    try:
+                                        when = parsedate_to_datetime(
+                                            item.findtext("pubDate") or "")
+                                        age_h = (_dt.datetime.now(_dt.timezone.utc)
+                                                 - when).total_seconds() / 3600
+                                        if age_h > 12: continue
+                                    except Exception:
+                                        pass
+                                    summary = (item.findtext("description") or "")[:500]
+                                    score = news_score(title, summary)
+                                    if score < 3: continue
+                                    if any(same_story(title, t) for t in posted_titles):
+                                        continue
+                                    if any(same_story(title, c[2]) for c in candidates):
+                                        continue
+                                    img = next((el.get("url") for el in item.iter()
+                                                if el.tag.endswith("content")
+                                                and el.get("url")), None)
+                                    candidates.append((score, cat, title, link, img))
                             except Exception:
                                 pass
-                        pathlib.Path("news_seen.json").write_text(json.dumps(list(seen)[-500:]))
+                        candidates.sort(key=lambda c: -c[0])
+                        for score, cat, title, link, img in candidates[:3]:
+                            emb = discord.Embed(title=title[:256], url=link,
+                                                color=0x2EE66B)
+                            emb.set_author(name=f"{cat} · Major")
+                            if img: emb.set_image(url=img)
+                            await ch.send(embed=emb)
+                            posted_titles.append(title)
+                        posted_titles = posted_titles[-50:]
+                        pathlib.Path("news_seen.json").write_text(
+                            json.dumps(list(seen)[-500:]))
                         first = False
             except Exception:
                 pass

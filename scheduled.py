@@ -1,8 +1,11 @@
-"""Scheduled session posts: which pairs matter in which session."""
+"""Scheduled session posts: just say which session started.
 
-# New York hour the session opens -> (session name, relevant pairs)
+No chart spam: one short line per session open, nothing else.
+"""
+
+# New York hour the session opens -> message
 SESSION_POSTS = {
-    19: ("Asia open", ["USDJPY", "AUDUSD", "XAUUSD"]),
-    3: ("London open", ["GBPUSD", "EURUSD", "XAUUSD"]),
-    8: ("New York open", ["XAUUSD", "NAS100", "EURUSD"]),
+    19: "Asia session started.",
+    3: "London session started.",
+    8: "New York session started.",
 }
