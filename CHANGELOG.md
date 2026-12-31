@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 ### Fixed
+- TP logic honesty and chart label mess: plan context now states the real logic (zone is recent swing high/low area, SL beyond it, TP is range midpoint, not FVG/order block/liquidity) and the actual chart timeframe, so the bot stops inventing ICT reasons; plan/user-level labels on the chart stagger instead of overlapping
 - Duplicate replies after Altare zero-downtime deploy: the old bot process stayed alive beside the new one and held the dashboard port, so host switch hit old code and errored. Startup now kills any other bot.py/run.py process (never its own parent chain, the first version killed the supervisor and the app exited 143) and dashboard start retries while the port frees
 ### Added
 - Purge (admins only): tag `purge 15` or `/purge 15` deletes the last 15 messages in the channel, anyone's, max 100, `purge 15 @user` only that user; pinned messages stay, messages older than 14 days are skipped and reported, the confirmation note deletes itself after 5 seconds

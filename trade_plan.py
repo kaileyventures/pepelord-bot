@@ -44,7 +44,11 @@ def plan_text(plan, fmt):
     return (f"{plan['side']} zone {fmt(plan['zone_lo'])} to "
             f"{fmt(plan['zone_hi'])}, entry near {fmt(plan['entry'])}, "
             f"SL {fmt(plan['sl'])}, TP {fmt(plan['tp'])}, "
-            f"RR 1:{plan['rr']:.1f}")
+            f"RR 1:{plan['rr']:.1f}. Logic, say exactly this if asked: "
+            f"zone is the recent swing {'high' if plan['side']=='sell' else 'low'} "
+            f"area, SL sits beyond it, TP is the midpoint of the recent "
+            f"range. It is not an FVG, order block or liquidity level, "
+            f"never claim it is")
 
 
 def plan_levels(plan):

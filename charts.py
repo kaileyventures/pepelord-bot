@@ -783,15 +783,24 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         d.text((left + 830*s, top - 36*s), "FIB", font=font(18, True),
                fill=(41, 121, 255))
 
+    _plan_draw = []
     for _price, _label, _col in (opts.get("plan_levels") or []):
-        # Trade plan lines drawn on the chart: zone, SL, TP.
         try:
-            yy = y(float(_price))
+            _plan_draw.append((y(float(_price)), _price, _label, _col))
         except Exception:
             continue
+    _plan_draw.sort()
+    _last_label_y = -999
+    for yy, _price, _label, _col in _plan_draw:
+        # Trade plan lines: zone, SL, TP, user level. Labels never
+        # overlap: close levels stagger their label down.
         x1 = left + step * (len(candles) - 0.5)
         d.line([(left, yy), (x1, yy)], fill=_col, width=2)
-        d.text((x1 + 8, yy), f"{_label} {fmt_price(float(_price))}",
+        label_y = max(yy, _last_label_y + 24 * s)
+        _last_label_y = label_y
+        if abs(label_y - yy) > 2:
+            d.line([(x1 + 4, yy), (x1 + 4, label_y)], fill=_col, width=1)
+        d.text((x1 + 8, label_y), f"{_label} {fmt_price(float(_price))}",
                font=font(18, True), fill=_col, anchor="lm")
 
     if "bosob" in indicators:

@@ -1313,7 +1313,7 @@ class PepeLordBot(discord.Client):
                         f"after your answer. Do not invent another price.] ")
                     if _plan:
                         price_context += (
-                            f"[code plan from the real chart, use these exact "
+                            f"[code plan from the real {answer_chart[1]} chart, timeframe is {answer_chart[1]} not 4h or any other, use these exact "
                             f"numbers and no others: {plan_text(_plan, fmt_price)}. "
                             f"Zone, entry, SL, TP and RR are already checked. "
                             f"Do not change, round differently or add levels.] ")
