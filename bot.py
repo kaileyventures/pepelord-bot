@@ -50,6 +50,7 @@ from heatmap import (  # noqa: F401
     parse_heatmap_request)
 from screenshot_chart import wants_live_chart, detect_prompt, parse_detected
 from deez import has_deez, pick_deez
+from trade_plan import compute_plan, plan_levels, plan_text
 from symbols import (  # noqa: F401
     TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request, is_trading_question, question_chart_request)
 
@@ -1214,6 +1215,18 @@ class PepeLordBot(discord.Client):
         answer_chart = None
         price_context = ""
         q_req = question_chart_request(prompt) if self.settings["charts"] else None
+        if not q_req and self.settings["charts"] and _re.search(
+                r"\b(analyze|analyse|analysis|draw|sell areas?|buy areas?|"
+                r"tp|sl|stop loss|take profit|entry|setup|levels?|zone|"
+                r"areas?)\b", prompt.lower()):
+            # Serious follow-up with no pair named ("analyze it fast",
+            # "draw me sell areas"): same pair as last time, fresh
+            # live price and chart, never old numbers from memory.
+            _last = getattr(self, "_last_symbol", {}).get(
+                (message.channel.id, message.author.id))
+            if _last:
+                q_req = parse_chart_request(
+                    _last + " " + str(self.settings.get("chart_tf", "1h")))
         if q_req:
             self._last_symbol = getattr(self, "_last_symbol", {})
             self._last_symbol[(message.channel.id, message.author.id)] = q_req[0]
@@ -1222,15 +1235,32 @@ class PepeLordBot(discord.Client):
             if not cooldown or _t.time() - getattr(self, "_chart_at", {}).get(message.author.id, 0) >= cooldown:
                 try:
                     async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
+                        _tf = q_req[1] if q_req[1] != "1h" or "1h" in prompt.lower() else self.settings["chart_tf"]
+                        _opts = await self.chart_opts(q_req[0])
+                        _side = ("sell" if _re.search(r"\b(sell|short)\b", prompt.lower())
+                                 else "buy" if _re.search(r"\b(buy|long)\b", prompt.lower())
+                                 else getattr(self, "_last_side", {}).get(
+                                     (message.channel.id, message.author.id)))
+                        _plan, _why = None, ""
+                        if _side:
+                            self._last_side = getattr(self, "_last_side", {})
+                            self._last_side[(message.channel.id,
+                                             message.author.id)] = _side
+                            try:
+                                _disp, _cand = await _candles_for(q_req[0], _tf, 90)
+                                _plan, _why = compute_plan(_cand, _side)
+                            except Exception:
+                                _plan, _why = None, ""
+                            if _plan:
+                                _opts["plan_levels"] = plan_levels(_plan)
                         answer_chart = await make_chart(
-                            q_req[0],
-                            q_req[1] if q_req[1] != "1h" or "1h" in prompt.lower() else self.settings["chart_tf"],
+                            q_req[0], _tf,
                             q_req[2] if q_req[2] != "none" else self.settings.get("chart_indicator", "none"),
                             style="light" if q_req[4] else self.settings["chart_style"],
                             count=150 if (q_req[3] or self.settings.get("chart_wide")) else int(self.settings.get("chart_candles", 90)),
                             grid=q_req[5] and self.settings.get("chart_grid", True),
                             wide=q_req[3] or bool(self.settings.get("chart_wide")),
-                            opts=await self.chart_opts(q_req[0]))
+                            opts=_opts)
                 except Exception as e:
                     print('answer chart error', repr(e), flush=True)
                     answer_chart = None
@@ -1242,6 +1272,17 @@ class PepeLordBot(discord.Client):
                         f"{fmt_price(answer_chart[3])} ({answer_chart[4]:+.2f}%). "
                         f"Answer the trading question first, chart is attached "
                         f"after your answer. Do not invent another price.] ")
+                    if _plan:
+                        price_context += (
+                            f"[code plan from the real chart, use these exact "
+                            f"numbers and no others: {plan_text(_plan, fmt_price)}. "
+                            f"Zone, entry, SL, TP and RR are already checked. "
+                            f"Do not change, round differently or add levels.] ")
+                    elif _side and _why:
+                        price_context += (
+                            f"[code check: no clean {_side} plan right now, "
+                            f"{_why}. Say that plainly and tell them to wait. "
+                            f"Do not invent a zone, entry, SL or TP.] ")
         # If they tagged us ON someone else's message (reply-quote), that
         # quoted message IS the topic. Without it we answered blind and
         # AJ caught it: "I just tagged another persons message not my own".

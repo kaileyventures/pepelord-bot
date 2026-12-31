@@ -335,6 +335,7 @@ pepelord-bot/
 ├── chart_roast.py          roast + analysis of a chart screenshot
 ├── screenshot_chart.py     symbol off a screenshot, live chart back
 ├── prediction.py           BTC up/down game, points, leaderboard
+├── trade_plan.py           code-calculated zone/entry/SL/TP, RR checked
 ├── session_timer.py        ICT killzone starts, New York time
 ├── dashboard.py            private admin web dashboard
 ├── dashboard-page.html     dashboard page source

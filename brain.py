@@ -394,6 +394,17 @@ def fix_level_direction(reply: str) -> str:
                 else ("below" if side == "sell" else "above")
             out = out[:m.start(1)] + f"{label} entry" + out[m.end(1):]
 
+    # RR guard: reward must pay at least the risk, else the TP
+    # number goes. "sell 3588, TP 3570, SL 3605" style plans made
+    # users doubt the bot, and rightly.
+    sl, tp = _SL_RE.search(out), _TP_RE.search(out)
+    if sl and tp:
+        risk = abs(e - _val(sl.group(1)))
+        reward = abs(_val(tp.group(1)) - e)
+        if risk and reward < 1.5 * risk:
+            out = (out[:tp.start(1)] + "a target paying at least 1.5x "
+                   "the risk, this one does not" + out[tp.end(1):])
+
     sweep = _SWEEP_RE.search(out)
     if sweep and _re.search(r"\b(first|before|wait|watch)\b", out, _re.I):
         word, s_txt = sweep.group(1).lower(), sweep.group(2)

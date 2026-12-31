@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-31
+### Fixed
+- Serious trading follow-ups no longer mix numbers up: "analyze it fast" / "draw me sell areas" reuse the last pair with a fresh live price and chart, zone/entry/SL/TP are calculated in code from real candles (sell entry at zone top, buy at zone bottom, RR at least 1:1.5 or the bot says no clean trade and waits), the model must use those exact numbers, plan lines are drawn on the chart, and a reply whose TP pays under 1.5x the risk has that TP stripped in code
 ### Removed
 - Whale Alert removed: BTC big-move posts in crypto chat were spamming, the loop, settings, help and docs entries are gone
 

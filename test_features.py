@@ -13,6 +13,8 @@ from session_timer import (
     next_killzone, session_text)
 import random
 from deez import REPLIES, has_deez, pick_deez
+from trade_plan import compute_plan, plan_text
+from brain import fix_level_direction
 
 NY = ZoneInfo("America/New_York")
 
@@ -151,3 +153,36 @@ class Deez(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TradePlan(unittest.TestCase):
+    def candles(self):
+        import random
+        random.seed(1)
+        rows, p = [], 3580
+        for i in range(60):
+            p = max(3572, min(3598, p + random.uniform(-6, 6)))
+            rows.append((i, p, p + 4, p - 4, p, 0))
+        rows[10] = (10, 3596, 3600, 3592, 3596, 0)
+        rows[40] = (40, 3574, 3578, 3570, 3574, 0)
+        return rows
+
+    def test_sell_entry_at_zone_top_rr_checked(self):
+        plan, why = compute_plan(self.candles(), "sell")
+        self.assertIsNotNone(plan, why)
+        self.assertEqual(plan["entry"], plan["zone_hi"])
+        self.assertGreater(plan["sl"], plan["entry"])
+        self.assertLess(plan["tp"], plan["entry"])
+        self.assertGreaterEqual(plan["rr"], 1.5)
+        self.assertIn("RR 1:", plan_text(plan, lambda v: f"{v:.0f}"))
+
+    def test_no_candles_no_plan(self):
+        self.assertIsNone(compute_plan([], "sell")[0])
+
+    def test_bad_rr_tp_stripped(self):
+        out = fix_level_direction(
+            "sell entry at 3588, stop loss at 3605, take profit at 3570.")
+        self.assertNotIn("3570", out)
+        good = fix_level_direction(
+            "sell entry near 3600, SL 3605, TP 3570.")
+        self.assertIn("3570", good)
