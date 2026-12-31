@@ -504,7 +504,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             if len(_pair) == 6 and "/" not in _pair:
                 _pair = _pair[:3] + "/" + _pair[3:]
             _txt = f"{_pair}  {tf}"
-            _sz = int(120 * s * int(opts.get("pair_wm_size", 100)) / 100)
+            _sz = int(64 * s * int(opts.get("pair_wm_size", 100)) / 100)
             _f = font(_sz, True)
             _col = {"white": (255,255,255), "black": (0,0,0), "green": (46,230,107), "grey": (140,140,140)}.get(opts.get("pair_wm_colour", "auto"), (255,255,255) if dark else (0,0,0))
             _alpha = int(255 * int(opts.get("pair_wm_opacity", 18)) / 100)
@@ -517,9 +517,9 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             elif _design == "top-right":
                 _xy = (W-_tw-40*s, 110*s)
             elif _pos == "bottom-right" or _pos == "right":
-                _xy = (W-_tw-40*s, H-_sz-110*s)
+                _xy = (W-_tw-40*s, H-_sz-90*s)
             else:
-                _xy = (40*s, H-_sz-110*s)
+                _xy = (40*s, H-_sz-90*s)
             if _design == "outline":
                 _od.text(_xy, _txt, font=_f, fill=(0,0,0,0), stroke_width=max(1,int(2*s)), stroke_fill=(*_col, _alpha))
             elif _design == "right-vertical":
