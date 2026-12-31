@@ -50,7 +50,7 @@ from heatmap import (  # noqa: F401
     parse_heatmap_request)
 from screenshot_chart import wants_live_chart, detect_prompt, parse_detected
 from deez import has_deez, pick_deez
-from trade_plan import compute_plan, plan_levels, plan_text
+from trade_plan import compute_plan, plan_answer, plan_levels, plan_text
 from symbols import (  # noqa: F401
     TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request, is_trading_question, question_chart_request)
 
