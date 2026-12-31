@@ -585,28 +585,40 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         nytz = NY_TZ
         kz = [(2*60, 5*60, "London KZ", (66,165,245)), (7*60, 10*60, "NY AM KZ", (46,230,107)),
               (13*60+30, 16*60, "NY PM KZ", (255,193,7))]
-        seen_kz = set(); _kz_label_x = []; _kz_labels = []
         _smc = lambda k, d=True: opts.get(k, d) not in (False, 0, "0")
         _op = lambda k, d: max(0, min(255, round(255 * float(opts.get(k) or d) / 100)))
+        # Proper killzone boxes: header strip with the name centred
+        # inside it, light body, border. Like the ICT killzone box.
+        _boxes = {}
         for i, c in enumerate(candles if _smc("smc_killzones") else []):
             dt = _d2.datetime.fromtimestamp(c[0], nytz)
             mins = dt.hour * 60 + dt.minute
             for a, bb, name, col in kz:
                 if a <= mins < bb:
-                    od.rectangle([X(i)-step/2, top, X(i)+step/2, bottom], fill=col+(_op("smc_killzones_opacity", 10),))
                     key = (name, dt.date())
-                    if key not in seen_kz:
-                        seen_kz.add(key)
-                        _lw = od.textlength(name, font=font(16, True))
-                        if (_smc("smc_labels") and X(i) + _lw < right
-                                and all(X(i) > x + w + 12 or X(i) + _lw < x - 12
-                                        for x, w in _kz_label_x)):
-                            _kz_label_x.append((X(i), _lw))
-                            _kz_labels.append((X(i)+4, name, col))
-        for _lx, _ln, _lc in _kz_labels:
-            od.text((_lx, top+28), _ln, font=font(16, True),
-                    fill=_lc+(_op("smc_labels_opacity", 90),),
-                    stroke_width=2, stroke_fill=(17,21,33,255))
+                    if key in _boxes:
+                        _boxes[key][1] = i
+                    else:
+                        _boxes[key] = [i, i, name, col]
+        for _i0, _i1, _name, _col in _boxes.values():
+            _x0, _x1 = X(_i0) - step/2, X(_i1) + step/2
+            _full = {"London KZ": "London Killzone",
+                     "NY AM KZ": "NY AM Killzone",
+                     "NY PM KZ": "NY PM Killzone"}[_name]
+            od.rectangle([_x0, top, _x1, bottom],
+                         fill=_col + (_op("smc_killzones_opacity", 10),),
+                         outline=_col + (160,), width=1)
+            if _smc("smc_labels"):
+                _hh = 30 * s
+                od.rectangle([_x0, top, _x1, top + _hh],
+                             fill=_col + (235,))
+                _fs = 16
+                while _fs > 9 and od.textlength(_full, font=font(_fs, True)) > (_x1 - _x0 - 8):
+                    _fs -= 1
+                if od.textlength(_full, font=font(_fs, True)) <= (_x1 - _x0 - 8):
+                    od.text(((_x0 + _x1)/2, top + _hh/2), _full,
+                            font=font(_fs, True), fill=(10, 18, 38, 255),
+                            anchor="mm")
         # swings (fractal 2)
         sh, sl = [], []
         for i in range(2, n-2):
