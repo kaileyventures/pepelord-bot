@@ -546,6 +546,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     # is a single vertical line. High red, Medium light orange.
     # The band is a low-opacity tint only (8% colour), drawn behind
     # the candles, so candles stay clearly visible through it.
+    _news_labels = []
     for _ev in opts.get("news_times", []):
         _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
         _col = (229,72,77) if _imp == "high" else (255,183,77)
@@ -568,9 +569,15 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    width=max(2, round(3*s)))
             d.line([(_x2, top), (_x2, bottom)], fill=_col,
                    width=max(1, round(1*s)))
-        _lx = min(max(_x + 8*s, left + 8*s), right - 8*s)
-        d.text((_lx, bottom - 18*s), _label, font=font(20, True),
-               fill=_col, anchor="lm",
+        _tw = d.textlength(_label, font=font(20, True))
+        _lx = min(max(_x + 8*s, left + 8*s), right - _tw - 8*s)
+        _row = 0
+        while any(_row == r and _lx < x2 and x1 < _lx + _tw
+                  for x1, x2, r in _news_labels):
+            _row += 1
+        _news_labels.append((_lx, _lx + _tw, _row))
+        d.text((_lx, bottom - 18*s - _row * 26*s), _label,
+               font=font(20, True), fill=_col, anchor="lm",
                stroke_width=max(1, round(2*s)),
                stroke_fill=(0,0,0) if dark else (255,255,255))
 
