@@ -1343,6 +1343,12 @@ class PepeLordBot(discord.Client):
         # If they tagged us ON someone else's message (reply-quote), that
         # quoted message IS the topic. Without it we answered blind and
         # AJ caught it: "I just tagged another persons message not my own".
+        code_answer = ""
+        if answer_chart and '_plan' in dir() and _plan and _side:
+            code_answer = plan_answer(
+                _plan, _side, answer_chart[3],
+                _user_level if '_user_level' in dir() else None, fmt_price,
+                logic_q=bool(_re.search(r"\blogic\b|\bwhy\b", prompt.lower())))
         brain_prompt = price_context + prompt
         ref = message.reference.resolved if message.reference else None
         if ref is None and message.reference and message.reference.message_id:
@@ -1362,7 +1368,7 @@ class PepeLordBot(discord.Client):
         if delay:
             await asyncio.sleep(delay)
         async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
-            reply = await self.reply_to(
+            reply = code_answer or await self.reply_to(
                 message.channel.id,
                 message.guild.id if message.guild else None,
                 message.author.id, message.author.display_name, brain_prompt,

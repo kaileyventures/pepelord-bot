@@ -59,3 +59,33 @@ def plan_levels(plan):
             (plan["zone_lo"], "ZONE LOW", (255, 193, 7)),
             (plan["sl"], "SL", (255, 82, 82)),
             (plan["tp"], "TP", (46, 230, 107))]
+
+
+def plan_answer(plan, side, live, user_level, fmt, logic_q=False):
+    """Serious trading answer written by code, not the model. The free
+    models invent ICT reasons (FVG, liquidity) for levels they did not
+    calculate, so verdict, numbers and logic all come from here."""
+    logic = (f"Logic: the {side} zone is the recent swing "
+             f"{'high' if side == 'sell' else 'low'} area, SL sits beyond "
+             f"it so a break invalidates the idea, and TP {fmt(plan['tp'])} "
+             f"is the midpoint of the recent range, the first realistic "
+             f"target. No FVG or liquidity story, just range maths.")
+    if logic_q:
+        return logic
+    head = ""
+    if user_level:
+        inside = plan["zone_lo"] <= user_level <= plan["zone_hi"]
+        if inside:
+            head = (f"Yes bro, {fmt(user_level)} is inside the {side} zone, "
+                    f"that {side} is valid. ")
+        else:
+            where = "below" if user_level < plan["zone_lo"] else "above"
+            head = (f"No bro, {side} from {fmt(user_level)} is not valid. "
+                    f"Live price is {fmt(live)} and your level sits {where} "
+                    f"the real {side} zone. ")
+    return (head +
+            f"{side.capitalize()} zone {fmt(plan['zone_lo'])} to "
+            f"{fmt(plan['zone_hi'])}, entry near {fmt(plan['entry'])}, "
+            f"SL {fmt(plan['sl'])}, TP {fmt(plan['tp'])}, "
+            f"RR 1:{plan['rr']:.1f}. Wait for price in the zone, "
+            f"no chasing outside it.")
