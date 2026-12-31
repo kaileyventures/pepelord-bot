@@ -197,15 +197,23 @@ def demo_news_messages(now=None):
     return [(warning, warning_file), (note, result_file)]
 
 
-def killzone_message(name, now):
+def killzone_message(name, now, design="timeline"):
     """Timeline code box text embed, live countdown, no image."""
     from session_timer import KILLZONE_CARDS, killzone_range_text
     card = KILLZONE_CARDS[name]
     closes = killzone_close_at(name, now)
     title = card["title"].replace(" KILLZONE OPEN", "").replace(" OPEN", "")
+    if design == "terminal":
+        desc = f"```\n> {title}_KILLZONE = OPEN\n{killzone_range_text(name)}\n```\nCloses <t:{int(closes.timestamp())}:R>"
+    elif design == "open":
+        desc = f"● **OPEN** · {killzone_range_text(name)}\nCloses <t:{int(closes.timestamp())}:R> · {card['note']}"
+    elif design == "fields":
+        desc = card['note']
+    else:
+        desc = None
     embed = discord.Embed(
         title=title,
-        description=(f"◆ **KILLZONE LIVE** ◆\n"
+        description=desc or (f"◆ **KILLZONE LIVE** ◆\n"
                      f"```\n{killzone_range_text(name)}\n"
                      f"▰▰▰▰▱▱▱▱▱▱\n```\n"
                      f"Closes <t:{int(closes.timestamp())}:R> · {card['note']}"),
@@ -214,13 +222,23 @@ def killzone_message(name, now):
     return None, embed
 
 
-def session_message(hour, now):
+def session_message(hour, now, design="timeline"):
     """Stylish session text embed, live countdown, no image."""
     s = session_embed(hour, now)
     nxt = next_session_at(hour, now)
+    if design == "terminal":
+        desc = f"```\n> {s['name']}_SESSION = OPEN\n{s['time']} NY · {s['focus']}\n```"
+    elif design == "chain":
+        desc = f"Asia ──● {s['name'].title()} ──○ {s['next_name']}\n{s['focus']}"
+    elif design == "open":
+        desc = f"● **OPEN** · {s['time']} NY\n{s['focus']}"
+    elif design == "fields":
+        desc = s['focus']
+    else:
+        desc = None
     embed = discord.Embed(
         title=f"{s['name']} SESSION",
-        description=(f"◆ **SESSION LIVE** ◆  ● OPEN\n"
+        description=desc or (f"◆ **SESSION LIVE** ◆  ● OPEN\n"
                      f"```\n{s['time']} NY · {s['focus']}\n"
                      f"▰▰▰▰▱▱▱▱▱▱\n```"),
         colour=discord.Colour(s["color"]))
@@ -446,7 +464,7 @@ class PepeLordBot(discord.Client):
                     ch = self.get_channel(FOREX_CHAT_CHANNEL_ID)
                     if due and ch and forex_open_at(now):
                         async def _send_killzone(ch=ch, due=due, now=now):
-                            content, embed = killzone_message(due[0], now)
+                            content, embed = killzone_message(due[0], now, self.settings.get("kz_design", "timeline"))
                             await ch.send(
                                 embed=embed,
                                 allowed_mentions=discord.AllowedMentions(
@@ -465,7 +483,7 @@ class PepeLordBot(discord.Client):
                             and ch and forex_open_at(now)):
                             async def _send_session(ch=ch, now=now):
                                 content, embed = session_message(
-                                    now.hour, now)
+                                    now.hour, now, self.settings.get("ses_design", "timeline"))
                                 await ch.send(
                                     embed=embed,
                                     allowed_mentions=discord.AllowedMentions(
@@ -1051,10 +1069,10 @@ class PepeLordBot(discord.Client):
             now = _dt.datetime.now(NY_TZ)
             try:
                 if feature in ("killzone", "kz"):
-                    _, embed = killzone_message("London killzone", now)
+                    _, embed = killzone_message("London killzone", now, self.settings.get("kz_design", "timeline"))
                     await message.channel.send("DEMO test", embed=embed)
                 elif feature == "session":
-                    _, embed = session_message(3, now)
+                    _, embed = session_message(3, now, self.settings.get("ses_design", "timeline"))
                     await message.channel.send("DEMO test", embed=embed)
                 elif feature == "heatmap":
                     png, page, pages, total = await make_heatmap("forex", 1)
