@@ -489,6 +489,13 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     bottom = int(H - 58*s - 96*s * len(panels))
     hi = max(c[2] for c in candles)
     lo = min(c[3] for c in candles)
+    for _price, _label, _col in (opts.get("plan_levels") or []):
+        # Plan/user level lines must be visible, not off-chart.
+        try:
+            hi = max(hi, float(_price))
+            lo = min(lo, float(_price))
+        except Exception:
+            pass
     pad = (hi - lo) * 0.06 or hi * 0.01 or 1
     hi, lo = hi + pad, lo - pad
     _lw = max(d.textlength(fmt_price(lo + (hi - lo) * i / 4), font=font(20)) for i in range(5))

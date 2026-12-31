@@ -1252,7 +1252,7 @@ class PepeLordBot(discord.Client):
                             except Exception:
                                 _plan, _why = None, ""
                             _lvl = _re.search(
-                                r"\b(\d{3,}(?:\.\d+)?)\b", prompt)
+                                r"\b(\d+\.\d{2,}|\d{3,}(?:\.\d+)?)\b", prompt)
                             _user_level = float(_lvl.group(1)) if _lvl else None
                             if _plan:
                                 _opts["plan_levels"] = plan_levels(_plan)
@@ -1291,8 +1291,12 @@ class PepeLordBot(discord.Client):
                                   _plan["zone_lo"] <= _user_level <= _plan["zone_hi"]
                                   else "outside the code zone" if _plan
                                   else "with no clean code zone right now")
+                        _rel = ("above" if _user_level > answer_chart[3]
+                                else "below" if _user_level < answer_chart[3]
+                                else "at")
                         price_context += (
-                            f"[user level {fmt_price(_user_level)} is marked "
+                            f"[user level {fmt_price(_user_level)} is {_rel} "
+                            f"the live price. It is marked "
                             f"on the chart as YOUR LEVEL, live price is "
                             f"{fmt_price(answer_chart[3])}, that level is "
                             f"{_where}. Verdict first, fresh from this live "

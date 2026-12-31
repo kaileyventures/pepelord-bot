@@ -2,7 +2,7 @@
 
 ## 2026-12-31
 ### Fixed
-- Serious trading follow-ups no longer mix numbers up: "analyze it fast" / "draw me sell areas" reuse the last pair with a fresh live price and chart, zone/entry/SL/TP are calculated in code from real candles (sell entry at zone top, buy at zone bottom, RR at least 1:1.5 or the bot says no clean trade and waits), the model must use those exact numbers, plan lines are drawn on the chart, a level the user names ("gold 3588 sells bn rea?") is marked YOUR LEVEL on the live chart and the verdict answers that exact level first from the fresh chart, Hinglish sell/buy phrasing routes to analysis not chart-only, and a reply whose TP pays under 1.5x the risk has that TP stripped in code
+- Serious trading follow-ups no longer mix numbers up: "analyze it fast" / "draw me sell areas" reuse the last pair with a fresh live price and chart, zone/entry/SL/TP are calculated in code from real candles (sell entry at zone top, buy at zone bottom, RR at least 1:1.5 or the bot says no clean trade and waits), the model must use those exact numbers, plan lines are drawn on the chart, a level the user names ("gold 3588 sells bn rea?") is marked YOUR LEVEL on the live chart and the verdict answers that exact level first from the fresh chart, Hinglish sell/buy phrasing routes to analysis not chart-only, decimal levels (EURUSD 1.0850) mark too and the chart range expands so the level line is visible, level above/below live price is stated from code, and a reply whose TP pays under 1.5x the risk has that TP stripped in code
 ### Removed
 - Whale Alert removed: BTC big-move posts in crypto chat were spamming, the loop, settings, help and docs entries are gone
 
