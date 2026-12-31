@@ -517,7 +517,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             elif _design == "top-right":
                 _xy = (W-_tw-40*s, 110*s)
             elif _pos == "bottom-right" or _pos == "right":
-                _xy = (W-_tw-40*s, H-_sz*s-90*s)
+                _xy = (W-132*s-_tw-16*s, H-_sz*s-90*s)
             else:
                 _xy = (40*s, H-_sz*s-90*s)
             if _design == "outline":
