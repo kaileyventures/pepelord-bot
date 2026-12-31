@@ -206,7 +206,7 @@ def killzone_message(name, now):
     embed = discord.Embed(
         title=card["title"].replace(" OPEN", ""),
         description=(f"◐ **OPEN** · {killzone_range_text(name)}\n"
-                     f"{card['note']}"),
+                     f"●●●○○○○○○○\n{card['note']}"),
         colour=color)
     embed.add_field(name="Closes", value=f"<t:{int(closes.timestamp())}:R>", inline=True)
     embed.add_field(name="Close time", value=f"<t:{int(closes.timestamp())}:t>", inline=True)
