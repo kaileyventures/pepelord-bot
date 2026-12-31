@@ -115,6 +115,25 @@ def _remove_fired_alerts(fresh, fired):
     return out
 
 
+_SCHED_SENT_FILE = "scheduled_sent.json"
+
+
+def _sched_sent_load():
+    try:
+        import json as _j
+        return set(_j.load(open(_SCHED_SENT_FILE)))
+    except Exception:
+        return set()
+
+
+def _sched_sent_save(sent):
+    try:
+        import json as _j
+        _j.dump(sorted(sent)[-200:], open(_SCHED_SENT_FILE, "w"))
+    except Exception:
+        pass
+
+
 async def _send_once(sent, key, send):
     """Mark seen only after a successful send, so a failed post is
     retried next cycle instead of being silently swallowed."""
@@ -415,13 +434,15 @@ class PepeLordBot(discord.Client):
                         f"+{_pred.POINTS} pts: {win}.\n{_pred.board_text(data)}"))
 
     async def scheduled_loop(self):
-        sent = set()
+        # Persisted across restarts: a deploy inside the 5 minute
+        # session window must not repost the same session card.
+        sent = _sched_sent_load()
         while True:
             try:
                 now = _dt.datetime.now(NY_TZ)
                 if self.settings.get("session_timer", True):
                     due = due_killzone(now)
-                    slot = (now.date(), now.hour, now.minute)
+                    slot = f"kz-{now.date()}-{now.hour}-{now.minute}"
                     ch = self.get_channel(FOREX_CHAT_CHANNEL_ID)
                     if due and ch and forex_open_at(now):
                         async def _send_killzone(ch=ch, due=due, now=now):
@@ -432,9 +453,10 @@ class PepeLordBot(discord.Client):
                                     everyone=False, roles=False,
                                     users=False))
                         await _send_once(sent, slot, _send_killzone)
+                        _sched_sent_save(sent)
                 if self.settings.get("sched_posts", True):
                     now = _dt.datetime.now(NY_TZ)
-                    slot = (now.date(), now.hour)
+                    slot = f"session-{now.date()}-{now.hour}"
                     # Asia 7pm, London 3am, New York 8am NY time, weekdays.
                     # Design 2 bold banner card, live next countdown.
                     ch = self.get_channel(784490845143302175)
@@ -450,6 +472,7 @@ class PepeLordBot(discord.Client):
                                         everyone=False, roles=False,
                                         users=False))
                             await _send_once(sent, slot, _send_session)
+                            _sched_sent_save(sent)
             except Exception:
                 pass
             await asyncio.sleep(30)
