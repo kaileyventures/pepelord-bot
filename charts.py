@@ -585,7 +585,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         nytz = NY_TZ
         kz = [(2*60, 5*60, "London KZ", (66,165,245)), (7*60, 10*60, "NY AM KZ", (46,230,107)),
               (13*60+30, 16*60, "NY PM KZ", (255,193,7))]
-        seen_kz = set()
+        seen_kz = set(); _kz_label_x = []
         _smc = lambda k, d=True: opts.get(k, d) not in (False, 0, "0")
         _op = lambda k, d: max(0, min(255, round(255 * float(opts.get(k) or d) / 100)))
         for i, c in enumerate(candles if _smc("smc_killzones") else []):
@@ -597,7 +597,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     key = (name, dt.date())
                     if key not in seen_kz:
                         seen_kz.add(key)
-                        if _smc("smc_labels") and step * 3 > 110:
+                        _lw = od.textlength(name, font=font(16, True))
+                        if (_smc("smc_labels") and X(i) + _lw < right
+                                and all(X(i) > x + w + 12 or X(i) + _lw < x - 12
+                                        for x, w in _kz_label_x)):
+                            _kz_label_x.append((X(i), _lw))
                             od.text((X(i)+4, top+28), name, font=font(16, True), fill=col+(_op("smc_labels_opacity", 90),))
         # swings (fractal 2)
         sh, sl = [], []
