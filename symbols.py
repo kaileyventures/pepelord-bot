@@ -267,6 +267,11 @@ def _parse_chart_request(text: str, sentence_ok: bool = False):
         tf = "1d"
     elif _re.search(r"\bweekly\b", low):
         tf = "1w"
+    elif "chart" in low:
+        _bare = _re.search(r"\b(1|3|5|10|15|30|45|60|120|240|1440)\b", low)
+        if _bare:
+            _n = int(_bare.group(1))
+            tf = f"{_n}m" if _n < 60 else f"{_n//60}h" if _n < 1440 else "1d"
     inds = []
     # Word boundaries: "schema" is not EMA. bos/ob/order block all
     # mean the BOS-OB indicator, same as bosob/bos-ob.
