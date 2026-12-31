@@ -1279,8 +1279,8 @@ class PepeLordBot(discord.Client):
                 self._pending_pair[(message.channel.id,
                                     message.author.id)] = _cand
                 await message.reply(
-                    f"bro pair clear ni hoya, u mean {_cand}? yes or no, "
-                    f"ja pair da naam likh de.",
+                    f"bro pair is not clear, u mean {_cand}? yes or no, "
+                    f"or type the pair name.",
                     mention_author=False)
                 self.bump("replies")
                 return
