@@ -989,6 +989,30 @@ class PepeLordBot(discord.Client):
                                 .replace(f"<@!{self.user.id}>", "").strip()
         if not prompt:
             prompt = "say something"
+        _purge_m = _re.fullmatch(
+            r"purge\s+(\d{1,3})(?:\s+<@!?(\d+)>)?", prompt.lower().strip(" ?!."))
+        if _purge_m:
+            if not _message_is_admin(message):
+                await message.reply("admins only bro, purge stays locked.",
+                                    mention_author=False)
+                return
+            _n = max(1, min(100, int(_purge_m.group(1))))
+            _uid = int(_purge_m.group(2)) if _purge_m.group(2) else None
+            try:
+                _deleted, _old = await _purge(
+                    message.channel, _n, user_id=_uid, before=message)
+                await message.delete()
+            except Exception:
+                await message.reply(
+                    "purge failed bro, check my Manage Messages permission here.",
+                    mention_author=False)
+                return
+            _note = await message.channel.send(
+                f"{_deleted} msgs purged bro."
+                + (f" {_old} too old, Discord will not bulk delete those."
+                   if _old else ""))
+            await _note.delete(delay=5)
+            return
         if _is_demo_news_command(prompt):
             if not _message_is_admin(message):
                 await message.reply(
@@ -1396,10 +1420,44 @@ def help_embed():
     e.add_field(name="/ping", inline=False, value="Check if I am alive.")
     e.add_field(name="/reset", inline=False, value="Clear my memory for this channel.")
     e.add_field(name="/mode level", inline=False, value="Admins only. Sarcasm level: mild, full or savage.")
+    e.add_field(name="Purge (admins only)", inline=False, value="Tag me `purge 15` or `/purge 15`: last 15 messages deleted, anyone's, max 100. `purge 15 @user` only that user. Pinned messages stay.")
     e.add_field(name="Trading questions", inline=False,
         value="Ask like `gold buy or sell?`, `can we sell gold from 3588` or `EURUSD setup?` I answer first, SMC/ICT style, chart attached after the answer, never chart-only. No sure-shot calls, ever.")
     e.set_footer(text="Tradingo x Pepe Lord")
     return e
+
+async def _purge(channel, count, user_id=None, before=None):
+    """Delete last `count` messages (any author, or one user).
+    Pinned skipped, 14-day bulk limit respected. Returns
+    (deleted, skipped_old). Admin check is the caller's job."""
+    count = max(1, min(100, int(count)))
+    cutoff = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(days=14)
+    targets, skipped_old = [], 0
+    async for m in channel.history(limit=500, before=before):
+        if user_id and m.author.id != user_id:
+            continue
+        if m.pinned:
+            continue
+        if m.created_at < cutoff:
+            skipped_old += 1
+            continue
+        targets.append(m)
+        if len(targets) >= count:
+            break
+    deleted = 0
+    if targets:
+        try:
+            await channel.delete_messages(targets)
+            deleted = len(targets)
+        except Exception:
+            for m in targets:
+                try:
+                    await m.delete()
+                    deleted += 1
+                except Exception:
+                    pass
+    return deleted, skipped_old
+
 
 bot = PepeLordBot()
 
@@ -1517,6 +1575,32 @@ async def mode(interaction: discord.Interaction, level: app_commands.Choice[str]
     bot.modes[interaction.guild_id or 0] = level.value
     await interaction.response.send_message(
         f"Sarcasm level is now **{level.value}**. Whatever happens next, you asked for it.")
+
+
+@bot.tree.command(name="purge", description="Delete last N messages (admin only)")
+@app_commands.describe(count="How many messages, max 100",
+                       user="Only this user's messages (optional)")
+@app_commands.default_permissions(administrator=True)
+async def purge_cmd(interaction: discord.Interaction, count: int,
+                    user: discord.Member = None):
+    if interaction.guild_id is None or not _is_admin(interaction):
+        await interaction.response.send_message(
+            "admins only bro, purge stays locked.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        deleted, old = await _purge(
+            interaction.channel, count,
+            user_id=user.id if user else None)
+    except Exception:
+        await interaction.followup.send(
+            "purge failed bro, check my Manage Messages permission here.",
+            ephemeral=True)
+        return
+    await interaction.followup.send(
+        f"{deleted} msgs purged bro."
+        + (f" {old} too old, Discord will not bulk delete those." if old else ""),
+        ephemeral=True)
 
 
 @bot.tree.command(name="chart", description="Get a live chart, Alpha style")

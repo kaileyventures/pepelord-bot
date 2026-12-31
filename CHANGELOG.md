@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-31
+### Added
+- Purge (admins only): tag `purge 15` or `/purge 15` deletes the last 15 messages in the channel, anyone's, max 100, `purge 15 @user` only that user; pinned messages stay, messages older than 14 days are skipped and reported, the confirmation note deletes itself after 5 seconds
 ### Fixed
 - Serious trading follow-ups no longer mix numbers up: "analyze it fast" / "draw me sell areas" reuse the last pair with a fresh live price and chart, zone/entry/SL/TP are calculated in code from real candles (sell entry at zone top, buy at zone bottom, RR at least 1:1.5 or the bot says no clean trade and waits), the model must use those exact numbers, plan lines are drawn on the chart, a level the user names ("gold 3588 sells bn rea?") is marked YOUR LEVEL on the live chart and the verdict answers that exact level first from the fresh chart, Hinglish sell/buy phrasing routes to analysis not chart-only, decimal levels (EURUSD 1.0850) mark too and the chart range expands so the level line is visible, level above/below live price is stated from code, and a reply whose TP pays under 1.5x the risk has that TP stripped in code
 ### Removed
