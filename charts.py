@@ -578,19 +578,20 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         _cx, _cy = left, top + 10*s
         _cw = max(d.textlength(t, font=font(16, True))
                   for t, c in _news_items) + 56*s
-        _ch = (34 + 24 * len(_news_items)) * s
+        _ch = (38 + 24 * len(_news_items)) * s
         d.rounded_rectangle([_cx, _cy, _cx + _cw, _cy + _ch],
                             radius=14*s,
                             fill=(23, 29, 46) if dark else (255, 255, 255),
                             outline=(37, 46, 71) if dark else (220, 226, 235),
                             width=max(1, round(2*s)))
-        d.text((_cx + 16*s, _cy + 10*s), "NEWS TODAY",
-               font=font(13, True), fill=(152, 163, 179))
+        d.text((_cx + 16*s, _cy + 18*s), "NEWS TODAY",
+               font=font(13, True), fill=(152, 163, 179), anchor="lm")
         for _i, (_t, _c) in enumerate(_news_items):
-            _iy = _cy + (36 + _i * 24) * s
-            d.ellipse([_cx + 16*s, _iy + 4*s, _cx + 26*s, _iy + 14*s], fill=_c)
+            _iy = _cy + (44 + _i * 24) * s
+            d.ellipse([_cx + 16*s, _iy - 5*s, _cx + 26*s, _iy + 5*s], fill=_c)
             d.text((_cx + 36*s, _iy), _t, font=font(16, True),
-                   fill=(237, 241, 245) if dark else (23, 32, 48))
+                   fill=(237, 241, 245) if dark else (23, 32, 48),
+                   anchor="lm")
 
     if "smc" in indicators:
         from PIL import Image as _Im
