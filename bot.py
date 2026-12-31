@@ -198,19 +198,20 @@ def demo_news_messages(now=None):
 
 
 def killzone_message(name, now):
-    """Design 6 gradient glass killzone open post for forex-chat.
-
-    Image only, plus one countdown line. The card already shows the
-    killzone name, New York range and note, so repeating the title
-    in text is duplicate. The Discord relative timestamp needs a
-    content line to tick live, so that line is all that stays.
-    """
+    """Ring design text embed, live Discord countdown, no image."""
+    from session_timer import KILLZONE_CARDS, killzone_range_text
+    card = KILLZONE_CARDS[name]
     closes = killzone_close_at(name, now)
-    content = f"Closes <t:{int(closes.timestamp())}:R>"
-    file = discord.File(
-        _io.BytesIO(killzone_card_png(name, now)),
-        filename="killzone-card.png")
-    return content, file
+    color = discord.Colour.from_rgb(*card["color"])
+    embed = discord.Embed(
+        title=card["title"].replace(" OPEN", ""),
+        description=(f"◐ **OPEN** · {killzone_range_text(name)}\n"
+                     f"{card['note']}"),
+        colour=color)
+    embed.add_field(name="Closes", value=f"<t:{int(closes.timestamp())}:R>", inline=True)
+    embed.add_field(name="Close time", value=f"<t:{int(closes.timestamp())}:t>", inline=True)
+    embed.set_footer(text="Pepe Lord · New York time")
+    return None, embed
 
 
 def session_message(hour, now):
@@ -446,9 +447,9 @@ class PepeLordBot(discord.Client):
                     ch = self.get_channel(FOREX_CHAT_CHANNEL_ID)
                     if due and ch and forex_open_at(now):
                         async def _send_killzone(ch=ch, due=due, now=now):
-                            content, file = killzone_message(due[0], now)
+                            content, embed = killzone_message(due[0], now)
                             await ch.send(
-                                content, file=file,
+                                embed=embed,
                                 allowed_mentions=discord.AllowedMentions(
                                     everyone=False, roles=False,
                                     users=False))
