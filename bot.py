@@ -321,11 +321,18 @@ class PepeLordBot(discord.Client):
             # the bot or dashboard from starting; commands already
             # registered keep working, next restart retries.
             log.exception("Command sync failed, starting anyway")
-        try:
-            await dashboard.start_dashboard(self)
-            log.info("Admin dashboard started")
-        except Exception:
-            log.exception("Dashboard failed to start")
+        for _attempt in range(6):
+            try:
+                await dashboard.start_dashboard(self)
+                log.info("Admin dashboard started")
+                break
+            except Exception:
+                if _attempt == 5:
+                    log.exception("Dashboard failed to start")
+                else:
+                    # Old zero-downtime process may still hold the
+                    # port; it gets killed at startup, retry a bit.
+                    await asyncio.sleep(5)
 
     async def close(self):
         if self.dashboard_runner:
@@ -1807,7 +1814,37 @@ async def sessions_cmd(interaction: discord.Interaction):
         session_text(_dt.datetime.now(NY_TZ)))
 
 
+def kill_other_bot_processes(proc_root="/proc"):
+    """Altare zero-downtime deploy leaves the old bot process alive
+    beside the new one: duplicate replies, dashboard port held by
+    old code. Kill any other python bot.py/run.py process."""
+    import signal
+    killed = []
+    try:
+        entries = os.listdir(proc_root)
+    except Exception:
+        return killed
+    for name in entries:
+        if not name.isdigit() or int(name) == os.getpid():
+            continue
+        try:
+            with open(os.path.join(proc_root, name, "cmdline"), "rb") as f:
+                cmd = f.read().decode("utf-8", "ignore")
+        except Exception:
+            continue
+        if "python" in cmd and ("bot.py" in cmd or "run.py" in cmd):
+            try:
+                os.kill(int(name), signal.SIGTERM)
+                killed.append(int(name))
+            except Exception:
+                pass
+    return killed
+
+
 def main():
+    _killed = kill_other_bot_processes()
+    if _killed:
+        log.info("Killed old bot process(es): %s", _killed)
     token = os.getenv("DISCORD_TOKEN", "").strip()
     if not token:
         raise SystemExit("DISCORD_TOKEN is not set. Put it in the host env vars.")

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-31
+### Fixed
+- Duplicate replies after Altare zero-downtime deploy: the old bot process stayed alive beside the new one and held the dashboard port, so host switch hit old code and errored. Startup now kills any other bot.py/run.py process and dashboard start retries while the port frees
 ### Added
 - Purge (admins only): tag `purge 15` or `/purge 15` deletes the last 15 messages in the channel, anyone's, max 100, `purge 15 @user` only that user; pinned messages stay, messages older than 14 days are skipped and reported, the confirmation note deletes itself after 5 seconds
 ### Fixed
