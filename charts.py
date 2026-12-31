@@ -574,25 +574,6 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         if (_short, _col) not in _news_items:
             _news_items.append((_short, _col))
 
-    if _news_items:
-        _cx, _cy = left, top + 10*s
-        _cw = max(d.textlength(t, font=font(16, True))
-                  for t, c in _news_items) + 56*s
-        _ch = (38 + 24 * len(_news_items)) * s
-        d.rounded_rectangle([_cx, _cy, _cx + _cw, _cy + _ch],
-                            radius=14*s,
-                            fill=(23, 29, 46) if dark else (255, 255, 255),
-                            outline=(37, 46, 71) if dark else (220, 226, 235),
-                            width=max(1, round(2*s)))
-        d.text((_cx + 16*s, _cy + 18*s), "NEWS TODAY",
-               font=font(13, True), fill=(152, 163, 179), anchor="lm")
-        for _i, (_t, _c) in enumerate(_news_items):
-            _iy = _cy + (44 + _i * 24) * s
-            d.ellipse([_cx + 16*s, _iy - 5*s, _cx + 26*s, _iy + 5*s], fill=_c)
-            d.text((_cx + 36*s, _iy), _t, font=font(16, True),
-                   fill=(237, 241, 245) if dark else (23, 32, 48),
-                   anchor="lm")
-
     if "smc" in indicators:
         from PIL import Image as _Im
         ov = _Im.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -801,6 +782,25 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    anchor="lm")
         d.text((left + 830*s, top - 36*s), "FIB", font=font(18, True),
                fill=(41, 121, 255))
+
+    if _news_items:
+        _cx, _cy = left, top + 10*s
+        _cw = max(d.textlength(t, font=font(16, True))
+                  for t, c in _news_items) + 56*s
+        _ch = (38 + 24 * len(_news_items)) * s
+        d.rounded_rectangle([_cx, _cy, _cx + _cw, _cy + _ch],
+                            radius=14*s,
+                            fill=(23, 29, 46) if dark else (255, 255, 255),
+                            outline=(37, 46, 71) if dark else (220, 226, 235),
+                            width=max(1, round(2*s)))
+        d.text((_cx + 16*s, _cy + 18*s), "NEWS TODAY",
+               font=font(13, True), fill=(152, 163, 179), anchor="lm")
+        for _i, (_t, _c) in enumerate(_news_items):
+            _iy = _cy + (44 + _i * 24) * s
+            d.ellipse([_cx + 16*s, _iy - 5*s, _cx + 26*s, _iy + 5*s], fill=_c)
+            d.text((_cx + 36*s, _iy), _t, font=font(16, True),
+                   fill=(237, 241, 245) if dark else (23, 32, 48),
+                   anchor="lm")
 
     _plan_draw = []
     for _price, _label, _col in (opts.get("plan_levels") or []):
