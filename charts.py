@@ -526,7 +526,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 _tmp = Image.new("RGBA", (int(_tw)+20, int(_sz*s)+20), (0,0,0,0))
                 ImageDraw.Draw(_tmp).text((10,10), _txt, font=_f, fill=(*_col, _alpha))
                 _tmp = _tmp.rotate(90, expand=True)
-                _ov.alpha_composite(_tmp, (int(W-132*s-_tmp.width-16*s), int((H-_tmp.height)/2)))
+                _ov.alpha_composite(_tmp, (int(W-132*s-_tmp.width-48*s), int((H-_tmp.height)/2)))
             else:
                 _od.text(_xy, _txt, font=_f, fill=(*_col, _alpha))
             img.paste(Image.alpha_composite(img.convert("RGBA"), _ov).convert("RGB"), (0,0)); d = ImageDraw.Draw(img)
