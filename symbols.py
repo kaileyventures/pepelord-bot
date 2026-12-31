@@ -304,7 +304,9 @@ def _parse_chart_request(text: str, sentence_ok: bool = False):
                  if w not in _CHART_WORDS and not resolve_symbol(w, loose=explicit)]
         if extra:
             return None
-    for tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text):
+    _toks = _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", text)
+    _chart_at = [i for i, w in enumerate(_toks) if w.lower() == "chart"]
+    for _ti, tok in enumerate(_toks):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
                            "please", "pls", "bro", "me", "of", "for",
                            "what", "which", "timeframe", "price", "send",
@@ -319,6 +321,14 @@ def _parse_chart_request(text: str, sentence_ok: bool = False):
             # "chart" or a timeframe beside it, it clearly is.
             if (corrected_symbol(tok, loose=explicit) and not explicit
                     and len(tok) < 5 and not any(c.isdigit() for c in tok)):
+                continue
+            # Fuzzy typo match inside a long sentence is talk, not a
+            # chart command: "acknowledged the chart and drawings"
+            # must not turn "don't" into DOW/US30. Only a typo right
+            # beside the word chart counts ("chart guldd 1h").
+            if (corrected_symbol(tok, loose=explicit)
+                    and len(_toks) > 5
+                    and not any(abs(_ti - c) <= 2 for c in _chart_at)):
                 continue
             return tok, tf, "+".join(inds) or "none", wide, light, grid
     return None
