@@ -151,7 +151,13 @@ _INT_RANGES = {"rate_limit": (1, 30), "memory_size": (0, 24),
                "chart_watermark_size_pct": (50, 200),
                "chart_watermark_opacity": (0, 100), "kz_names": (0, 1),
                "kz_tint": (0, 100), "ict_extend": (0, 60),
-               "ict_max": (1, 20), "ict_labels": (0, 1)}
+               "ict_max": (1, 20), "ict_labels": (0, 1),
+               "smc_max": (1, 6),
+               "smc_killzones_opacity": (0, 100),
+               "smc_fvg_opacity": (0, 100), "smc_ob_opacity": (0, 100),
+               "smc_bos_opacity": (0, 100), "smc_eq_opacity": (0, 100),
+               "smc_premium_opacity": (0, 100),
+               "smc_labels_opacity": (0, 100)}
 _HEX = re.compile(r"#[0-9a-fA-F]{6}$")
 _TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d$")
 
