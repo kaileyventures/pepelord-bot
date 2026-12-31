@@ -90,7 +90,9 @@ def _one_typo(a: str, b: str) -> bool:
 
 # Plain English words one letter away from a symbol. Typing these is
 # talking, not asking for a chart.
-_NOT_TYPOS = {"GOOD", "SOLD", "HOLD", "COLD", "TOLD", "BOLD", "GOLF", "DOWN", "GOLDEN"}
+_NOT_TYPOS = {"GOOD", "SOLD", "HOLD", "COLD", "TOLD", "BOLD", "GOLF", "DOWN", "GOLDEN",
+              "WITH", "DON", "WAS", "TOO", "SIDE", "NOW", "CHECK", "CHART",
+              "MARKINGS", "DRAWINGS", "YOUR", "JUST", "THAT", "THIS", "WHAT"}
 
 
 def corrected_symbol(raw: str, loose: bool = False):
