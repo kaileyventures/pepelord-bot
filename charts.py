@@ -523,8 +523,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             if _design == "outline":
                 _od.text(_xy, _txt, font=_f, fill=(0,0,0,0), stroke_width=max(1,int(2*s)), stroke_fill=(*_col, _alpha))
             elif _design == "right-vertical":
-                _tmp = Image.new("RGBA", (int(_tw)+20, int(_sz*s)+20), (0,0,0,0))
-                ImageDraw.Draw(_tmp).text((10,10), _txt, font=_f, fill=(*_col, _alpha))
+                _tmp = Image.new("RGBA", (int(_tw)+40, int(_sz*s*2)+40), (0,0,0,0))
+                ImageDraw.Draw(_tmp).text((20,int(_sz*s/2)), _txt, font=_f, fill=(*_col, _alpha))
                 _tmp = _tmp.rotate(90, expand=True)
                 _ov.alpha_composite(_tmp, (int(W-132*s-_tmp.width-48*s), int((H-_tmp.height)/2)))
             else:
