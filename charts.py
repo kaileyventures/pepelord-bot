@@ -571,7 +571,10 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    width=max(1, round(1*s)))
         _tw = d.textlength(_label, font=font(20, True))
         _lx = min(max(_x + 8*s, left + 8*s), right - _tw - 8*s)
-        _row = 0
+        # Plan labels (DEMAND LOW etc) sit bottom-right too: news
+        # rows start above them, never on top of them.
+        _row = sum(1 for _pp, _pl, _pc in (opts.get("plan_levels") or [])
+                   if y(float(_pp)) > bottom - 90*s)
         while any(_row == r and _lx < x2 and x1 < _lx + _tw
                   for x1, x2, r in _news_labels):
             _row += 1
