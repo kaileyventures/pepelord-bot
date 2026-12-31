@@ -129,8 +129,8 @@ def corrected_symbol(raw: str, loose: bool = False):
         if _one_typo(a, b) or collapse(a) == collapse(b):
             return True
         if loose:
-            if len(a) >= 4 and a[0] == b[0] and dist(a, b) <= 2:
-                return True
+            # No edit-distance guessing: "with" is not WTI, "don't"
+            # is not DOW. Only same consonant bones (guldd/gold).
             return len(a) >= 4 and skeleton(a) == skeleton(b) and len(skeleton(a)) >= 3
         return len(a) >= 6 and a[:3] == b[:3] and dist(a, b) <= 2
     hits = [c for c in cands if slips(s, c)]
