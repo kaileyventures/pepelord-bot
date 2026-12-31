@@ -198,18 +198,18 @@ def demo_news_messages(now=None):
 
 
 def killzone_message(name, now):
-    """Ring design text embed, live Discord countdown, no image."""
+    """Timeline code box text embed, live countdown, no image."""
     from session_timer import KILLZONE_CARDS, killzone_range_text
     card = KILLZONE_CARDS[name]
     closes = killzone_close_at(name, now)
-    color = discord.Colour.from_rgb(*card["color"])
+    title = card["title"].replace(" KILLZONE OPEN", "").replace(" OPEN", "")
     embed = discord.Embed(
-        title=card["title"].replace(" OPEN", ""),
-        description=(f"◐ **OPEN** · {killzone_range_text(name)}\n"
-                     f"●●●○○○○○○○\n{card['note']}"),
-        colour=color)
-    embed.add_field(name="Closes", value=f"<t:{int(closes.timestamp())}:R>", inline=True)
-    embed.add_field(name="Close time", value=f"<t:{int(closes.timestamp())}:t>", inline=True)
+        title=title,
+        description=(f"◆ **KILLZONE LIVE** ◆\n"
+                     f"```\n{killzone_range_text(name)}\n"
+                     f"▰▰▰▰▱▱▱▱▱▱\n```\n"
+                     f"Closes <t:{int(closes.timestamp())}:R> · {card['note']}"),
+        colour=discord.Colour.from_rgb(*card["color"]))
     embed.set_footer(text="Pepe Lord · New York time")
     return None, embed
 
