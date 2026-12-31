@@ -329,9 +329,8 @@ def _parse_chart_request(text: str, sentence_ok: bool = False):
             # must not turn "don't" into DOW/US30. Only a typo right
             # beside the word chart counts ("chart guldd 1h").
             if (corrected_symbol(tok, loose=explicit)
-                    and len(_toks) > 5
-                    and not any(abs(_ti - c) <= 2 for c in _chart_at)):
-                continue
+                    and len(_toks) > 4):
+                continue  # only the pair actually asked, no smart-ass fuzzy
             return tok, tf, "+".join(inds) or "none", wide, light, grid
     return None
 
