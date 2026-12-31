@@ -673,6 +673,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     _zt, _zb = max(o_, c_), min(o_, c_)
                     if any(_zb < z[0] and z[1] < _zt for z in _ob_zones):
                         break
+                    # Mitigated OB: price already closed through it.
+                    if any(candles[k][4] < _zb if direc > 0
+                           else candles[k][4] > _zt
+                           for k in range(b_i + 1, n)):
+                        break
                     _ob_zones.append((_zt, _zb))
                     od.rectangle([X(j), y(_zt), right, y(_zb)],
                                  fill=col+(_op("smc_ob_opacity", 15),), outline=col+(_op("smc_ob_opacity", 60),), width=1)
