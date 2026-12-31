@@ -215,20 +215,16 @@ def killzone_message(name, now):
 
 
 def session_message(hour, now):
-    """Design 2 bold banner session open post for forex-chat.
-
-    Image only, plus one countdown line. The card already shows the
-    session name, focus pairs and next session, so repeating the
-    title or next-session name in text is duplicate. The Discord
-    relative timestamp needs a content line to tick live, so that
-    line is all that stays.
-    """
+    """Gradient big session text embed, live countdown, no image."""
+    s = session_embed(hour, now)
     nxt = next_session_at(hour, now)
-    content = f"Next session <t:{int(nxt.timestamp())}:R>"
-    file = discord.File(
-        _io.BytesIO(session_card_png(hour, now)),
-        filename="session-card.png")
-    return content, file
+    embed = discord.Embed(
+        title=f"{s['name']}  {s['time']} NY",
+        description=(f"**SESSION LIVE**\n{s['focus']}\n"
+                     f"Next {s['next_name']} <t:{int(nxt.timestamp())}:R>"),
+        colour=discord.Colour(s["color"]))
+    embed.set_footer(text="Pepe Lord · New York time")
+    return None, embed
 
 
 async def send_demo_news(channel, now=None):
@@ -465,10 +461,10 @@ class PepeLordBot(discord.Client):
                             and now.minute < 5 and slot not in sent
                             and ch and forex_open_at(now)):
                             async def _send_session(ch=ch, now=now):
-                                content, file = session_message(
+                                content, embed = session_message(
                                     now.hour, now)
                                 await ch.send(
-                                    content, file=file,
+                                    embed=embed,
                                     allowed_mentions=discord.AllowedMentions(
                                         everyone=False, roles=False,
                                         users=False))
