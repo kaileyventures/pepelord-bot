@@ -546,7 +546,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
     # is a single vertical line. High red, Medium light orange.
     # The band is a low-opacity tint only (8% colour), drawn behind
     # the candles, so candles stay clearly visible through it.
-    _news_labels = []
+    _news_items = []
     for _ev in opts.get("news_times", []):
         _ts, _label, _imp = _ev if isinstance(_ev, (list, tuple)) else (_ev, "NEWS", "high")
         _col = (229,72,77) if _imp == "high" else (255,183,77)
@@ -571,19 +571,26 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    width=max(1, round(1*s)))
         _short = (_label.replace("Meeting Minutes", "Minutes")
                   .replace("President Trump Speaks", "Trump Speaks"))
-        _tw = d.textlength(_short, font=font(16, True))
-        _lx = right - _tw - 270*s
-        # Plan labels (DEMAND LOW etc) sit bottom-right too: news
-        # rows start above them, never on top of them.
-        _row = 0
-        while any(_row == r and _lx < x2 and x1 < _lx + _tw
-                  for x1, x2, r in _news_labels):
-            _row += 1
-        _news_labels.append((_lx, _lx + _tw, _row))
-        d.text((_lx, top + 14*s + _row * 22*s), _short,
-               font=font(16, True), fill=_col, anchor="lm",
-               stroke_width=max(1, round(2*s)),
-               stroke_fill=(0,0,0) if dark else (255,255,255))
+        if (_short, _col) not in _news_items:
+            _news_items.append((_short, _col))
+
+    if _news_items:
+        _cx, _cy = left, top + 10*s
+        _cw = max(d.textlength(t, font=font(16, True))
+                  for t, c in _news_items) + 56*s
+        _ch = (34 + 24 * len(_news_items)) * s
+        d.rounded_rectangle([_cx, _cy, _cx + _cw, _cy + _ch],
+                            radius=14*s,
+                            fill=(23, 29, 46) if dark else (255, 255, 255),
+                            outline=(37, 46, 71) if dark else (220, 226, 235),
+                            width=max(1, round(2*s)))
+        d.text((_cx + 16*s, _cy + 10*s), "NEWS TODAY",
+               font=font(13, True), fill=(152, 163, 179))
+        for _i, (_t, _c) in enumerate(_news_items):
+            _iy = _cy + (36 + _i * 24) * s
+            d.ellipse([_cx + 16*s, _iy + 4*s, _cx + 26*s, _iy + 14*s], fill=_c)
+            d.text((_cx + 36*s, _iy), _t, font=font(16, True),
+                   fill=(237, 241, 245) if dark else (23, 32, 48))
 
     if "smc" in indicators:
         from PIL import Image as _Im
