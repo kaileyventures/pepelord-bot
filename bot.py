@@ -50,7 +50,7 @@ from heatmap import (  # noqa: F401
     parse_heatmap_request)
 from screenshot_chart import wants_live_chart, detect_prompt, parse_detected
 from deez import has_deez, pick_deez
-from trade_plan import compute_plan, plan_answer, plan_levels, plan_text
+from trade_plan import compute_plan, plan_answer, plan_levels, plan_text, supply_demand
 from symbols import (  # noqa: F401
     TIMEFRAMES, _KUCOIN_TF, _YAHOO_TF, _YAHOO_SYMBOLS, _INDEX_FUTURES, _CRYPTO, _FOREX_CCYS, _CCY_LETTER, _PAIR_ORDER, _ABBREV, _exact_symbol, _one_typo, _NOT_TYPOS, corrected_symbol, resolve_symbol, typo_note, fmt_price, is_crypto_symbol, parse_chart_request, is_trading_question, question_chart_request)
 
@@ -1190,6 +1190,71 @@ class PepeLordBot(discord.Client):
                 await message.reply(
                     f"done bro. i will DM u when {display} goes {direction} {fmt_price(target)}.",
                     mention_author=False)
+                return
+        # Marked chart route, code only: "check gold 1h now",
+        # "supply demand", "chart with markings". Never let the model
+        # invent liquidity/fresh zone talk with no chart attached.
+        _marked = None
+        _low = prompt.lower()
+        if self.settings["charts"] and _re.search(
+                r"\b(check|analyse|analyze|markings?|supply|demand)\b", _low):
+            _sym = None
+            for _tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", prompt):
+                if _tok.lower() in ("check", "analyse", "analyze", "now",
+                                    "supply", "demand", "chart", "with",
+                                    "markings", "marking", "your", "side",
+                                    "yo", "bro", "please", "the", "no"):
+                    continue
+                if resolve_symbol(_tok):
+                    _sym = _tok
+                    break
+            if not _sym:
+                _sym = getattr(self, "_last_symbol", {}).get(
+                    (message.channel.id, message.author.id))
+            if _sym:
+                _tfm = _re.search(r"\b(\d+\s*(?:m|h|d|w)|1mo)\b", _low)
+                _marked = (_sym, _tfm.group(1).replace(" ", "") if _tfm
+                           else self.settings.get("chart_tf", "1h"))
+        if _marked:
+            self._last_symbol = getattr(self, "_last_symbol", {})
+            self._last_symbol[(message.channel.id, message.author.id)] = _marked[0]
+            try:
+                _opts = await self.chart_opts(_marked[0])
+                _disp, _cand = await _candles_for(_marked[0], _marked[1], 90)
+                _sd = supply_demand(_cand)
+                if _sd:
+                    _opts["plan_levels"] = [
+                        (_sd["supply_hi"], "SUPPLY TOP", (233, 30, 99)),
+                        (_sd["supply_lo"], "SUPPLY LOW", (233, 30, 99)),
+                        (_sd["demand_hi"], "DEMAND TOP", (46, 230, 107)),
+                        (_sd["demand_lo"], "DEMAND LOW", (46, 230, 107))]
+                _made = await make_chart(
+                    _marked[0], _marked[1], "none",
+                    style=self.settings["chart_style"],
+                    count=int(self.settings.get("chart_candles", 90)),
+                    grid=self.settings.get("chart_grid", True),
+                    wide=bool(self.settings.get("chart_wide")), opts=_opts)
+            except Exception as e:
+                print('marked chart error', repr(e), flush=True)
+                _made = None
+            if _made and _sd:
+                _display, _tf, _png, _last, _change = _made
+                _pos = ("inside supply" if _sd["supply_lo"] <= _last <= _sd["supply_hi"]
+                        else "inside demand" if _sd["demand_lo"] <= _last <= _sd["demand_hi"]
+                        else "between demand and supply, no zone test right now")
+                _txt = (f"{_display} {_tf} marked bro. Live {fmt_price(_last)} "
+                        f"({_change:+.2f}%), price is {_pos}. "
+                        f"Supply {fmt_price(_sd['supply_lo'])} to "
+                        f"{fmt_price(_sd['supply_hi'])}, demand "
+                        f"{fmt_price(_sd['demand_lo'])} to "
+                        f"{fmt_price(_sd['demand_hi'])}. "
+                        f"Sell only on rejection in supply, buy only on "
+                        f"rejection in demand, middle is no-trade area.")
+                await message.reply(_clip(_txt),
+                    file=discord.File(_io.BytesIO(_png), filename="chart.png"),
+                    mention_author=False)
+                self.bump("charts")
+                self.bump("replies")
                 return
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
         if chart_req:

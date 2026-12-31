@@ -89,3 +89,19 @@ def plan_answer(plan, side, live, user_level, fmt, logic_q=False):
             f"SL {fmt(plan['sl'])}, TP {fmt(plan['tp'])}, "
             f"RR 1:{plan['rr']:.1f}. Wait for price in the zone, "
             f"no chasing outside it.")
+
+
+def supply_demand(candles):
+    """Supply zone at recent swing high, demand at swing low."""
+    rows = [c for c in (candles or []) if len(c) >= 5 and c[2] and c[3]]
+    if len(rows) < 20:
+        return None
+    win = rows[-50:]
+    hi = max(c[2] for c in win)
+    lo = min(c[3] for c in win)
+    atr = sum(c[2] - c[3] for c in win[-14:]) / min(14, len(win))
+    if not atr or hi <= lo:
+        return None
+    return {"supply_lo": hi - 0.5 * atr, "supply_hi": hi,
+            "demand_lo": lo, "demand_hi": lo + 0.5 * atr,
+            "mid": (hi + lo) / 2}

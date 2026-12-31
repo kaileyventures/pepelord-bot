@@ -309,7 +309,9 @@ def _parse_chart_request(text: str, sentence_ok: bool = False):
     for _ti, tok in enumerate(_toks):
         if tok.lower() in ("chart", "send", "bhej", "show", "give", "the",
                            "please", "pls", "bro", "me", "of", "for",
-                           "what", "which", "timeframe", "price", "send",
+                           "what", "which", "timeframe", "price", "send", "with",
+                           "markings", "marking", "your", "side", "now",
+                           "check", "acknowledged", "drawings",
                            "show", "give", "want", "need", "check", "look"):
             continue
         if tok.upper() == "AJ" and (not explicit or any(
