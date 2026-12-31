@@ -611,16 +611,33 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                          fill=_col + (_op("smc_killzones_opacity", 10),),
                          outline=_col + (160,), width=1)
             if _smc("smc_labels"):
-                _hh = 30 * s
-                od.rectangle([_x0, top, _x1, top + _hh],
+                _hh = 26 * s
+                _fs = 13
+                _tw = od.textlength(_full, font=font(_fs, True)) + 14 * s
+                _hw = max(_x1 - _x0, _tw)
+                _hx0 = (_x0 + _x1)/2 - _hw/2
+                od.rectangle([_hx0, top, _hx0 + _hw, top + _hh],
                              fill=_col + (235,))
-                _fs = 16
-                while _fs > 9 and od.textlength(_full, font=font(_fs, True)) > (_x1 - _x0 - 8):
-                    _fs -= 1
-                if od.textlength(_full, font=font(_fs, True)) <= (_x1 - _x0 - 8):
-                    od.text(((_x0 + _x1)/2, top + _hh/2), _full,
-                            font=font(_fs, True), fill=(10, 18, 38, 255),
-                            anchor="mm")
+                od.text(((_x0 + _x1)/2, top + _hh/2), _full,
+                        font=font(_fs, True), fill=(10, 18, 38, 255),
+                        anchor="mm")
+        _label_rects = []
+        def _slabel(x, yy, text, col, anchor="lm"):
+            if not _smc("smc_labels"):
+                return
+            f = font(13)
+            w = od.textlength(text, font=f)
+            x0 = x - w/2 if anchor == "mm" else x - w if anchor == "rm" else x
+            rect = (x0, yy - 9*s, x0 + w, yy + 9*s)
+            if any(rect[0] < r[2] and r[0] < rect[2]
+                   and rect[1] < r[3] and r[1] < rect[3]
+                   for r in _label_rects):
+                return
+            _label_rects.append(rect)
+            od.text((x, yy), text, font=f,
+                    fill=col + (_op("smc_labels_opacity", 100),),
+                    anchor=anchor, stroke_width=2,
+                    stroke_fill=(17, 21, 33, 200))
         # swings (fractal 2)
         sh, sl = [], []
         for i in range(2, n-2):
@@ -644,17 +661,15 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             col = (46,230,107) if direc > 0 else (233,30,99)
             for x in range(int(X(s_i)), int(X(b_i)), 12):
                 od.line([(x, y(price)), (x+7, y(price))], fill=col+(_op("smc_bos_opacity", 80),), width=2)
-            if _smc("smc_bos") and _smc("smc_labels"):
-                od.text(((X(s_i)+X(b_i))/2, y(price)-22), "CHoCH" if choch else "BOS",
-                    font=font(16, True), fill=col+(_op("smc_labels_opacity", 100),), anchor="mm")
+            if _smc("smc_bos"):
+                _slabel((X(s_i)+X(b_i))/2, y(price)-16*s, "CHoCH" if choch else "BOS", col, "mm")
             # order block: last opposite candle before break
             for j in (range(b_i-1, max(0, b_i-8), -1) if _smc("smc_ob") else []):
                 o_, c_ = candles[j][1], candles[j][4]
                 if (direc > 0 and c_ < o_) or (direc < 0 and c_ > o_):
                     od.rectangle([X(j), y(candles[j][2]), right, y(candles[j][3])],
                                  fill=col+(_op("smc_ob_opacity", 15),), outline=col+(_op("smc_ob_opacity", 60),), width=1)
-                    od.text((right-6, (y(candles[j][2])+y(candles[j][3]))/2), "OB",
-                            font=font(15, True), fill=col+(_op("smc_labels_opacity", 100),), anchor="rm")
+                    _slabel(right-6, (y(candles[j][2])+y(candles[j][3]))/2, "OB", col, "rm")
                     break
         # FVGs, last 6 unfilled
         fvgs = []
@@ -672,8 +687,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             col = (38,198,218) if direc > 0 else (255,138,101)
             od.rectangle([X(i), y(hi_p), right, y(lo_p)], fill=col+(_op("smc_fvg_opacity", 15),),
                          outline=col+(_op("smc_fvg_opacity", 55),), width=1)
-            od.text((X(i)+6, (y(hi_p)+y(lo_p))/2), "FVG", font=font(19, True),
-                    fill=col+(_op("smc_labels_opacity", 100),), anchor="lm")
+            _slabel(X(i)+6, (y(hi_p)+y(lo_p))/2, "FVG", col)
             shown += 1
         # equal highs/lows liquidity
         for swings, direc, name in (((sh, 1, "EQH"), (sl, -1, "EQL")) if _smc("smc_eq") else []):
@@ -685,8 +699,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     if pa and abs(pa-pb)/pa < 0.0008 and swings[bb2]-swings[a] > 4:
                         for x in range(int(X(swings[a])), int(X(swings[bb2])), 8):
                             od.line([(x, y(pa)), (x+4, y(pa))], fill=(255,193,7,_op("smc_eq_opacity", 85)), width=2)
-                        od.text((X(swings[bb2])+6, y(pa)), name, font=font(19, True),
-                                fill=(255,193,7,_op("smc_labels_opacity", 100)), anchor="lm")
+                        _slabel(X(swings[bb2])+6, y(pa), name, (255,193,7))
                         done += 1
                         break
                 if done >= 1: break
