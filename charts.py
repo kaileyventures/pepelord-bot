@@ -586,7 +586,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
         kz = [(2*60, 5*60, "London KZ", (66,165,245)), (7*60, 10*60, "NY AM KZ", (46,230,107)),
               (13*60+30, 16*60, "NY PM KZ", (255,193,7))]
         seen_kz = set()
-        for i, c in enumerate(candles):
+        _smc = lambda k, d=True: opts.get(k, d) not in (False, 0, "0")
+        for i, c in enumerate(candles if _smc("smc_killzones") else []):
             dt = _d2.datetime.fromtimestamp(c[0], nytz)
             mins = dt.hour * 60 + dt.minute
             for a, bb, name, col in kz:
@@ -595,7 +596,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     key = (name, dt.date())
                     if key not in seen_kz:
                         seen_kz.add(key)
-                        od.text((min(max(X(i),left+4),right-110), top+28), name, font=font(19, True), fill=col+(220,))
+                        if _smc("smc_labels") and step * 3 > 110:
+                            od.text((X(i)+4, top+28), name, font=font(16, True), fill=col+(220,))
         # swings (fractal 2)
         sh, sl = [], []
         for i in range(2, n-2):
@@ -614,15 +616,16 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 bos.append((last_sh, i, 1, trend == -1)); trend = 1; last_sh = None
             elif last_sl is not None and c < candles[last_sl][3]:
                 bos.append((last_sl, i, -1, trend == 1)); trend = -1; last_sl = None
-        for s_i, b_i, direc, choch in bos[-3:]:
+        for s_i, b_i, direc, choch in (bos[-3:] if _smc("smc_bos") or _smc("smc_ob") else []):
             price = candles[s_i][2] if direc > 0 else candles[s_i][3]
             col = (46,230,107) if direc > 0 else (233,30,99)
             for x in range(int(X(s_i)), int(X(b_i)), 12):
                 od.line([(x, y(price)), (x+7, y(price))], fill=col+(200,), width=2)
-            od.text(((X(s_i)+X(b_i))/2, y(price)-22), "CHoCH" if choch else "BOS",
+            if _smc("smc_bos") and _smc("smc_labels"):
+                od.text(((X(s_i)+X(b_i))/2, y(price)-22), "CHoCH" if choch else "BOS",
                     font=font(16, True), fill=col+(255,), anchor="mm")
             # order block: last opposite candle before break
-            for j in range(b_i-1, max(0, b_i-8), -1):
+            for j in (range(b_i-1, max(0, b_i-8), -1) if _smc("smc_ob") else []):
                 o_, c_ = candles[j][1], candles[j][4]
                 if (direc > 0 and c_ < o_) or (direc < 0 and c_ > o_):
                     od.rectangle([X(j), y(candles[j][2]), right, y(candles[j][3])],
@@ -639,7 +642,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 fvgs.append((i-1, candles[i][2], candles[i-2][3], -1))
         shown = 0
         for i, lo_p, hi_p, direc in reversed(fvgs):
-            if shown >= 4: break
+            if not _smc("smc_fvg") or shown >= int(opts.get("smc_max") or 3): break
             filled = any(candles[k][3] <= lo_p if direc > 0 else candles[k][2] >= hi_p
                          for k in range(i+2, n))
             if filled: continue
@@ -650,7 +653,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                     fill=col+(255,), anchor="lm")
             shown += 1
         # equal highs/lows liquidity
-        for swings, direc, name in ((sh, 1, "EQH"), (sl, -1, "EQL")):
+        for swings, direc, name in (((sh, 1, "EQH"), (sl, -1, "EQL")) if _smc("smc_eq") else []):
             done = 0
             for a in range(len(swings)):
                 for bb2 in range(a+1, len(swings)):
@@ -663,15 +666,16 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                                 fill=(255,193,7,255), anchor="lm")
                         done += 1
                         break
-                if done >= 2: break
+                if done >= 1: break
         # premium / discount of last 50
-        win = candles[-50:]
-        rhi, rlo = max(c[2] for c in win), min(c[3] for c in win)
+        win = candles[-50:] if _smc("smc_premium", False) else []
+        rhi, rlo = (max(c[2] for c in win), min(c[3] for c in win)) if win else (0, 0)
         mid = (rhi + rlo) / 2
-        for x in range(left, right, 14):
+        for x in (range(left, right, 14) if win else []):
             od.line([(x, y(mid)), (x+8, y(mid))], fill=(150,175,160,180), width=1)
-        od.text((left+6, y(rhi)+8), "Premium", font=font(15, True), fill=(233,30,99,230))
-        od.text((left+6, y(rlo)-26), "Discount", font=font(15, True), fill=(46,230,107,230))
+        if win and _smc("smc_labels"):
+            od.text((left+6, y(rhi)+8), "Premium", font=font(15, True), fill=(233,30,99,230))
+            od.text((left+6, y(rlo)-26), "Discount", font=font(15, True), fill=(46,230,107,230))
         img.paste(_Im.alpha_composite(img.convert("RGBA"), ov).convert("RGB"), (0, 0))
         d = ImageDraw.Draw(img)
     for i, (ts, o, h, l, c, v) in enumerate(candles):
