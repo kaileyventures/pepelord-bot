@@ -602,9 +602,11 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                         _boxes[key] = [i, i, name, col]
         for _i0, _i1, _name, _col in _boxes.values():
             _x0, _x1 = X(_i0) - step/2, X(_i1) + step/2
-            _full = {"London KZ": "London Killzone",
-                     "NY AM KZ": "NY AM Killzone",
-                     "NY PM KZ": "NY PM Killzone"}[_name]
+            _full = {"London KZ": "London",
+                     "NY AM KZ": "NY AM",
+                     "NY PM KZ": "NY PM"}[_name]
+            if (_x1 - _x0) > 150 * s:
+                _full += " Killzone"
             od.rectangle([_x0, top, _x1, bottom],
                          fill=_col + (_op("smc_killzones_opacity", 10),),
                          outline=_col + (160,), width=1)
