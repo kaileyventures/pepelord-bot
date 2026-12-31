@@ -475,13 +475,27 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 for xx in range(bw.width):
                     r, g, b, a0 = px[xx, yy]
                     if a0:
-                        if dark:
+                        _col = opts.get("wm_colour", "auto")
+                        _rgb = {"white": (255,255,255), "black": (0,0,0), "green": (46,230,107), "grey": (140,140,140)}.get(_col)
+                        if _rgb:
+                            px[xx, yy] = (*_rgb, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
+                        elif dark:
                             v = 255 if (r + g + b) / 3 > 90 else 0
                             px[xx, yy] = (v, v, v, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
                         else:
                             v = 90 if (r + g + b) / 3 > 90 else 40
                             px[xx, yy] = (v, v, v, a0 * int(opts.get("chart_watermark_opacity", 40)) // 100)
-            img.paste(bw, (int(44*s), int(H - 86*s - bw.height)), bw)
+            if opts.get("wm_rotation") == "diagonal":
+                bw = bw.rotate(20, expand=True, resample=_Img.BICUBIC)
+            _pos = opts.get("wm_position", "bottom-left")
+            _xy = {"bottom-left": (int(44*s), int(H - 86*s - bw.height)),
+                   "bottom-right": (int(W - 44*s - bw.width), int(H - 86*s - bw.height)),
+                   "center": (int((W - bw.width)/2), int((H - bw.height)/2)),
+                   "top-right": (int(W - 44*s - bw.width), int(110*s))}.get(_pos, (int(44*s), int(H - 86*s - bw.height)))
+            if opts.get("wm_shadow"):
+                _sh = _Img.new("RGBA", bw.size, (0,0,0,0)); _sh.putalpha(bw.split()[3].point(lambda a: a//2))
+                img.paste(_sh, (_xy[0]+4, _xy[1]+4), _sh)
+            img.paste(bw, _xy, bw)
     except Exception:
         pass
     left, right, top = int(24*s), int(W - 132*s), int((64 if opts.get("_clean") else 104) * s)
