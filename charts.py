@@ -570,7 +570,8 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             d.line([(_x2, top), (_x2, bottom)], fill=_col,
                    width=max(1, round(1*s)))
         _tw = d.textlength(_label, font=font(20, True))
-        _lx = min(max(_x + 8*s, left + 8*s), right - _tw - 8*s)
+        # News labels bottom-left: plan labels own bottom-right.
+        _lx = left + 8*s
         # Plan labels (DEMAND LOW etc) sit bottom-right too: news
         # rows start above them, never on top of them.
         _row = sum(1 for _pp, _pl, _pc in (opts.get("plan_levels") or [])
