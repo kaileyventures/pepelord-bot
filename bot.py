@@ -1191,6 +1191,13 @@ class PepeLordBot(discord.Client):
                     f"done bro. i will DM u when {display} goes {direction} {fmt_price(target)}.",
                     mention_author=False)
                 return
+        # Confirm, never guess: pending pair confirmation yes/no.
+        _pending = getattr(self, "_pending_pair", {}).pop(
+            (message.channel.id, message.author.id), None)
+        if _pending and prompt.strip().lower() in ("yes", "yeah", "yep", "haan", "ok"):
+            prompt = f"chart {_pending} 1h"
+        elif _pending:
+            _pending = None
         # Marked chart route, code only: "check gold 1h now",
         # "supply demand", "chart with markings". Never let the model
         # invent liquidity/fresh zone talk with no chart attached.
@@ -1254,6 +1261,27 @@ class PepeLordBot(discord.Client):
                     file=discord.File(_io.BytesIO(_png), filename="chart.png"),
                     mention_author=False)
                 self.bump("charts")
+                self.bump("replies")
+                return
+        # Chart intent but pair unclear: ask, do not guess a pair
+        # from a random word in the sentence.
+        if (self.settings["charts"] and len(prompt.split()) > 4
+                and _re.search(r"\b(chart|check|markings?)\b",
+                               prompt.lower())):
+            _cand = None
+            for _tok in _re.findall(r"[A-Za-z][A-Za-z0-9]{1,9}", prompt):
+                _c = corrected_symbol(_tok, loose=True)
+                if _c:
+                    _cand = _c
+                    break
+            if _cand:
+                self._pending_pair = getattr(self, "_pending_pair", {})
+                self._pending_pair[(message.channel.id,
+                                    message.author.id)] = _cand
+                await message.reply(
+                    f"bro pair clear ni hoya, u mean {_cand}? yes or no, "
+                    f"ja pair da naam likh de.",
+                    mention_author=False)
                 self.bump("replies")
                 return
         chart_req = parse_chart_request(prompt) if self.settings["charts"] else None
