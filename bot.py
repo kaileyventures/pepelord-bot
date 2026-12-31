@@ -269,7 +269,7 @@ class PepeLordBot(discord.Client):
         crypto = is_crypto_symbol(display)
         o = {"market_closed": closed and not crypto}
         o.update({k: self.settings.get(k) for k in
-             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_watermark_size_pct", "chart_sessions", "chart_size", "fib_levels", "kz_asian", "kz_london", "kz_nyam", "kz_ldnclose", "kz_nypm", "kz_tint", "kz_names", "ict_buob", "ict_beob", "ict_bubb", "ict_bebb", "ict_fvg", "ict_extend", "ict_max", "ict_labels", "smc_killzones", "smc_fvg", "smc_ob", "smc_bos", "smc_eq", "smc_premium", "smc_labels", "smc_max")})
+             ("chart_watermark", "chart_watermark_size", "chart_watermark_bottom", "chart_watermark_opacity", "chart_watermark_size_pct", "chart_sessions", "chart_size", "fib_levels", "kz_asian", "kz_london", "kz_nyam", "kz_ldnclose", "kz_nypm", "kz_tint", "kz_names", "ict_buob", "ict_beob", "ict_bubb", "ict_bebb", "ict_fvg", "ict_extend", "ict_max", "ict_labels", "smc_killzones", "smc_fvg", "smc_ob", "smc_bos", "smc_eq", "smc_premium", "smc_labels", "smc_max", "smc_killzones_opacity", "smc_fvg_opacity", "smc_ob_opacity", "smc_bos_opacity", "smc_eq_opacity", "smc_premium_opacity", "smc_labels_opacity")})
         if self.settings.get("chart_news"):
             try:
                 import datetime as _dt
