@@ -570,8 +570,7 @@ class PepeLordBot(discord.Client):
             await asyncio.sleep(60)
 
     async def news_loop(self):
-        """Major trading news into the news channel, and High/Medium
-        impact Forex/Markets cards also into forex-chat. Feeds are
+        """Major trading news into the news channel only. Feeds are
         full of filler, so every item must pass news_score, the same
         story from two feeds posts once, stale items never post, and
         at most 3 go out per 5-minute cycle, biggest first."""
@@ -655,7 +654,7 @@ class PepeLordBot(discord.Client):
                                 except Exception:
                                     data = ext = None
                             sent_any = False
-                            for cid in news_channels(score, cat):
+                            for cid in (NEWS_CHANNEL_ID,):
                                 ch = channels.get(cid)
                                 if not ch:
                                     continue
