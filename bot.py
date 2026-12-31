@@ -41,7 +41,6 @@ from scheduled import (EYEBROW, SESSION_POSTS, next_session_at,
                        session_card_png, session_embed)  # noqa: F401
 from alerts import ALERTS_FILE, load_alerts, save_alerts, parse_alert, alert_fired  # noqa: F401
 import prediction as _pred
-from whale import whale_move, whale_text
 from session_timer import (  # noqa: F401
     KILLZONE_CARDS, due_killzone, killzone_card_png,
     killzone_close_at, killzone_range_text, session_text)
@@ -342,7 +341,6 @@ class PepeLordBot(discord.Client):
             self._impact_task = asyncio.ensure_future(self.impact_loop())
             self._alert_task = asyncio.ensure_future(self.alert_loop())
             self._sched_task = asyncio.ensure_future(self.scheduled_loop())
-            self._whale_task = asyncio.ensure_future(self.whale_loop())
             self._pred_task = asyncio.ensure_future(self.prediction_loop())
 
     async def alert_loop(self):
@@ -376,28 +374,6 @@ class PepeLordBot(discord.Client):
                         # Reload before saving: alerts added/removed
                         # while we awaited prices must survive.
                         save_alerts(_remove_fired_alerts(load_alerts(), fired))
-            except Exception:
-                pass
-            await asyncio.sleep(60)
-
-    async def whale_loop(self):
-        last_alert = 0.0
-        while True:
-            try:
-                import time as _t
-                if (self.settings.get("whale_alerts", True)
-                        and _t.time() - last_alert > 1800):
-                    window = int(self.settings.get("whale_window_min", 15) or 15)
-                    _, candles = await _candles_for("BTCUSD", "1m", window + 2)
-                    move = whale_move(candles, self.settings.get(
-                        "whale_threshold_pct", 1.0), window)
-                    if move:
-                        cid = int(self.settings.get(
-                            "whale_channel", 899530443064479794) or 0)
-                        ch = self.get_channel(cid or 899530443064479794)
-                        if ch:
-                            await ch.send(whale_text(move, fmt_price))
-                            last_alert = _t.time()
             except Exception:
                 pass
             await asyncio.sleep(60)
@@ -1348,8 +1324,8 @@ def help_embed():
         value="Reply to someone's chart and tag me: `live chart`. Or right-click / long-press it > Apps > Live chart from this. No upload needed. I read the symbol off it and send my live chart of the same pair. `/screenshotchart` also works, image optional.")
     e.add_field(name="BTC Prediction Game", inline=False,
         value="`start prediction 15` opens a 15 min round, `predict up` / `predict down` votes, right call +10 pts, `prediction leaderboard` shows points. Or `/predict`.")
-    e.add_field(name="Whale + Session Timer", inline=False,
-        value="Big BTC move in 15 min posts a whale alert on its own. Killzone starts (London, NY AM, London close, NY PM, Asian, NY time) post on weekdays. Tag me `killzone` or `/sessions` for the next one.")
+    e.add_field(name="Session Timer", inline=False,
+        value="Killzone starts (London, NY AM, London close, NY PM, Asian, NY time) post on weekdays. Tag me `killzone` or `/sessions` for the next one.")
     e.add_field(name="/ping", inline=False, value="Check if I am alive.")
     e.add_field(name="/reset", inline=False, value="Clear my memory for this channel.")
     e.add_field(name="/mode level", inline=False, value="Admins only. Sarcasm level: mild, full or savage.")

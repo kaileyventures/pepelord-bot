@@ -11,7 +11,6 @@ from session_timer import (
     KILLZONE_CARDS, due_killzone, killzone_card_png,
     killzone_close_at, killzone_range_text,
     next_killzone, session_text)
-from whale import whale_move, whale_text
 import random
 from deez import REPLIES, has_deez, pick_deez
 
@@ -45,25 +44,6 @@ class Prediction(unittest.TestCase):
         rnd, winners = pred.settle(data, 100, now=61)
         self.assertEqual((rnd["result"], winners), ("flat", []))
         self.assertEqual(data["scores"]["1"]["points"], 0)
-
-
-class Whale(unittest.TestCase):
-    def candles(self, start, end, n=17):
-        return [(i, 0, 0, 0, start + (end - start) * i / (n - 1))
-                for i in range(n)]
-
-    def test_big_move_only(self):
-        move = whale_move(self.candles(100, 102), 1.0, 15)
-        self.assertEqual(move["dir"], "up")
-        self.assertAlmostEqual(move["pct"], 1.85, places=1)
-        self.assertIsNone(whale_move(self.candles(100, 100.5), 1.0, 15))
-        self.assertIsNone(whale_move([], 1.0, 15))
-        self.assertIn("Whale move", whale_text(move, lambda v: f"{v:.0f}"))
-
-    def test_default_channel_is_crypto_chat(self):
-        import dashboard
-        self.assertEqual(dashboard.DEFAULTS["whale_channel"],
-                         899530443064479794)
 
 
 class Sessions(unittest.TestCase):

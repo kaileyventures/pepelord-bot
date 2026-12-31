@@ -96,7 +96,6 @@ DEFAULTS = {"mode": "full", "paused": False, "reactions": True,
             "chart_watermark": True, "chart_watermark_size": "normal", "chart_watermark_bottom": True, "news_auto": True, "chart_watermark_opacity": 40, "chart_watermark_size_pct": 100,
             "chart_sessions": False, "chart_size": "Sharp",
             "caption_pct": True, "chart_cooldown": 0, "chart_news": False, "price_alerts": True, "sched_posts": True,
-            "whale_alerts": True, "whale_threshold_pct": 1.0, "whale_window_min": 15, "whale_channel": 899530443064479794,
             "session_timer": True, "prediction_game": True, "deez_replies": True,
             "kz_asian": "Asian|20:00|00:00|#26c6da|35|1", "kz_london": "London|02:00|05:00|#ab47bc|35|1",
             "kz_nyam": "NY AM|07:00|10:00|#2ee66b|35|1", "kz_ldnclose": "LDN Close|10:00|12:00|#ffa726|35|1",
@@ -145,8 +144,7 @@ _INT_RANGES = {"rate_limit": (1, 30), "memory_size": (0, 24),
                "chart_watermark_size_pct": (50, 200),
                "chart_watermark_opacity": (0, 100), "kz_names": (0, 1),
                "kz_tint": (0, 100), "ict_extend": (0, 60),
-               "ict_max": (1, 20), "ict_labels": (0, 1),
-               "whale_window_min": (1, 240)}
+               "ict_max": (1, 20), "ict_labels": (0, 1)}
 _HEX = re.compile(r"#[0-9a-fA-F]{6}$")
 _TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d$")
 
@@ -172,10 +170,6 @@ def _clean_setting(key, value, _normalize_fib=False):
             raise ValueError(key)
         if key in _INT_SETS:
             if value not in _INT_SETS[key]:
-                raise ValueError(key)
-            return value
-        if key == "whale_channel":
-            if not 0 < value < 2 ** 63:
                 raise ValueError(key)
             return value
         lo, hi = _INT_RANGES[key]

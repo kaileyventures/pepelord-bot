@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31
+### Removed
+- Whale Alert removed: BTC big-move posts in crypto chat were spamming, the loop, settings, help and docs entries are gone
+
 ## 2026-12-30
 ### Improved
 - News channel posts major trading news only: rate decisions, CPI/NFP/GDP, crashes, ETF rulings, big hacks, tariffs and war shocks pass; price predictions, technical analysis, analyst opinions, meme/NFT/airdrop filler and routine forex articles are blocked, the same story from two feeds posts once, stale items never post, max 3 per 5 minutes

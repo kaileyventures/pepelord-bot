@@ -71,7 +71,6 @@ Wit first for banter, useful answer always for questions. He roasts the plan, ne
 | <img src="assets/icons/laugh.svg" width="20" alt=""> | **Chart Roast** | Reply to any chart in chat and tag him `roast this chart`, or right-click / long-press the chart > Apps > Roast this chart (no upload): one roast line about the setup, then structure, key level, confirm/invalidate and risk. Vision brain reads the actual image |
 | <img src="assets/icons/chart.svg" width="20" alt=""> | **Screenshot to Chart** | Reply to someone's chart and tag him `live chart`, or right-click / long-press it > Apps > Live chart from this (no upload): he reads the symbol and timeframe off it and sends his own live chart. Unreadable means he asks, never guesses |
 | <img src="assets/icons/target.svg" width="20" alt=""> | **BTC Prediction Game** | `start prediction 15`, vote `predict up` / `predict down`, right call +10 points, persistent leaderboard |
-| <img src="assets/icons/gauge.svg" width="20" alt=""> | **Whale Alert** | BTC moves 1% or more in 15 minutes (both settings adjustable) and he posts it once in the crypto chat channel (`899530443064479794`, `whale_channel` setting), 30 min cooldown |
 | <img src="assets/icons/book.svg" width="20" alt=""> | **Session Timer** | ICT killzone starts post on weekdays, New York time: London 02:00, NY AM 07:00, London close 10:00, NY PM 13:30, Asian 20:00 |
 | <img src="assets/icons/laugh.svg" width="20" alt=""> | **Deez Replies** | Anyone says `deez` anywhere and he proactively replies with a random witty roast from 100 lines, never the same one twice in a row in a channel. No mention needed, this is the one exception to the mention rule |
 
@@ -174,7 +173,7 @@ He DMs you when price hits your level, once, then the alert is gone. If DMs are 
 
 Calendar is today, high and medium impact, New York time. High impact USD, EUR and GBP events also get an alert 30 minutes before and the result after, in forex-chat. Session open posts (Asia, London, New York) are one Minimal Premium embed in forex-chat with markets, focus pairs and the next session, no charts.
 
-**Chart Roast, Screenshot to Chart, Prediction, Whale, Sessions**
+**Chart Roast, Screenshot to Chart, Prediction, Sessions**
 
 ```text
 @Pepe Lord roast this chart        (as a reply to any chart message, no upload)
@@ -187,7 +186,7 @@ Right-click / long-press chart > Apps > Live chart from this
 @Pepe Lord killzone
 ```
 
-Whale alerts post on their own in the crypto chat channel (`899530443064479794` by default). Killzone start posts happen on their own in the main channel. Session opens post one Minimal Premium embed in forex-chat (session started, markets, focus pairs, next session), no charts. The news channel gets major trading news only (rate decisions, CPI/NFP, crashes, ETF rulings, big hacks, tariffs), filler is filtered out, max 3 per 5 minutes. Settings keys: `whale_alerts`, `whale_threshold_pct`, `whale_window_min`, `whale_channel` (default `899530443064479794`), `session_timer`, `prediction_game`, `deez_replies`.
+Killzone start posts happen on their own in the main channel. Session opens post one Minimal Premium embed in forex-chat (session started, markets, focus pairs, next session), no charts. The news channel gets major trading news only (rate decisions, CPI/NFP, crashes, ETF rulings, big hacks, tariffs), filler is filtered out, max 3 per 5 minutes. Settings keys: `session_timer`, `prediction_game`, `deez_replies`.
 
 ## <img src="assets/icons/chart.svg" width="22" alt=""> Charts
 
@@ -336,7 +335,6 @@ pepelord-bot/
 ├── chart_roast.py          roast + analysis of a chart screenshot
 ├── screenshot_chart.py     symbol off a screenshot, live chart back
 ├── prediction.py           BTC up/down game, points, leaderboard
-├── whale.py                big BTC move alert
 ├── session_timer.py        ICT killzone starts, New York time
 ├── dashboard.py            private admin web dashboard
 ├── dashboard-page.html     dashboard page source
@@ -344,7 +342,7 @@ pepelord-bot/
 ├── run.py                  loads host .env, then starts bot.py
 ├── test_bot.py             bot unit tests
 ├── test_dashboard.py       dashboard unit tests
-├── test_features.py        roast/prediction/whale/session tests
+├── test_features.py        roast/prediction/session tests
 ├── requirements.txt        Python dependencies
 ├── Procfile                host start command
 └── .env.example            variable names, no real values
