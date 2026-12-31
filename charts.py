@@ -656,6 +656,7 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                 bos.append((last_sh, i, 1, trend == -1)); trend = 1; last_sh = None
             elif last_sl is not None and c < candles[last_sl][3]:
                 bos.append((last_sl, i, -1, trend == 1)); trend = -1; last_sl = None
+        _ob_zones = []
         for s_i, b_i, direc, choch in (bos[-3:] if _smc("smc_bos") or _smc("smc_ob") else []):
             price = candles[s_i][2] if direc > 0 else candles[s_i][3]
             col = (46,230,107) if direc > 0 else (233,30,99)
@@ -667,9 +668,15 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
             for j in (range(b_i-1, max(0, b_i-8), -1) if _smc("smc_ob") else []):
                 o_, c_ = candles[j][1], candles[j][4]
                 if (direc > 0 and c_ < o_) or (direc < 0 and c_ > o_):
-                    od.rectangle([X(j), y(candles[j][2]), right, y(candles[j][3])],
+                    # Zone is the candle body, not the whole wick range,
+                    # and never stacked on another OB zone.
+                    _zt, _zb = max(o_, c_), min(o_, c_)
+                    if any(_zb < z[0] and z[1] < _zt for z in _ob_zones):
+                        break
+                    _ob_zones.append((_zt, _zb))
+                    od.rectangle([X(j), y(_zt), right, y(_zb)],
                                  fill=col+(_op("smc_ob_opacity", 15),), outline=col+(_op("smc_ob_opacity", 60),), width=1)
-                    _slabel(right-6, (y(candles[j][2])+y(candles[j][3]))/2, "OB", col, "rm")
+                    _slabel(right-6, (y(_zt)+y(_zb))/2, "OB", col, "rm")
                     break
         # FVGs, last 6 unfilled
         fvgs = []
