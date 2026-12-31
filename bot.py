@@ -1056,12 +1056,22 @@ class PepeLordBot(discord.Client):
                 elif feature == "session":
                     _, embed = session_message(3, now)
                     await message.channel.send("DEMO test", embed=embed)
+                elif feature == "heatmap":
+                    png, page, pages, total = await make_heatmap("forex", 1)
+                    await message.channel.send("DEMO test heatmap", file=discord.File(_io.BytesIO(png), filename="heatmap.png"))
+                elif feature == "sessions":
+                    await message.channel.send("DEMO test\n" + session_text(now))
+                elif feature == "alert":
+                    emb = discord.Embed(title="DEMO price alert", description="XAUUSD hit 3,600.00 bro.", colour=0x2EE66B)
+                    await message.channel.send("DEMO test", embed=emb)
+                elif feature == "chart":
+                    await message.reply("Demo chart bro: tag me `chart gold 1h smc` and I will send the live chart.", mention_author=False)
                 elif feature == "news":
                     channel = self.get_channel(FOREX_CHAT_CHANNEL_ID)
                     await send_demo_news(channel)
                     await message.reply("Demo news sent to #forex-chat bro, no everyone ping.", mention_author=False)
                 else:
-                    await message.reply("Demo features bro: `demo killzone`, `demo session`, `demo news`.", mention_author=False)
+                    await message.reply("Demo features bro: `demo killzone`, `demo session`, `demo news`, `demo heatmap`, `demo sessions`, `demo alert`, `demo chart`.", mention_author=False)
             except Exception:
                 log.exception("Demo send failed")
                 await message.reply("demo failed bro, check my permissions here.", mention_author=False)
