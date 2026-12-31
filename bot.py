@@ -215,12 +215,12 @@ def killzone_message(name, now):
 
 
 def session_message(hour, now):
-    """Gradient big session text embed, live countdown, no image."""
+    """Open badge session text embed, live countdown, no image."""
     s = session_embed(hour, now)
     nxt = next_session_at(hour, now)
     embed = discord.Embed(
-        title=f"{s['name']}  {s['time']} NY",
-        description=(f"**SESSION LIVE**\n{s['focus']}\n"
+        title=f"{s['name']} SESSION  ● OPEN",
+        description=(f"{s['focus']}\n{s['time']} NY\n"
                      f"Next {s['next_name']} <t:{int(nxt.timestamp())}:R>"),
         colour=discord.Colour(s["color"]))
     embed.set_footer(text="Pepe Lord · New York time")
