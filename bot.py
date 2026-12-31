@@ -1237,11 +1237,11 @@ class PepeLordBot(discord.Client):
                     async with (message.channel.typing() if self.settings.get("typing", True) else _nullctx()):
                         _tf = q_req[1] if q_req[1] != "1h" or "1h" in prompt.lower() else self.settings["chart_tf"]
                         _opts = await self.chart_opts(q_req[0])
-                        _side = ("sell" if _re.search(r"\b(sell|short)\b", prompt.lower())
-                                 else "buy" if _re.search(r"\b(buy|long)\b", prompt.lower())
+                        _side = ("sell" if _re.search(r"\b(sells?|short)\b", prompt.lower())
+                                 else "buy" if _re.search(r"\b(buys?|long)\b", prompt.lower())
                                  else getattr(self, "_last_side", {}).get(
                                      (message.channel.id, message.author.id)))
-                        _plan, _why = None, ""
+                        _plan, _why, _user_level = None, "", None
                         if _side:
                             self._last_side = getattr(self, "_last_side", {})
                             self._last_side[(message.channel.id,
@@ -1251,8 +1251,16 @@ class PepeLordBot(discord.Client):
                                 _plan, _why = compute_plan(_cand, _side)
                             except Exception:
                                 _plan, _why = None, ""
+                            _lvl = _re.search(
+                                r"\b(\d{3,}(?:\.\d+)?)\b", prompt)
+                            _user_level = float(_lvl.group(1)) if _lvl else None
                             if _plan:
                                 _opts["plan_levels"] = plan_levels(_plan)
+                            if _user_level:
+                                _opts["plan_levels"] = (
+                                    _opts.get("plan_levels") or []) + [
+                                    (_user_level, "YOUR LEVEL",
+                                     (38, 198, 218))]
                         answer_chart = await make_chart(
                             q_req[0], _tf,
                             q_req[2] if q_req[2] != "none" else self.settings.get("chart_indicator", "none"),
@@ -1278,6 +1286,20 @@ class PepeLordBot(discord.Client):
                             f"numbers and no others: {plan_text(_plan, fmt_price)}. "
                             f"Zone, entry, SL, TP and RR are already checked. "
                             f"Do not change, round differently or add levels.] ")
+                    if _user_level:
+                        _where = ("inside the code zone" if _plan and
+                                  _plan["zone_lo"] <= _user_level <= _plan["zone_hi"]
+                                  else "outside the code zone" if _plan
+                                  else "with no clean code zone right now")
+                        price_context += (
+                            f"[user level {fmt_price(_user_level)} is marked "
+                            f"on the chart as YOUR LEVEL, live price is "
+                            f"{fmt_price(answer_chart[3])}, that level is "
+                            f"{_where}. Verdict first, fresh from this live "
+                            f"chart: is their {_side or 'trade'} from "
+                            f"{fmt_price(_user_level)} valid right now, yes "
+                            f"or no and why, using only the live price and "
+                            f"code plan numbers.] ")
                     elif _side and _why:
                         price_context += (
                             f"[code check: no clean {_side} plan right now, "

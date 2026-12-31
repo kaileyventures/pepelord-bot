@@ -209,6 +209,8 @@ _TRADE_QUESTION = _re.compile(
     r"entry|target|stop\s*loss|support|resistance|levels?)\b"
     r"|\b(why|what|which|how|when|explain|describe|think|opinion)\b"
     r"|\b(going|go|will|gonna)\s+(up|down|to\s+the\s+moon)\b"
+    r"|\b(sells?|buys?|long|short)\b[^?!.]{0,30}\b(bn|ban|rea|raha|hoga|chalega|valid)\b"
+    r"|\b(bn|ban)\s*(rea|raha)\b[^?!.]{0,20}\b(sells?|buys?|long|short)\b"
     r"|\b(pump|dump|crash|moon)\b", _re.I)
 # Words that can sit in a bare chart command: "bro send gold 1h pls".
 # Anything else makes it a sentence, and sentences get answered.
