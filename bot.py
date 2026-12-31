@@ -1039,29 +1039,29 @@ class PepeLordBot(discord.Client):
                    if _old else ""))
             await _note.delete(delay=5)
             return
-        if _is_demo_news_command(prompt):
+        _demo = prompt.strip().lower()
+        if _demo == "demo" or _demo.startswith("demo "):
             if not _message_is_admin(message):
-                await message.reply(
-                    "admins only bro, demo news stays locked.",
-                    mention_author=False)
+                await message.reply("admins only bro, demo stays locked.", mention_author=False)
                 return
-            channel = self.get_channel(FOREX_CHAT_CHANNEL_ID)
-            if channel is None:
-                await message.reply(
-                    "forex-chat channel not found bro, demo not sent.",
-                    mention_author=False)
-                return
+            feature = _demo[4:].strip()
+            now = _dt.datetime.now(NY_TZ)
             try:
-                await send_demo_news(channel)
+                if feature in ("killzone", "kz"):
+                    _, embed = killzone_message("London killzone", now)
+                    await message.channel.send("DEMO test", embed=embed)
+                elif feature == "session":
+                    _, embed = session_message(3, now)
+                    await message.channel.send("DEMO test", embed=embed)
+                elif feature == "news":
+                    channel = self.get_channel(FOREX_CHAT_CHANNEL_ID)
+                    await send_demo_news(channel)
+                    await message.reply("Demo news sent to #forex-chat bro, no everyone ping.", mention_author=False)
+                else:
+                    await message.reply("Demo features bro: `demo killzone`, `demo session`, `demo news`.", mention_author=False)
             except Exception:
-                log.exception("Demo news send failed")
-                await message.reply(
-                    "demo news failed bro, check my forex-chat permissions.",
-                    mention_author=False)
-                return
-            await message.reply(
-                "Demo sent to #forex-chat bro. Warning + result, "
-                "no everyone ping.", mention_author=False)
+                log.exception("Demo send failed")
+                await message.reply("demo failed bro, check my permissions here.", mention_author=False)
             return
         if not self.limiter.allow(message.author.id, self.settings.get("rate_limit")):
             await message.reply("That much love in one minute? Breathe a little, "
