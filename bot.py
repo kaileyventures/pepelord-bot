@@ -1820,19 +1820,35 @@ def kill_other_bot_processes(proc_root="/proc"):
     old code. Kill any other python bot.py/run.py process."""
     import signal
     killed = []
+    # Never kill ourselves or our own parent chain: the first
+    # version killed the supervisor and the app exited 143.
+    protected = {os.getpid()}
+    _pid = os.getpid()
+    for _ in range(10):
+        try:
+            with open(os.path.join(proc_root, str(_pid), "stat")) as f:
+                _ppid = int(f.read().rsplit(") ", 1)[1].split()[1])
+        except Exception:
+            break
+        if _ppid <= 1 or _ppid in protected:
+            break
+        protected.add(_ppid)
+        _pid = _ppid
     try:
         entries = os.listdir(proc_root)
     except Exception:
         return killed
     for name in entries:
-        if not name.isdigit() or int(name) == os.getpid():
+        if not name.isdigit() or int(name) in protected:
             continue
         try:
             with open(os.path.join(proc_root, name, "cmdline"), "rb") as f:
                 cmd = f.read().decode("utf-8", "ignore")
         except Exception:
             continue
-        if "python" in cmd and ("bot.py" in cmd or "run.py" in cmd):
+        args = [a for a in cmd.split("\x00") if a]
+        if args and "python" in args[0] and any(
+                a.endswith(("bot.py", "run.py")) for a in args[1:]):
             try:
                 os.kill(int(name), signal.SIGTERM)
                 killed.append(int(name))
