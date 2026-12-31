@@ -569,19 +569,19 @@ def render_chart_png(display: str, tf: str, candles, indicators="none",
                    width=max(2, round(3*s)))
             d.line([(_x2, top), (_x2, bottom)], fill=_col,
                    width=max(1, round(1*s)))
-        _tw = d.textlength(_label, font=font(20, True))
-        # News labels bottom-left: plan labels own bottom-right.
-        _lx = left + 8*s
+        _short = (_label.replace("Meeting Minutes", "Minutes")
+                  .replace("President Trump Speaks", "Trump Speaks"))
+        _tw = d.textlength(_short, font=font(16, True))
+        _lx = right - _tw - 270*s
         # Plan labels (DEMAND LOW etc) sit bottom-right too: news
         # rows start above them, never on top of them.
-        _row = sum(1 for _pp, _pl, _pc in (opts.get("plan_levels") or [])
-                   if y(float(_pp)) > bottom - 90*s)
+        _row = 0
         while any(_row == r and _lx < x2 and x1 < _lx + _tw
                   for x1, x2, r in _news_labels):
             _row += 1
         _news_labels.append((_lx, _lx + _tw, _row))
-        d.text((_lx, bottom - 18*s - _row * 26*s), _label,
-               font=font(20, True), fill=_col, anchor="lm",
+        d.text((_lx, top + 14*s + _row * 22*s), _short,
+               font=font(16, True), fill=_col, anchor="lm",
                stroke_width=max(1, round(2*s)),
                stroke_fill=(0,0,0) if dark else (255,255,255))
 
