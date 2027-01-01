@@ -23,7 +23,7 @@ from discord import app_commands
 
 import dashboard
 from brain import (  # noqa: F401
-    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fix_level_direction, vary_catchphrase, CATCHPHRASES, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, normalize_usage, USAGE_FILE, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply)
+    admin_names_line, system_prompt, GIF_POOLS, pick_gif, clean_reply, fix_level_direction, vary_catchphrase, CATCHPHRASES, fallback_reply, parse_gemini, parse_groq, RateLimiter, save_usage, normalize_usage, USAGE_FILE, Brain, REACTION_RULES, DEFAULT_REACTIONS, pick_reaction, should_reply, quoted_context, roast_instruction, recent_context)
 from charts import (  # noqa: F401
     fetch_candles, _TD_SYMBOLS, _TD_TF, _td_symbol, fetch_twelvedata, _OANDA_SYMBOLS, _OANDA_TF, _oanda_symbol, _parse_oanda, fetch_oanda, _OKX_TF, _COINBASE_TF, fetch_okx, fetch_coinbase, fetch_binance, _ema, _rsi, _vwap, _supertrend, _stoch, chart_font, render_chart_png, make_chart, last_price, _candles_for, make_compare, make_grid, render_compare_png)
 from config import (  # noqa: F401
@@ -1492,21 +1492,37 @@ class PepeLordBot(discord.Client):
                 _plan, _side, answer_chart[3],
                 _user_level if '_user_level' in dir() else None, fmt_price,
                 logic_q=bool(_re.search(r"\blogic\b|\bwhy\b", prompt.lower())))
-        brain_prompt = price_context + prompt
+        # Recent channel chat so pronouns and follow-ups resolve:
+        # memory is per person, so without this the bot had no idea
+        # who "him" (the spammer) was and roasted a topic word instead.
+        recent_lines = []
+        if message.guild is not None:
+            try:
+                async for _m in message.channel.history(
+                        limit=11, before=message):
+                    _txt = (_m.content or "").strip()
+                    if _txt:
+                        recent_lines.append(
+                            f"{_m.author.display_name}: {_txt}")
+                recent_lines.reverse()
+            except Exception:
+                recent_lines = []
         ref = message.reference.resolved if message.reference else None
         if ref is None and message.reference and message.reference.message_id:
             try:
                 ref = await message.channel.fetch_message(message.reference.message_id)
             except Exception:
                 ref = None
+        quote_ctx = ""
         if ref is not None and getattr(ref, "author", None) is not None:
-            quoted = (getattr(ref, "content", "") or "").strip()[:400]
-            if quoted:
-                brain_prompt = (
-                    f"[context: {message.author.display_name} tagged you on "
-                    f"{ref.author.display_name}'s message saying: \"{quoted}\". "
-                    f"That quoted message is what they want you to comment on, "
-                    f"not their own words.] " + prompt)
+            quote_ctx = quoted_context(
+                message.author.display_name,
+                ref.author.display_name,
+                getattr(ref, "content", "") or "",
+                ref_is_bot=(ref.author == self.user),
+                ref_is_user=(ref.author.id == message.author.id))
+        brain_prompt = (price_context + recent_context(recent_lines)
+                        + quote_ctx + roast_instruction(prompt) + prompt)
         delay = int(self.settings.get("reply_delay", 0) or 0)
         if delay:
             await asyncio.sleep(delay)

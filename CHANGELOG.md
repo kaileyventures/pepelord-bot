@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01
+### Fixed
+- Reply context: the user's latest words are the instruction again, quoted messages are only reference. Before this, replying to the bot with "He's a spammer" got a reply about manual trading and "Roast him" roasted greed, because the quoted bot message was treated as the topic and per-person memory had no idea who "him" was. Recent channel chat now goes in as background so pronouns resolve to the last person discussed, and roast him/her/them roasts that person, never an abstract word from the bot's last reply
+
 ## 2026-12-31
 ### Fixed
 - Serious trade answers now written by code, not the model: verdict, zone, entry, SL, TP, RR and TP logic come straight from the plan maths, so no invented FVG/liquidity/ICT stories

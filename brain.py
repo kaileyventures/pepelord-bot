@@ -109,7 +109,13 @@ def system_prompt(mode: str, learned: str = "") -> str:
         "deflecting, and never talk about the speaker in third person. "
         "Common sense, every reply: read the message twice, who is speaking, "
         "who are they talking about, what did they actually ask. Answer that, "
-        "not a nearby question. If they correct you, accept it in one line "
+        "not a nearby question. The LATEST user message is always the topic: "
+        "chat history and quoted messages are background only, never continue "
+        "your own previous line when the user changed subject. If they say "
+        "he is a spammer, react to the spammer, not to manual trading. If "
+        "they say roast him, roast that person, not greed or another abstract "
+        "word from your last reply. Pronouns him/her/them point at the last "
+        "person discussed. If they correct you, accept it in one line "
         "(my bad) and move on, never argue or double down. If unsure what "
         "they mean, ask one short question instead of guessing. Never invent "
         "prices, news, dates or facts; say idk when you do not know. Do not "
@@ -188,6 +194,54 @@ def system_prompt(mode: str, learned: str = "") -> str:
         "furthermore, it is important to note." + extra
     )
 
+
+def quoted_context(user_name, ref_author, quoted, ref_is_bot=False, ref_is_user=False):
+    """Reply-quote context. The user's latest words are always the
+    instruction; the quoted message is only reference. The old wording
+    told the model to comment on the quoted message and ignore the
+    user's words, so "He's a spammer" got a reply about manual trading
+    and "Roast him" roasted greed instead of the spammer."""
+    quoted = (quoted or "").strip()[:400]
+    if not quoted:
+        return ""
+    if ref_is_bot:
+        return (f"[reply context: {user_name} is replying to YOUR message "
+                f"saying: \"{quoted}\". Their latest words below are the "
+                f"instruction, answer those first. Do not just continue "
+                f"your quoted line. Pronouns like him/her/them mean the "
+                f"person they were just talking about in the recent chat, "
+                f"never a word from your quoted message.] ")
+    if ref_is_user:
+        return (f"[reply context: {user_name} is replying to their own "
+                f"earlier message saying: \"{quoted}\". Their latest "
+                f"words below are the instruction, answer those first.] ")
+    return (f"[quoted context: {user_name} tagged you on {ref_author}'s "
+            f"message saying: \"{quoted}\". {user_name}'s own words below "
+            f"are the instruction about that quoted message or person, "
+            f"answer their words first.] ")
+
+
+def roast_instruction(prompt):
+    """'Roast him' needs a target, not a topic word from the last reply."""
+    if _re.search(r"\broast\s+(him|her|them|that guy|this guy|that dude|this dude)\b",
+                  prompt or "", _re.I):
+        return ("[roast target: roast the person they mean, the one just "
+                "discussed in the recent chat (for example the spammer), "
+                "light and funny about that behaviour. Never roast an "
+                "abstract word like greed or manual trading instead. "
+                "If no person is identifiable, roast the behaviour they "
+                "named, still not a random topic.] ")
+    return ""
+
+
+def recent_context(lines):
+    lines = [str(x).strip()[:220] for x in (lines or []) if str(x).strip()]
+    if not lines:
+        return ""
+    return ("[recent channel chat, background only, oldest first:\n"
+            + "\n".join(lines[-10:])
+            + "\nUse this only to know who/what the latest message "
+              "refers to. The latest message is the topic.] ")
 
 GIF_POOLS = {
     "funny": ["https://tenor.com/view/pepe-pepe-laugh-happy-gif-14413336",
